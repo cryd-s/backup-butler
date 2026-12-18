@@ -1,0 +1,26 @@
+{
+  "name": "unraid-backup",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "server",
+    "web",
+    "e2e",
+    "program"
+  ],
+  "engines": {
+    "node": ">=25"
+  },
+  "scripts": {
+    "dev": "concurrently -n server,web -c blue,green \"node --watch --env-file=.env.dev server/src/main.ts\" \"npm run dev -w web\"",
+    "build": "npm run build -w web && tsc -p server/tsconfig.build.json",
+    "build:program": "npm run build:program -w web && npm run build -w program",
+    "start": "node server/dist/main.js",
+    "test": "npm test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "e2e": "npm run e2e -w @unraid-backup/e2e"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.7"
+  }
+}

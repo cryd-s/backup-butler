@@ -1,0 +1,103 @@
+/* The page of the program for the PC: its frame and its head (design A7 „Programm"; the Unraid look since stage 12, U2b:
+   a low head over a hairline, the version in the fixed face, the first page a tile). Everything below the head is
+   styled as in the app (controls.css, items.css, restore.css). Colours only through tokens. */
+
+/* Spacing as the app's pages (T2.9): the side margin of T2.4. */
+.pg {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: 0 var(--page-side) var(--s32);
+}
+
+/* The title stands in the title bar of the window; the h1 is only visually hidden (ov-visually-hidden). Right: the
+   version, „Anderes Ziel öffnen", „Beenden". About 48 px high as the top bar of the app. */
+.pg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s4) var(--s16);
+  min-height: 48px;
+  padding: var(--s8) 0;
+  margin-bottom: var(--s16);
+  border-bottom: 1px solid var(--line);
+}
+
+.pg-head-title {
+  display: flex;
+  align-items: baseline;
+  margin-right: auto;
+}
+
+.pg-version {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.pg-head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8) var(--s12);
+}
+
+/* Why „Beenden" is locked or failed: in words, under the head's buttons. */
+.pg-head-why {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  text-align: right;
+}
+
+.pg-head-why[role='alert'] {
+  color: var(--error);
+}
+
+.pg-main {
+  padding-top: 0;
+}
+
+/* „Wo liegen deine Backups?": one tile of at most 600 px, in the middle. */
+.pg-entry {
+  max-width: 600px;
+  margin: 0 auto var(--s16);
+  padding: var(--card-pad);
+}
+
+.pg-entry .auth-title {
+  font-size: var(--fs-question);
+  line-height: var(--lh-question);
+  margin-bottom: var(--s12);
+}
+
+.pg-ownpc {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.pg-keys {
+  margin: var(--s6) 0;
+  padding-left: 20px;
+}
+
+/* The fingerprints of the server's keys: technical, in the fixed face. */
+.pg-keys code {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+/* A field of the program's form that is empty or refused: marked, as the sentence under the button names it. Only in the
+   program's form; the app's forms stay as they are. */
+.pg-entry .auth-input[aria-invalid='true'] {
+  border: 2px solid var(--error);
+}
+
+@media (max-width: 699.98px) {
+  .pg-head {
+    justify-content: space-between;
+  }
+}

@@ -1,0 +1,15 @@
+Id:             3
+Name:           Windows 11
+UUID:           4e1b7c2a-9d3f-4a6e-8b5c-1f2e3d4c5b6a
+OS Type:        hvm
+State:          running
+CPU(s):         4
+CPU time:       5123.4s
+Max memory:     8388608 KiB
+Used memory:    8388608 KiB
+Persistent:     yes
+Autostart:      enable
+Managed save:   no
+Security model: none
+Security DOI:   0
+

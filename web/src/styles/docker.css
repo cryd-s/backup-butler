@@ -1,0 +1,286 @@
+/* The areas Docker and VMs (design A7 „Docker und VMs“): the box of the access, the hints under the status, the tags,
+   notes and alerts of an entry, its opened part in two columns, the paths, and the dialogs of Docker. Entries, lists and
+   sections come from items.css; buttons, fields, switches and facts from controls.css. Colours only through tokens. */
+
+/* The access of Docker is not in order, or the templates are not there: a quiet card above the list. */
+.dk-access {
+  max-width: 62ch;
+  margin: 0 0 var(--s12);
+  padding: var(--card-pad);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+}
+
+/* The hints under the box of the status: quiet cards, the sentence beside its button. The page's grid keeps them apart
+   from the map (stage 12: no margin of their own, which doubled the gap). */
+.dk-hints {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s8);
+  margin: 0;
+}
+
+.dk-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8) var(--s14);
+  padding: var(--s8) var(--s12);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+}
+
+.dk-hint-text {
+  flex: 1 1 260px;
+  min-width: 0;
+  margin: 0;
+}
+
+/* The same card inside an opened row or at the top of the area: apart from what stands above it. */
+.dk-hint-row {
+  margin-top: var(--s12);
+}
+
+.dk-hint-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* „diese App“ and „neu“ behind a name: a small square label in small capitals, as the labels of Unraid. */
+.dk-tag {
+  display: inline-block;
+  padding: 0 var(--s6);
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-s);
+  color: var(--muted);
+  font-size: var(--fs-label);
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  vertical-align: 1px;
+}
+
+.dk-tag + .dk-tag {
+  margin-left: var(--s4);
+}
+
+.dk-tag-new {
+  color: var(--text);
+}
+
+/* The quiet line under the name: one note per line. */
+.dk-note {
+  display: block;
+}
+
+.dk-note + .dk-note {
+  margin-top: 2px;
+}
+
+/* What needs the owner under the head of an entry, also while it is closed: indented to the name. */
+.dk-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s6);
+  padding: 0 var(--s12) var(--s10) 34px;
+}
+
+.dk-alert {
+  margin: 0;
+}
+
+p.dk-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s8);
+}
+
+p.dk-alert > .si {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+
+/* „Nicht mehr vorhanden“: the heading of the entries Docker or Unraid no longer has, a small label as the titles of the
+   groups of the overview („IN ORDNUNG“). */
+.dk-group {
+  margin: var(--s16) 0 var(--s8);
+  color: var(--muted);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+/* The opened part under the lines of the targets: what is backed up on the left, the switch and the buttons on the
+   right, a line between them and the targets (design A7, as for a folder). */
+.dk-more {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--s12) var(--s24);
+  margin-top: var(--s6);
+}
+
+/* Under the lines of the targets: a line between them and the rest. */
+.ov-pairs + .dk-more {
+  margin-top: var(--s10);
+  padding-top: var(--s10);
+  border-top: 1px solid var(--line);
+}
+
+.dk-more-one {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.dk-more-main,
+.dk-more-side {
+  min-width: 0;
+}
+
+.dk-more-side > .sw-row {
+  margin-top: -6px;
+}
+
+.dk-more-side > .ov-retention {
+  margin-top: var(--s4);
+  color: var(--muted);
+}
+
+.dk-more-side > .dk-facts {
+  margin-top: var(--s10);
+}
+
+@container it-list (max-width: 639.98px) {
+  .dk-alerts {
+    padding-left: var(--s16);
+    padding-right: var(--s16);
+  }
+
+  .dk-more {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Headings inside the opened part: „Was gesichert wird“, „Braucht“, the waiting time. */
+.dk-heading {
+  display: block;
+  margin: 0 0 var(--s4);
+  font-size: inherit;
+  font-weight: 700;
+}
+
+.dk-paths {
+  margin-bottom: var(--s12);
+}
+
+/* The paths a container mounts: technical, in the fixed face. */
+.dk-paths .cb-label {
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+/* „Ordner auslassen …" under a path, and the folders left out in it, indented below the path. */
+.dk-leave-out {
+  margin-top: var(--s4);
+}
+
+.dk-left-out {
+  margin: var(--s6) 0 var(--s4);
+}
+
+.dk-paths .ov-chosen-list {
+  margin: 0 0 var(--s8) var(--s14);
+}
+
+.dk-wait {
+  margin-bottom: var(--s12);
+}
+
+/* Seconds or minutes: a number, in the fixed face as the number fields of the dialogs (.ov-input). */
+.dk-wait-input {
+  width: 7.5em;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.dk-wait-help {
+  max-width: 62ch;
+  margin-top: var(--s6);
+}
+
+/* „Braucht: …“ with „ändern“. */
+.dk-needs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s4) var(--s10);
+  margin: 0 0 var(--s12);
+}
+
+.dk-needs-heading {
+  display: inline;
+  margin: 0;
+}
+
+.dk-needs-names {
+  overflow-wrap: anywhere;
+}
+
+/* „Zur Seite gelegt …“ with its „Löschen“. */
+.dk-aside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s4) var(--s12);
+  margin-top: var(--s12);
+}
+
+.dk-aside-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The set-aside folders of removed containers, under the list. */
+.dk-orphans {
+  margin-top: var(--s16);
+}
+
+/* The lines of the dialog of suggestions. */
+.dk-suggestions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dk-suggestion + .dk-suggestion {
+  padding-top: var(--s12);
+  border-top: 1px solid var(--line);
+}
+
+.dk-suggestion p {
+  margin: 0 0 var(--s8);
+}
+
+.dk-suggestion-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s8) var(--s10);
+}
+
+/* The facts of a question with an estimate (first upload, switching a VM on): above the sentences. */
+.ov-dialog-text + .dk-facts {
+  margin-top: var(--s12);
+}
+
+.dk-facts + .ov-dialog-text,
+.dk-facts + .vm-confirm-target {
+  margin-top: var(--s12);
+}

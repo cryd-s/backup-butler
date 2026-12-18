@@ -1,0 +1,27 @@
+{
+  "Id": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+  "Created": "2026-02-01T18:10:00.000000000Z",
+  "Name": "/Redis",
+  "State": { "Status": "running", "Running": true, "Paused": false, "Restarting": false, "ExitCode": 0 },
+  "Mounts": [
+    { "Type": "bind", "Source": "/mnt/user/appdata/redis", "Destination": "/data", "Mode": "rw", "RW": true, "Propagation": "rprivate" }
+  ],
+  "HostConfig": {
+    "NetworkMode": "bridge",
+    "PortBindings": { "6379/tcp": [{ "HostIp": "", "HostPort": "6379" }] },
+    "RestartPolicy": { "Name": "no", "MaximumRetryCount": 0 }
+  },
+  "Config": {
+    "Hostname": "d4d4d4d4d4d4",
+    "Image": "example/redis:7",
+    "Env": ["PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin", "REDIS_VERSION=7.2.4"],
+    "Cmd": ["redis-server"],
+    "Entrypoint": ["docker-entrypoint.sh"],
+    "ExposedPorts": { "6379/tcp": {} },
+    "Labels": { "net.unraid.docker.managed": "dockerman" }
+  },
+  "NetworkSettings": {
+    "Ports": { "6379/tcp": [{ "HostIp": "0.0.0.0", "HostPort": "6379" }] },
+    "IPAddress": "172.17.0.5"
+  }
+}

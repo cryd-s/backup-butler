@@ -1,0 +1,107 @@
+/* The timeline „Die nächsten 24 Stunden“ (T5.8): dots by the kind's colour on an axis, the same in words below. In the
+   Unraid look (stage 12, U2b): small square dots, a hairline axis, the hours in the fixed face. Its ground is that of
+   the tiles beside it in „Zeitplan“ (settings.css), so the three read as one row. */
+.tl-block {
+  display: grid;
+  gap: var(--s8);
+  padding: var(--s12);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+}
+
+.tl-title {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+.tl-note {
+  margin: 0;
+  color: var(--muted);
+}
+
+.tl {
+  position: relative;
+  padding-top: var(--s4);
+}
+
+.tl-dots {
+  position: relative;
+}
+
+/* 22 px: Timeline.tsx places each by half of it (DOT) and stacks them 26 px apart (STEP). */
+.tl-dot {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  border: 1px solid var(--kind-color);
+  border-radius: var(--r-s);
+  color: var(--kind-color);
+  background: color-mix(in srgb, var(--kind-color) 16%, transparent);
+}
+
+.tl-line {
+  height: 1px;
+  background: var(--field-line);
+}
+
+.tl-labels {
+  position: relative;
+  height: 20px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.tl-label {
+  position: absolute;
+  top: 3px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.tl-label-now {
+  font-family: var(--font-text);
+  transform: none;
+}
+
+.tl-folders { --kind-color: var(--folders); }
+.tl-docker { --kind-color: var(--docker); }
+.tl-vms { --kind-color: var(--vms); }
+
+.tl-list,
+.tl-unreadable {
+  display: grid;
+  gap: var(--s4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tl-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s8);
+}
+
+.tl-item .ic {
+  flex: none;
+  color: var(--kind-color);
+}
+
+.tl-unreadable li {
+  display: flex;
+  align-items: center;
+  gap: var(--s8);
+}
+
+@media (max-width: 699.98px) {
+  .tl {
+    display: none;
+  }
+}

@@ -1,0 +1,23 @@
+{"message_type":"status","seconds_remaining":2,"percent_done":0.04085682264739583,"total_files":421,"files_done":22,"total_bytes":12747002,"bytes_done":520802}
+{"message_type":"status","seconds_remaining":1,"percent_done":0.09588937069281075,"total_files":421,"files_done":45,"total_bytes":12747002,"bytes_done":1222302}
+{"message_type":"status","seconds_remaining":1,"percent_done":0.1582020619436633,"total_files":421,"files_done":67,"total_bytes":12747002,"bytes_done":2016602}
+{"message_type":"status","seconds_remaining":1,"percent_done":0.1925866176219318,"total_files":421,"files_done":85,"total_bytes":12747002,"bytes_done":2454902}
+{"message_type":"status","seconds_remaining":1,"percent_done":0.20531902324954526,"total_files":421,"files_done":91,"total_bytes":12747002,"bytes_done":2617202}
+{"message_type":"status","seconds_remaining":1,"percent_done":0.257182198606386,"total_files":421,"files_done":113,"total_bytes":12747002,"bytes_done":3278302}
+{"message_type":"status","seconds_remaining":1,"percent_done":0.3123324213803371,"total_files":421,"files_done":133,"total_bytes":12747002,"bytes_done":3981302}
+{"message_type":"status","seconds_remaining":1,"percent_done":0.3401271922605802,"total_files":421,"files_done":145,"total_bytes":12747002,"bytes_done":4335602}
+{"message_type":"status","seconds_remaining":1,"percent_done":0.3476740648506998,"total_files":421,"files_done":149,"total_bytes":12747002,"bytes_done":4431802,"current_files":["/mnt/user/Dokumente/Ordner 2/Datei 16.txt"]}
+{"message_type":"status","seconds_elapsed":1,"seconds_remaining":1,"percent_done":0.38488281401383634,"total_files":421,"files_done":167,"total_bytes":12747002,"bytes_done":4906102}
+{"message_type":"status","seconds_elapsed":1,"seconds_remaining":1,"percent_done":0.4419393673900734,"total_files":421,"files_done":190,"total_bytes":12747002,"bytes_done":5633402}
+{"message_type":"status","seconds_elapsed":1,"seconds_remaining":1,"percent_done":0.5015690748303012,"total_files":421,"files_done":212,"total_bytes":12747002,"bytes_done":6393502}
+{"message_type":"status","seconds_elapsed":1,"seconds_remaining":1,"percent_done":0.5469758300814576,"total_files":421,"files_done":235,"total_bytes":12747002,"bytes_done":6972302}
+{"message_type":"status","seconds_elapsed":1,"percent_done":0.605813194349542,"total_files":421,"files_done":259,"total_bytes":12747002,"bytes_done":7722302}
+{"message_type":"status","seconds_elapsed":1,"percent_done":0.6682357153470283,"total_files":421,"files_done":282,"total_bytes":12747002,"bytes_done":8518002}
+{"message_type":"status","seconds_elapsed":1,"percent_done":0.7182160950472903,"total_files":421,"files_done":307,"total_bytes":12747002,"bytes_done":9155102}
+{"message_type":"status","seconds_elapsed":1,"percent_done":0.7809288803751658,"total_files":421,"files_done":332,"total_bytes":12747002,"bytes_done":9954502}
+{"message_type":"status","seconds_elapsed":1,"percent_done":0.8185534135791303,"total_files":421,"files_done":345,"total_bytes":12747002,"bytes_done":10434102}
+{"message_type":"status","seconds_elapsed":1,"percent_done":0.865513475246964,"total_files":421,"files_done":368,"total_bytes":12747002,"bytes_done":11032702}
+{"message_type":"status","seconds_elapsed":2,"percent_done":0.923848760673294,"total_files":421,"files_done":393,"total_bytes":12747002,"bytes_done":11776302}
+{"message_type":"status","seconds_elapsed":2,"percent_done":0.9668392614985076,"total_files":421,"files_done":409,"total_bytes":12747002,"bytes_done":12324302}
+{"message_type":"status","seconds_elapsed":2,"percent_done":1,"total_files":421,"files_done":421,"total_bytes":12747002,"bytes_done":12747002}
+{"message_type":"summary","files_new":421,"files_changed":0,"files_unmodified":0,"dirs_new":20,"dirs_changed":0,"dirs_unmodified":0,"data_blobs":421,"tree_blobs":21,"data_added":13042525,"data_added_packed":12814541,"total_files_processed":421,"total_bytes_processed":12747002,"total_duration":2.9120160999999998,"backup_start":"2026-11-28T18:05:27.7225061+01:00","backup_end":"2026-11-28T18:05:30.6345222+01:00","snapshot_id":"1a9529a032b3d5f28652f0739ab408a4da04d5254fc08e8d9725ec8a07625916"}

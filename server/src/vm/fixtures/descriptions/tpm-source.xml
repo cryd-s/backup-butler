@@ -1,0 +1,25 @@
+<domain type='kvm'>
+  <name>ub-test-tpm</name>
+  <uuid>6b4d2f8a-5e7c-4a9b-b1d3-7e8f9a0b1c2d</uuid>
+  <memory unit='KiB'>4194304</memory>
+  <vcpu placement='static'>2</vcpu>
+  <os>
+    <type arch='x86_64' machine='pc-q35-9.2'>hvm</type>
+    <loader readonly='yes' type='pflash'>/usr/share/qemu/ovmf-x64/OVMF_CODE-pure-efi-tpm.fd</loader>
+    <nvram>/etc/libvirt/qemu/nvram/6b4d2f8a-5e7c-4a9b-b1d3-7e8f9a0b1c2d_VARS-pure-efi-tpm.fd</nvram>
+  </os>
+  <devices>
+    <emulator>/usr/local/sbin/qemu</emulator>
+    <disk type='file' device='disk'>
+      <driver name='qemu' type='raw'/>
+      <source file='/mnt/user/domains/ub-test-tpm/vdisk1.img'/>
+      <target dev='hdc' bus='virtio'/>
+    </disk>
+    <tpm model='tpm-crb'>
+      <backend type='emulator' version='2.0'>
+        <source type='dir' path='/mnt/user/system/tpm/6b4d2f8a-5e7c-4a9b-b1d3-7e8f9a0b1c2d'/>
+      </backend>
+    </tpm>
+    <graphics type='vnc' port='-1' autoport='yes' passwd='ub-test-geheim-1'/>
+  </devices>
+</domain>

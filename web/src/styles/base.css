@@ -1,0 +1,91 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+/* Only dark: form controls, scroll bars and the page before the first paint are dark too. */
+html {
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-text);
+  font-weight: 400;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+h3 {
+  font-weight: 700;
+}
+
+h1,
+h2 {
+  font-family: var(--font-display);
+  font-weight: 700;
+}
+
+h1 {
+  line-height: var(--lh-h1);
+}
+
+a {
+  color: var(--link);
+  text-underline-offset: 3px;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+/* The head of a table in the small capitals of Unraid; a row's own head (a date, a name he typed) keeps its letters. */
+thead th {
+  color: var(--muted);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+/* Times, sizes, durations, counts: the fixed face of the device, the digits line up. */
+.num,
+td.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* A heading that only a script focuses (the question of a page, a step that comes into view) is no control: no ring
+   around it. Controls keep theirs, also list rows and radios with tabindex="-1". */
+:is(h1, h2, h3)[tabindex='-1']:focus {
+  outline: none;
+}
+
+/* A field on a phone keeps 16 px: below that Safari zooms into the page when it is tapped. */
+@media (pointer: coarse) {
+  :root {
+    --fs-field: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

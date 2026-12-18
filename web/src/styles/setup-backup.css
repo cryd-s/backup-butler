@@ -1,0 +1,490 @@
+/* The backup setup after the first login, in the look of the account setup (auth.css: one column in the middle),
+   and the parts it is made of: emergency key (ek-) and folder picker (fp-), and the parts of the dialogs „Ordner
+   entfernen" and „Wohin und wie lange" that only they name. The buttons, the key itself and the parts of forms several
+   pages show stand in controls.css; the parts of the target form only the settings show in settings.css. Colours only
+   through tokens.css, except the print rules at the end: paper is light. */
+
+/* „Schritt 1 von 3": a small label in small capitals above the heading. */
+.sb-step {
+  margin: 0 0 var(--s6);
+  color: var(--muted);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Focus lands here when a step appears, for screen readers and the next Tab.
+   A heading is nothing to operate, so it shows no ring. */
+.sb-title:focus {
+  outline: none;
+}
+
+/* A step went through, but the state could not be loaded: why, and „Erneut versuchen". */
+.sb-reload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8) var(--s12);
+  margin-top: var(--s14);
+}
+
+.sb-reload-text {
+  flex: 1 1 180px;
+  margin: 0;
+}
+
+/* Step 2: the key takes the focus once it is shown again, without a ring around it. */
+.sb-key:focus {
+  outline: none;
+}
+
+/* Step 2 without the key in memory, in place of the key: what to do to see it again. */
+.sb-again {
+  margin: 0 0 var(--s16);
+  padding: var(--s10) var(--s14);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.sb-confirm {
+  margin: var(--s16) 0 var(--s12);
+}
+
+/* Emergency key. The sheet's title, the sentence on what the key is for and
+   the one on its digits carry `hidden`: on screen the page around says so,
+   or the key is there to be copied; the print rules below show them on paper.
+   The key on screen: controls.css. */
+
+.ek-note {
+  margin: var(--s8) 0 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.ek-note + .ek-note {
+  margin-top: var(--s4);
+}
+
+/* Folder picker (A7 „Dialoge"): the way as crumbs, then the folders as a list of rows, then the buttons.
+   Names stand exactly as the server sends them, spaces included. */
+.fp-trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s4) var(--s6);
+  margin: 0 0 var(--s12);
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-body);
+}
+
+.fp-trail-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s6);
+  min-width: 0;
+}
+
+.fp-trail-item > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.fp-crumb,
+.fp-here,
+.fp-name {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The parts of the way are links; the place you are at is bold and plain. 32 px high on the PC, 44 px on a phone. */
+.fp-crumb {
+  min-height: 32px;
+  padding: 0 var(--s4);
+  background: none;
+  color: var(--link);
+  border: 0;
+  border-radius: var(--r-s);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.fp-here {
+  padding: 0 var(--s4);
+  color: var(--text);
+  border-radius: var(--r-s);
+  font-weight: 700;
+}
+
+.fp-box {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  overflow: clip;
+  overflow-clip-margin: 6px;
+}
+
+/* The list is the box: no second frame. */
+.fp-box > .it-list {
+  background: none;
+  border: 0;
+}
+
+.fp-list > li + li {
+  border-top: 1px solid var(--line);
+}
+
+/* The whole row is the button: 36 px high on the PC as the rows of Unraid, 44 px on a phone; every second a shade
+   darker. */
+.fp-entry {
+  display: flex;
+  align-items: center;
+  gap: var(--s10);
+  width: 100%;
+  min-height: 36px;
+  padding: var(--s6) var(--s12);
+  background: none;
+  color: var(--text);
+  border: 0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fp-list > li:nth-child(even) > .fp-entry {
+  background: color-mix(in srgb, var(--bg) 45%, var(--panel));
+}
+
+.fp-list > li > .fp-entry:hover {
+  background: var(--panel-2);
+}
+
+@media (pointer: coarse), (max-width: 699.98px) {
+  .fp-crumb,
+  .fp-entry {
+    min-height: 44px;
+  }
+}
+
+/* The box clips with room for the focus ring, so the fill of the first and the last row takes its inner corners. */
+.fp-list > li:first-child > .fp-entry {
+  border-top-left-radius: calc(var(--r-l) - 1px);
+  border-top-right-radius: calc(var(--r-l) - 1px);
+}
+
+.fp-list > li:last-child > .fp-entry {
+  border-bottom-left-radius: calc(var(--r-l) - 1px);
+  border-bottom-right-radius: calc(var(--r-l) - 1px);
+}
+
+/* The list clips its corners, so the ring goes inside. */
+.fp-entry:focus-visible {
+  outline-offset: -3px;
+}
+
+/* A text at the right of a row (a size): the name wraps, the text does not, and it stays in sight on a phone. */
+.fp-entry > .fp-name {
+  min-width: 0;
+}
+
+.fp-detail {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fp-entry > .fp-detail + svg {
+  margin-left: 0;
+}
+
+.fp-entry > svg {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--muted);
+}
+
+/* The folder chosen: the fill of an opened entry and bold, not the colour alone. */
+.fp-list > li > .fp-entry[aria-current='true'] {
+  background: var(--panel-2);
+  font-weight: 700;
+}
+
+/* With ticks (several folders at once): the tick in front, then the button that opens the folder. The tick's room
+   takes the row's shade, and the whole room is its click area. */
+.fp-row {
+  display: flex;
+  align-items: stretch;
+}
+
+.fp-row > .fp-entry {
+  flex: 1;
+  min-width: 0;
+}
+
+.fp-pick {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 0 var(--s4) 0 var(--s12);
+  cursor: pointer;
+}
+
+.fp-list > li:nth-child(even) > .fp-pick {
+  background: color-mix(in srgb, var(--bg) 45%, var(--panel));
+}
+
+.fp-list > li:first-child > .fp-pick {
+  border-top-left-radius: calc(var(--r-l) - 1px);
+}
+
+.fp-list > li:last-child > .fp-pick {
+  border-bottom-left-radius: calc(var(--r-l) - 1px);
+}
+
+.fp-list > li > .fp-pick + .fp-entry {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+.fp-pick-box {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ok);
+  cursor: pointer;
+}
+
+.fp-pick-box:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.fp-pick:has(> .fp-pick-box:disabled) {
+  cursor: default;
+}
+
+/* Beside the name of a folder stored already: in words, not by the locked tick alone. */
+.fp-taken {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.fp-note {
+  margin: 0;
+  padding: var(--s8) var(--s12);
+  color: var(--muted);
+}
+
+.fp-failure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8) var(--s12);
+  padding: var(--s8) var(--s12);
+}
+
+.fp-error {
+  margin: 0;
+  color: var(--error);
+}
+
+.fp-take {
+  margin-top: var(--s12);
+}
+
+/* „Neuer Ordner" below the list, only on the data tree; the sentence why it is locked stands under it. */
+.fp-new-start {
+  margin-top: var(--s12);
+}
+
+.fp-why {
+  margin: var(--s6) 0 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+/* In place of the button: the name, then „Anlegen" and „Nicht anlegen"; narrow, both buttons go below the field. */
+.fp-new {
+  margin-top: var(--s12);
+}
+
+.fp-new-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s8);
+}
+
+.fp-new-row > .auth-input {
+  flex: 1 1 180px;
+  width: auto;
+  min-width: 0;
+}
+
+.fp-new-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s8);
+}
+
+.fp-new .auth-input[readonly] {
+  opacity: 0.55;
+}
+
+/* ---- The parts of the dialogs „Ordner entfernen" and „Wohin und wie lange" that only they name (the shared
+   ones stand in controls.css). ---- */
+.ov-asking-text {
+  margin: 0;
+}
+
+.ov-asking-text + .ov-asking-text {
+  margin-top: var(--s8);
+}
+
+.ov-choice-path {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+/* The question before removing a folder: the two choices, then what the chosen one does. */
+.ov-remove-choices {
+  margin-top: var(--s12);
+}
+
+.ov-choice-off {
+  cursor: default;
+}
+
+.ov-choice-off .ov-choice-name {
+  color: var(--muted);
+}
+
+.ov-remove-explain,
+.ov-remove-warning {
+  margin-top: var(--s12);
+}
+
+/* Deleting cannot be taken back: said in words, the weight only marks it. */
+.ov-remove-warning {
+  font-weight: 700;
+}
+
+.ov-remove-busy:not(:empty) {
+  margin-top: var(--s10);
+}
+
+/* Printing with an emergency key on the page: only its sheet, black on white,
+   wherever it sits (on this page or in a dialog). Everything that does not
+   hold the sheet is left out; what holds it gives up its frame. */
+@media print {
+  html:has(.ek-sheet),
+  body:has(.ek-sheet) {
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+
+  body:has(.ek-sheet) *:not(:has(.ek-sheet)):not(.ek-sheet):not(.ek-sheet *):not(.es-sheet):not(.es-sheet *) {
+    display: none !important;
+  }
+
+  body:has(.ek-sheet) *:has(.ek-sheet) {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: none !important;
+    border: 0 !important;
+    animation: none !important;
+  }
+
+  .ek-sheet,
+  .ek-sheet * {
+    color: #000 !important;
+    background: none !important;
+  }
+
+  .ek-sheet [hidden] {
+    display: block !important;
+  }
+
+  .ek-sheet-title {
+    margin: 0 0 14pt;
+    font-size: 21px;
+    font-weight: 700;
+  }
+
+  .ek-key {
+    padding: 10pt 12pt;
+    border: 1px solid #000 !important;
+    font-size: 24px;
+  }
+
+  .ek-note {
+    margin-top: 8pt;
+    font-size: 15px;
+  }
+
+  .ek-note + .ek-note {
+    margin-top: 2pt;
+  }
+
+  /* The second sheet (Im Notfall): on a page of its own after the key. */
+  .es-sheet,
+  .es-sheet * {
+    color: #000 !important;
+    background: none !important;
+  }
+
+  .es-sheet[hidden] {
+    display: block !important;
+    break-before: page;
+  }
+
+  .es-title {
+    margin: 0 0 14pt;
+    font-size: 21px;
+    font-weight: 700;
+  }
+
+  .es-subtitle {
+    margin: 14pt 0 4pt;
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  .es-steps,
+  .es-targets {
+    margin: 0;
+    padding-left: 22pt;
+    font-size: 15px;
+  }
+
+  .es-steps li + li,
+  .es-targets li + li {
+    margin-top: 4pt;
+  }
+
+  .es-note,
+  .es-no-targets {
+    margin-top: 14pt;
+    font-size: 15px;
+  }
+}

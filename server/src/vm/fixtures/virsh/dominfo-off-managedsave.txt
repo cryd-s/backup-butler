@@ -1,0 +1,14 @@
+Id:             -
+Name:           Home Assistant
+UUID:           7a2c9e41-3b5d-4f68-9a1c-2d3e4f5a6b7c
+OS Type:        hvm
+State:          shut off
+CPU(s):         2
+Max memory:     4194304 KiB
+Used memory:    4194304 KiB
+Persistent:     yes
+Autostart:      disable
+Managed save:   yes
+Security model: none
+Security DOI:   0
+

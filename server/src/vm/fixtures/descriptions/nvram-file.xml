@@ -1,0 +1,22 @@
+<domain type='kvm'>
+  <name>ub-test-nvram</name>
+  <uuid>9c3e5a7b-2d4f-4b6a-8c1e-5f6a7b8c9d0e</uuid>
+  <memory unit='KiB'>1048576</memory>
+  <vcpu placement='static'>1</vcpu>
+  <os>
+    <type arch='x86_64' machine='pc-q35-9.2'>hvm</type>
+    <loader readonly='yes' type='pflash' format='raw'>/usr/share/qemu/ovmf-x64/OVMF_CODE-pure-efi.fd</loader>
+    <nvram type='file' template='/usr/share/qemu/ovmf-x64/OVMF_VARS-pure-efi.fd' format='raw'>
+      <source file='/etc/libvirt/qemu/nvram/9c3e5a7b-2d4f-4b6a-8c1e-5f6a7b8c9d0e_VARS-pure-efi.fd'/>
+    </nvram>
+  </os>
+  <devices>
+    <emulator>/usr/local/sbin/qemu</emulator>
+    <disk type='file' device='disk'>
+      <driver name='qemu' type='qcow2'/>
+      <source file='/mnt/user/domains/ub-test-nvram/vdisk1.qcow2'/>
+      <target dev='vda' bus='virtio'/>
+    </disk>
+    <graphics type='vnc' port='-1' autoport='yes' passwd='ub-test-geheim-1'/>
+  </devices>
+</domain>

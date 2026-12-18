@@ -1,0 +1,273 @@
+{
+  "probe": 17,
+  "restic": "0.20.0",
+  "fps": "2",
+  "dataMiB": 50,
+  "statusLines": 0,
+  "statusAllWritten": [],
+  "lastStatusMs": null,
+  "summaryMs": 537,
+  "closedMs": 564,
+  "afterLastStatus": [
+    {
+      "ms": 483,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 483,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 485,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 485,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 488,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 488,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 489,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 489,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 491,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 491,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 493,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 493,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 497,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 497,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 497,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 497,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 499,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 499,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 502,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 502,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 502,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 502,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 504,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 504,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 506,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 506,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 508,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 508,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 511,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 511,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 513,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 514,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 515,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 521,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 523,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 523,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 523,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 524,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 525,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 527,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 527,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 529,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 529,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 531,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 531,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 532,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 533,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 533,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 534,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 535,
+      "stream": "stdout",
+      "kind": "verbose_status:restored"
+    },
+    {
+      "ms": 537,
+      "stream": "stdout",
+      "kind": "summary"
+    }
+  ],
+  "lineKinds": [
+    "verbose_status:restored",
+    "summary"
+  ],
+  "mismatch": "nicht herstellbar: eine zurückgeholte Datei zwischen Schreiben und Prüfen zu beschädigen ginge nur mit einem Wettlauf"
+}

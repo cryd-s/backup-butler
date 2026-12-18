@@ -1,0 +1,9 @@
+Name:           ub-1a2b3c4d
+UUID:           5c7e9a1b-3d5f-4a7c-9e1b-3d5f7a9c1e3b
+State:          running
+Persistent:     yes
+Autostart:      no
+Capacity:       1.79 TiB
+Allocation:     512.40 GiB
+Available:      1.29 TiB
+

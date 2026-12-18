@@ -1,0 +1,9 @@
+# The tests log in with a wrong password on purpose; sshd (OpenSSH 9.8+) would
+# then penalise the source address and drop its next connections.
+PerSourcePenalties no
+# Several test files connect at the same time; the default starts dropping
+# unauthenticated connections at 10.
+MaxStartups 100:30:200
+PasswordAuthentication yes
+KbdInteractiveAuthentication no
+PermitRootLogin no

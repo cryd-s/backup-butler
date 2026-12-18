@@ -1,0 +1,80 @@
+Testzertifikate (nur für die Tests, schützen nichts)
+=====================================================
+
+Diese Dateien brauchen nur die Tests der Benachrichtigungen: Der Mailserver
+(smtp-server) und der Stellvertreter von Home Assistant hören damit auf
+127.0.0.1. Sie kommen nicht ins Abbild und nicht in die App.
+
+Die privaten Schlüssel (*-key.pem) sind Testdaten, keine Geheimnisse. Jeder,
+der dieses Repository liest, kennt sie; nichts außerhalb der Tests vertraut
+ihnen. Ein Werkzeug, das nach Geheimnissen sucht, darf sie melden: Sie sind
+mit Absicht hier.
+
+- ca.pem                 Test-Stelle. Ihr Schlüssel wurde nach dem
+                         Unterschreiben verworfen; niemand kann mit ihr
+                         weitere Zertifikate unterschreiben.
+- server.pem, -key.pem   für 127.0.0.1 und localhost, gültig bis 2126.
+- other.pem, -key.pem    dieselben Namen, ein anderer Schlüssel (für
+                         „Zertifikat gewechselt").
+- wrong-name.pem, -key   nur für anders.invalid (für „falscher Name").
+- expired.pem, -key.pem  für 127.0.0.1 und localhost, abgelaufen am
+                         1.1.2020 (mit Absicht).
+
+Alle vier sind von ca.pem unterschrieben; Schlüssel EC P-256.
+
+Entstanden am 10.12.2026 mit OpenSSL 3.5 aus Git Bash, mit diesem Skript
+(Aufruf: sh make-certs.sh <Zielordner>; der Zielordner als Windows-Pfad,
+etwa E:/…/server/test-fixtures/tls, weil MSYS_NO_PATHCONV gesetzt ist):
+
+#!/bin/sh
+set -e
+export MSYS_NO_PATHCONV=1
+out="$1"
+work="$(mktemp -d)"
+cd "$work"
+
+cat > ca.cnf <<'EOF'
+[req]
+distinguished_name = dn
+x509_extensions = ca
+prompt = no
+[dn]
+CN = Unraid Backup Test-Stelle
+[ca]
+basicConstraints = critical, CA:TRUE
+keyUsage = critical, keyCertSign, cRLSign
+subjectKeyIdentifier = hash
+EOF
+
+cat > leaf.cnf <<'EOF'
+[local]
+basicConstraints = critical, CA:FALSE
+keyUsage = critical, digitalSignature
+extendedKeyUsage = serverAuth
+subjectAltName = IP:127.0.0.1, DNS:localhost
+authorityKeyIdentifier = keyid
+[wrong]
+basicConstraints = critical, CA:FALSE
+keyUsage = critical, digitalSignature
+extendedKeyUsage = serverAuth
+subjectAltName = DNS:anders.invalid
+authorityKeyIdentifier = keyid
+EOF
+
+openssl ecparam -name prime256v1 -genkey -noout -out ca-key.pem
+openssl req -x509 -new -key ca-key.pem -config ca.cnf -sha256 -days 36600 -out "$out/ca.pem"
+
+leaf() { # name subject section not_before not_after
+  openssl ecparam -name prime256v1 -genkey -noout -out "$out/$1-key.pem"
+  openssl req -new -key "$out/$1-key.pem" -subj "/CN=$2" -out "$1.csr"
+  openssl x509 -req -in "$1.csr" -CA "$out/ca.pem" -CAkey ca-key.pem -set_serial "0x$(openssl rand -hex 8)" \
+    -sha256 -extfile leaf.cnf -extensions "$3" -not_before "$4" -not_after "$5" -out "$out/$1.pem"
+}
+leaf server 127.0.0.1 local 20261201000000Z 21261201000000Z
+leaf other 127.0.0.1 local 20261201000000Z 21261201000000Z
+leaf wrong-name anders.invalid wrong 20261201000000Z 21261201000000Z
+leaf expired 127.0.0.1 local 20190101000000Z 20200101000000Z
+
+# Der Schlüssel der Test-Stelle wird verworfen.
+cd /
+rm -rf "$work"

@@ -1,0 +1,9 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "noEmit": true,
+    "paths": { "@api": ["../server/src/api-types.ts"] }
+  },
+  "include": ["playwright.config.ts", "tests"]
+}

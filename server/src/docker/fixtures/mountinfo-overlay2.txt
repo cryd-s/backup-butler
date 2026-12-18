@@ -1,0 +1,7 @@
+2283 1421 0:98 / / rw,relatime master:540 - overlay overlay rw,lowerdir=/var/lib/docker/overlay2/l/AAAAAAAAAAAAAAAAAAAAAAAAAA,upperdir=/var/lib/docker/overlay2/bbbbbbbbbbbb/diff,workdir=/var/lib/docker/overlay2/bbbbbbbbbbbb/work
+2284 2283 0:101 / /proc rw,nosuid,nodev,noexec,relatime - proc proc rw
+2285 2283 0:102 / /dev rw,nosuid - tmpfs tmpfs rw,size=65536k,mode=755
+2290 2283 0:25 /mnt/user/appdata/ub /config rw,noatime - shfs shfs rw,user_id=0,group_id=0
+2291 2283 0:44 /docker/containers/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/resolv.conf /etc/resolv.conf rw,noatime - xfs /dev/md1p1 rw,attr2
+2292 2283 0:44 /docker/containers/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/hostname /etc/hostname rw,noatime - xfs /dev/md1p1 rw,attr2
+2293 2283 0:44 /docker/containers/0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef/hosts /etc/hosts rw,noatime - xfs /dev/md1p1 rw,attr2

@@ -1,0 +1,11 @@
+/* A folder of a path (FolderPath): it goes to the next line as a whole.
+   `break-word`, not `anywhere`: a table or flex box then never squeezes it
+   below its own width; it breaks inside only when it is wider than the line.
+   A path is technical: in the fixed face wherever it stands (the Unraid look, stage 12, U2b). */
+.path-piece {
+  display: inline-block;
+  max-width: 100%;
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}

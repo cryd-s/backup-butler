@@ -1,0 +1,62 @@
+[
+  {
+    "row": "Failed to connect socket + No such file or directory",
+    "stderr": "error: failed to connect to the hypervisor\nerror: Failed to connect socket to '/var/run/libvirt/libvirt-sock': No such file or directory\n",
+    "kind": "no_socket"
+  },
+  {
+    "row": "Permission denied",
+    "stderr": "error: failed to connect to the hypervisor\nerror: Failed to connect socket to '/var/run/libvirt/libvirt-sock': Permission denied\n",
+    "kind": "no_access"
+  },
+  {
+    "row": "authentication",
+    "stderr": "error: failed to connect to the hypervisor\nerror: authentication unavailable: no polkit agent available to authenticate action 'org.libvirt.unix.manage'\n",
+    "kind": "no_access"
+  },
+  {
+    "row": "Failed to connect socket + Connection refused",
+    "stderr": "error: failed to connect to the hypervisor\nerror: Failed to connect socket to '/var/run/libvirt/libvirt-sock': Connection refused\n",
+    "kind": "unreachable"
+  },
+  {
+    "row": "Domain not found",
+    "stderr": "error: failed to get domain '0f0e0d0c-0b0a-4909-8807-060504030201'\nerror: Domain not found: no domain with matching uuid '0f0e0d0c-0b0a-4909-8807-060504030201'\n",
+    "kind": "not_found"
+  },
+  {
+    "row": "no domain with matching",
+    "stderr": "error: failed to get domain '0f0e0d0c-0b0a-4909-8807-060504030201'\nerror: no domain with matching uuid '0f0e0d0c-0b0a-4909-8807-060504030201'\n",
+    "kind": "not_found"
+  },
+  {
+    "row": "already active",
+    "stderr": "error: Failed to start domain 'Windows 11'\nerror: Requested operation is not valid: domain is already active\n",
+    "kind": "already_running"
+  },
+  {
+    "row": "already running",
+    "stderr": "error: Failed to start domain 'Windows 11'\nerror: Requested operation is not valid: domain is already running\n",
+    "kind": "already_running"
+  },
+  {
+    "row": "is not running",
+    "stderr": "error: Failed to shutdown domain 'Windows 11'\nerror: Requested operation is not valid: domain is not running\n",
+    "kind": "not_running"
+  },
+  {
+    "row": "failed to get domain (virsh allein, ohne Zeile von libvirt)",
+    "stderr": "error: failed to get domain '0f0e0d0c-0b0a-4909-8807-060504030201'\n",
+    "kind": "not_found"
+  },
+  {
+    "row": "not running (Wortlaut des Testtreibers)",
+    "stderr": "error: Failed to shutdown domain 'test'\nerror: internal error: domain 'test' not running\n",
+    "kind": "not_running"
+  },
+  {
+    "row": "sonst",
+    "stderr": "error: Failed to start domain 'Windows 11'\nerror: internal error: qemu unexpectedly closed the monitor: ub-test-ausfall\n",
+    "kind": "failed"
+  }
+]

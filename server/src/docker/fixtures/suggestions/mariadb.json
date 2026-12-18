@@ -1,0 +1,35 @@
+{
+  "Id": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+  "Created": "2026-01-10T08:55:00.000000000Z",
+  "Name": "/MariaDB",
+  "State": { "Status": "running", "Running": true, "Paused": false, "Restarting": false, "ExitCode": 0 },
+  "Mounts": [
+    { "Type": "bind", "Source": "/mnt/user/appdata/mariadb", "Destination": "/config", "Mode": "rw", "RW": true, "Propagation": "rprivate" }
+  ],
+  "HostConfig": {
+    "NetworkMode": "bridge",
+    "PortBindings": { "3306/tcp": [{ "HostIp": "", "HostPort": "3306" }] },
+    "RestartPolicy": { "Name": "no", "MaximumRetryCount": 0 }
+  },
+  "Config": {
+    "Hostname": "b2b2b2b2b2b2",
+    "Image": "example/mariadb:latest",
+    "Env": [
+      "TZ=Europe/Berlin",
+      "PUID=99",
+      "PGID=100",
+      "MYSQL_ROOT_PASSWORD=ub-test-geheim-1",
+      "MYSQL_DATABASE=ncdb",
+      "MYSQL_USER=ncuser",
+      "MYSQL_PASSWORD=ub-test-geheim-1"
+    ],
+    "Cmd": null,
+    "Entrypoint": ["/init"],
+    "ExposedPorts": { "3306/tcp": {} },
+    "Labels": { "net.unraid.docker.managed": "dockerman" }
+  },
+  "NetworkSettings": {
+    "Ports": { "3306/tcp": [{ "HostIp": "0.0.0.0", "HostPort": "3306" }] },
+    "IPAddress": "172.17.0.2"
+  }
+}

@@ -1,0 +1,1450 @@
+/* Overview „Klartext" (design A5, A6, A7; in the Unraid look since stage 12, U1): the box at the top, the map, the two
+   panels, the folders in their groups by state, the opened part of a folder, the parts of „Ordner hinzufügen". The
+   entries are items.css; buttons, fields, the box „was zu tun ist" and facts are controls.css; folders are FolderPath
+   (folder-path.css). Colours, sizes and corners only through tokens.css. A card's title has a line under it across
+   the whole card; numbers stand in the fixed face. */
+
+/* ---- Moved here from items.css in stage 11 (T3.5 point 4): rules only the overview names ---- */
+/* Group: heading with its count (a small label in capitals), then the list. */
+.it-group + .it-group {
+  margin-top: var(--s16);
+}
+
+.it-group-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--s8);
+  margin: 0 0 var(--s6);
+  color: var(--muted);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.it-count {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.it-extra-text {
+  margin: 0 0 var(--s8);
+}
+
+/* The colour of a kind (T2.1), for its tile, its name, its line and its sign: the classes of the kinds set it. */
+.ov-kind-folders,
+.ov-section-folders {
+  --kind: var(--folders);
+}
+
+.ov-kind-docker,
+.ov-section-docker {
+  --kind: var(--docker);
+}
+
+.ov-kind-vms,
+.ov-section-vms {
+  --kind: var(--vms);
+}
+
+/* ---- A group (Section.tsx, T4.9): Ordner, Docker, VMs, the examples of the demo; a panel with its head ---- */
+.ov-section {
+  container: ov-section / inline-size;
+  padding: var(--s4) var(--card-pad);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+}
+
+/* The header line: the toggle takes the whole width; the plan of the targets stands under it. */
+.ov-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--s14);
+}
+
+.ov-section-heading {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: inherit;
+}
+
+/* A grid with a place for each part (U1 of review B1): tile, name, count, „Bitte ansehen", angle in one line; the count
+   gives way in its own column and breaks between its words, so nothing lies on anything. Narrow, with „Bitte ansehen",
+   the count moves to a line of its own under the name. */
+.ov-section-toggle {
+  display: grid;
+  grid-template-columns: 28px auto minmax(0, 1fr) auto 28px;
+  grid-template-areas: 'icon title summary attention chevron';
+  align-items: center;
+  gap: var(--s4) var(--s12);
+  width: calc(100% + 12px);
+  min-height: 48px;
+  margin: 0 -6px;
+  padding: var(--s4) 6px;
+  background: none;
+  color: var(--text);
+  border: 0;
+  border-radius: var(--r-m);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* The tile of the kind: 28 px, its symbol on 16 % of its colour. */
+.ov-section-icon {
+  display: grid;
+  grid-area: icon;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  background: color-mix(in srgb, var(--kind) 16%, transparent);
+  color: var(--kind);
+  border-radius: var(--r-s);
+}
+
+/* The name keeps its words whole (its column is at least as wide as the longest); the count beside it gives way and
+   breaks between its words. Spaced as the title of a card. */
+.ov-section-title {
+  grid-area: title;
+  color: var(--kind);
+  font-size: var(--fs-name);
+  line-height: var(--lh-name);
+  font-weight: 700;
+  letter-spacing: .06em;
+  overflow-wrap: break-word;
+}
+
+/* They stand inside the h2, whose face is bold: the quiet parts keep the face of the text at 400. */
+.ov-summary,
+.ov-section-aside {
+  color: var(--muted);
+  font-family: var(--font-text);
+  font-size: var(--fs-small);
+  font-weight: 400;
+}
+
+/* The count on the right, its shape before it. */
+.ov-summary {
+  display: inline-flex;
+  grid-area: summary;
+  justify-self: end;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  text-align: right;
+}
+
+.ov-summary > .si {
+  flex-shrink: 0;
+}
+
+/* „Bitte ansehen" in the head: the shape and the word in the colour of the state. */
+.sec-attention {
+  display: inline-flex;
+  grid-area: attention;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-text);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+/* The angle: a small square of 28 px that turns when the group is open. */
+.ov-chevron {
+  display: grid;
+  grid-area: chevron;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  background: var(--panel-2);
+  color: var(--text);
+  border-radius: var(--r-s);
+}
+
+.ov-section-toggle:hover .ov-chevron {
+  background: var(--line);
+}
+
+.ov-section-toggle[aria-expanded='true'] .ov-chevron > .ic {
+  transform: rotate(180deg);
+}
+
+/* The plan of the targets and „ändern": under the head, in line with the title. */
+.ov-section-aside {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--s10);
+  padding: 0 0 var(--s6) 40px;
+}
+
+/* The opened group: a line under its head across the whole panel, as under the title of a card. */
+.ov-section-body {
+  margin: 0 calc(var(--card-pad) * -1);
+  padding: var(--s12) var(--card-pad) var(--s12);
+  border-top: 1px solid var(--line);
+}
+
+/* „ändern" in the overview is at least 40 px high (M4 of review B1, T2.5): its padding in items.css with the inherited
+   line height made 39.5. */
+.ov-section .ov-change,
+.ov-chosen > .ov-change {
+  min-height: 40px;
+}
+
+@container ov-section (max-width: 639.98px) {
+  .ov-section-toggle {
+    gap: var(--s4) var(--s10);
+  }
+
+  /* Narrow with „Bitte ansehen": name, sign and angle in the first line, the count under the name. */
+  .ov-section-toggle:has(> .sec-attention) {
+    grid-template-columns: 28px minmax(auto, 1fr) auto 28px;
+    grid-template-areas:
+      'icon title attention chevron'
+      'icon summary summary chevron';
+  }
+
+  .ov-section-toggle:has(> .sec-attention) > .ov-summary {
+    justify-self: start;
+    text-align: left;
+  }
+
+  .ov-section-aside {
+    padding-left: 0;
+  }
+}
+
+/* The targets in an opened entry, one line each (overviewParts.tsx); the list .ov-pairs stays in items.css. */
+.ov-pair > .si {
+  margin-right: var(--s8);
+}
+
+/* Shape | target | what it holds. */
+.ov-pair:has(> .ov-pair-target) {
+  display: grid;
+  grid-template-columns: auto 9.5em minmax(0, 1fr);
+  align-items: start;
+  row-gap: 2px;
+}
+
+.ov-pair:has(> .ov-pair-target) > .si {
+  margin-top: 0.25em;
+}
+
+.ov-pair-target {
+  padding-right: var(--s14);
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+
+.ov-pair-state {
+  min-width: 0;
+}
+
+/* The plan of a target stands apart from its state, so two quiet parts do not read as one sentence. Narrow, it moves
+   to the next line whole („Nur von Hand"), not broken between its words. */
+.ov-pair-next {
+  display: inline-block;
+  margin-left: var(--s12);
+  color: var(--muted);
+}
+
+@container it-list (max-width: 639.98px) {
+  .ov-pair:has(> .ov-pair-target) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .ov-pair-state {
+    grid-column: 2;
+  }
+}
+
+@container ov-section (max-width: 639.98px) {
+  .ov-pair:has(> .ov-pair-target) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .ov-pair-state {
+    grid-column: 2;
+  }
+}
+
+.ov-empty {
+  margin: 0;
+  padding: var(--s14) 18px;
+  color: var(--muted);
+}
+
+/* ---- The head (T4.2): a panel; the shape of the state in a ring of its colour (a lamp, not a coloured block),
+   headline and sentence, on the right the facts and the button ---- */
+/* The column of the headline keeps at least 16em (I2 of review B1): the longest word of „Noch nicht alles gesichert"
+   fits. The facts take at most 30em and give way to it: they break between their words, or the second goes under the
+   first. */
+.ov-status {
+  display: grid;
+  grid-template-columns: 32px minmax(min(100%, 16em), 1fr) fit-content(30em);
+  align-items: center;
+  gap: var(--s12) var(--s14);
+  padding: var(--card-pad);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+}
+
+/* A ring of 32 px in the colour of the state, the shape inside it in the same colour (its own, from StateIcon). */
+.ov-status-mark {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  width: 32px;
+  height: 32px;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+
+.ov-mark-ok {
+  border-color: var(--ok);
+}
+
+.ov-mark-warning {
+  border-color: var(--warn);
+}
+
+.ov-mark-error {
+  border-color: var(--error);
+}
+
+.ov-mark-run {
+  border-color: var(--run);
+}
+
+.ov-status-mark > .ov-status-icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* The facts, and below them the one button (T4.2); the button keeps its width. */
+.ov-status-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s10);
+  min-width: 0;
+}
+
+.ov-status-side > .ov-status-facts {
+  justify-content: flex-end;
+}
+
+.ov-status-side > .sb-btn-big {
+  width: auto;
+}
+
+/* The first line of the headline stands beside the circle, also when the facts and the button on the right are taller
+   than headline and sentence: the row starts at the top, lowered by half of what the circle is taller than that line. */
+.ov-status-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  align-self: start;
+  gap: var(--s6);
+  min-width: 0;
+  padding-top: max(0px, calc((32px - var(--fs-state) * var(--lh-state)) / 2));
+}
+
+.ov-state {
+  margin: 0;
+  overflow-wrap: break-word;
+  font-family: var(--font-display);
+  font-size: var(--fs-state);
+  line-height: var(--lh-state);
+  font-weight: 700;
+}
+
+/* The sentence under the headline (why, or what comes next). */
+.ov-reason {
+  margin: 0;
+  font-size: var(--fs-lead);
+  line-height: var(--lh-lead);
+}
+
+/* The other errors and warnings behind the first sentence: a text button opens them, one line each with its shape. */
+.ov-more {
+  margin-left: calc(var(--s4) * -1);
+}
+
+.ov-more-list:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ov-more-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s10);
+  font-size: var(--fs-lead);
+  line-height: var(--lh-lead);
+}
+
+.ov-more-icon {
+  flex-shrink: 0;
+  margin-top: 0.2em;
+}
+
+/* Before the first backup the line explains, so it is quiet. */
+.ov-reason-idle {
+  color: var(--muted);
+}
+
+/* What the running backup does: the entry, its share, who waits. */
+.ov-run {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s4) 20px;
+  margin: 0;
+  font-size: var(--fs-lead);
+  line-height: var(--lh-lead);
+  font-variant-numeric: tabular-nums;
+}
+
+.ov-run-waiting {
+  color: var(--muted);
+}
+
+/* The facts: the word small above, the value under it in the fixed face (a time, a day). */
+.ov-status-facts dd {
+  font-family: var(--font-mono);
+  font-size: var(--fs-body);
+}
+
+/* A failed start or stop: a box of what to do, under the sentence. Not ov-status-error: that names the box's state. */
+.ov-status-failure {
+  grid-column: 2 / -1;
+}
+
+/* ---- The strip of a run (T4.3): the first part of the map while a run works ---- */
+.ov-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8) var(--s14);
+  margin-bottom: var(--s12);
+  padding: var(--s10) var(--s12);
+}
+
+.ov-strip-icon {
+  color: var(--kind);
+}
+
+.ov-strip-text {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.ov-strip > .pr {
+  flex: 1 1 200px;
+}
+
+.ov-strip .ov-run,
+.ov-strip .ov-reason {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+.ov-strip .ov-run {
+  font-weight: 700;
+}
+
+/* ---- The title of a card on the overview (the Unraid look, rule 5): spaced, with a line under it across the whole
+   card; in „Gesicherte Menge" the line goes under the head with the title and the amount ---- */
+.ov-map-title,
+.ov-weeks > .ov-panel-title,
+.ov-amount-head {
+  margin: 0 calc(var(--card-pad) * -1) var(--s12);
+  padding: 0 var(--card-pad) var(--s8);
+  border-bottom: 1px solid var(--line);
+}
+
+.ov-map-title,
+.ov-panel-title {
+  font-size: var(--fs-h2);
+  line-height: var(--lh-h2);
+  letter-spacing: .06em;
+}
+
+/* ---- The map „Was wohin geht" (T4.4): three columns, fixed rows, never measured. Dense since stage 12: a kind at most
+   56 px high, a target at most 68 px, 75 px a row (FlowMap.tsx, flowGeometry) ---- */
+/* The targets get the room first (I1 of review B1): the sentence of the space and the state each keep one line, also
+   the longest („100 % voll, frei 999 GB von 1,9 TB", „Fehler bei Ordner, Docker und VMs"). */
+.ov-flow {
+  display: grid;
+  grid-template-columns: minmax(180px, 200px) minmax(80px, 1fr) minmax(280px, 320px);
+}
+
+/* Equal rows of fixed px with no gap, put on by FlowMap from flowGeometry (row, kindRow), so the middle of each node is
+   where its line ends (yL, yR). A node never makes its row grow: at most as high as its row, what is more is cut. */
+.ov-flow-kinds,
+.ov-flow-targets {
+  display: grid;
+  align-items: center;
+}
+
+.ov-flow-kinds > .ov-node,
+.ov-flow-targets > .ov-node {
+  max-height: 100%;
+  overflow: hidden;
+}
+
+.ov-flow-targets > .ov-node {
+  min-height: 0;
+}
+
+/* A node: a flat tile with its hairline; left a kind, right a target. */
+.ov-node {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-height: 0;
+  min-width: 0;
+  padding: var(--s6) var(--s10);
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  text-decoration: none;
+}
+
+.ov-node:hover {
+  border-color: var(--field-line);
+}
+
+/* One line: sign, name, count (in the fixed face). */
+.ov-node-top {
+  display: flex;
+  align-items: center;
+  gap: var(--s8);
+}
+
+/* The tile of a kind: 22 px, its symbol 14 px on 16 % of its colour. */
+.ov-kind-tile {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  background: color-mix(in srgb, var(--kind) 16%, transparent);
+  color: var(--kind);
+  border-radius: var(--r-s);
+}
+
+.ov-kind-tile > .ic {
+  width: 14px;
+  height: 14px;
+}
+
+.ov-node-name {
+  min-width: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-name);
+  line-height: var(--lh-name);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.ov-node-name.ov-kind-folders,
+.ov-node-name.ov-kind-docker,
+.ov-node-name.ov-kind-vms {
+  color: var(--kind);
+}
+
+.ov-node-count {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: var(--fs-name);
+  line-height: var(--lh-number);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The sign of attention of a kind (M5 of review B1): before the count, both on the right. */
+.ov-node-sign {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.ov-node-sign + .ov-node-count {
+  margin-left: 0;
+}
+
+.ov-node-line,
+.ov-node-quiet {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-label);
+}
+
+/* A kind with nothing switched on: dimmed, without a line. */
+.ov-node-off .ov-kind-tile,
+.ov-node-off .ov-node-name {
+  opacity: 0.55;
+}
+
+/* A target: the small ring, beside it three lines: name and the word of its kind; the space in the fixed face; the
+   state. */
+.ov-node-target {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--s10);
+}
+
+/* Name and kind share the first line (the name gives way, the kind keeps its words), the space and the state take the
+   whole width below. The third column only takes up what the first line leaves. */
+.ov-node-text {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, max-content) max-content 1fr;
+  align-items: baseline;
+  column-gap: var(--s8);
+  min-width: 0;
+}
+
+/* Each part keeps one line; the whole of it stands in the name of the link. */
+.ov-node-text > * {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ov-node-text > .ov-node-name + .ov-node-quiet {
+  grid-column: 2;
+}
+
+.ov-node-text > .ov-node-quiet + .ov-node-quiet,
+.ov-node-text > .ov-node-state {
+  grid-column: 1 / -1;
+}
+
+.ov-node-text > .ov-node-quiet + .ov-node-quiet {
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+  font-variant-numeric: tabular-nums;
+}
+
+.ov-node-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+/* In the map the state is a block, so its words can end in „…" rather than wrap. */
+.ov-node-text > .ov-node-state {
+  display: block;
+  line-height: var(--lh-label);
+}
+
+.ov-node-text > .ov-node-state > .si {
+  margin-right: 6px;
+}
+
+.ov-node-state > .si {
+  flex-shrink: 0;
+}
+
+/* The lines: one SVG stretched over the middle column; the sign stands over it as HTML. */
+.ov-flow-lines {
+  position: relative;
+  min-width: 0;
+}
+
+.ov-flow-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ov-link-path,
+.ov-link-halo {
+  fill: none;
+  stroke: var(--kind);
+  vector-effect: non-scaling-stroke;
+}
+
+.ov-link-halo {
+  opacity: 0.22;
+}
+
+.ov-flow-sign {
+  position: absolute;
+  left: 50%;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s6);
+  max-width: 100%;
+  padding: 2px var(--s8);
+  background: var(--bg);
+  border: 1px solid var(--kind);
+  border-radius: var(--r-s);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  font-weight: 700;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+
+.ov-flow-sign::before {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  background: var(--kind);
+  border-radius: 50%;
+  content: '';
+}
+
+/* Without a target: one tile over the middle and the right column. */
+.ov-flow > .ov-flow-none {
+  grid-column: 2 / -1;
+  align-self: center;
+  margin-left: var(--s16);
+}
+
+.ov-flow-none {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s10);
+  padding: var(--s12);
+}
+
+.ov-flow-none-text {
+  margin: 0;
+}
+
+/* The list of the phone (T4.5): only under 700 px; dense rows, each link 44 px to tap. */
+.ov-flow-list {
+  display: none;
+}
+
+.ov-flow-list-kinds,
+.ov-flow-list-targets {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ov-flow-list-targets {
+  margin-top: var(--s12);
+  padding-top: var(--s12);
+  border-top: 1px solid var(--line);
+}
+
+.ov-flow-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+.ov-flow-link {
+  display: block;
+  min-height: 44px;
+  padding: var(--s8) var(--s10);
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  text-decoration: none;
+}
+
+.ov-flow-link-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s4) var(--s8);
+  overflow-wrap: anywhere;
+}
+
+.ov-flow-link-text > .ov-kind-tile {
+  width: 24px;
+  height: 24px;
+}
+
+.ov-flow-problem,
+.ov-flow-space {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding-left: var(--s10);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  overflow-wrap: anywhere;
+}
+
+.ov-flow-space {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+}
+
+.ov-flow-item > .space-bar {
+  margin-left: var(--s10);
+  width: calc(100% - var(--s10));
+}
+
+/* ---- The two panels: „Die letzten 4 Wochen" and „Gesicherte Menge" (T4.7, T4.8) ---- */
+.ov-panels {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s16);
+}
+
+.ov-panel {
+  min-width: 0;
+}
+
+.ov-panel-title {
+  margin: 0;
+}
+
+/* The calendar: a real table; four rows of seven fields. */
+.ov-weeks-table {
+  width: calc(100% + 8px);
+  margin: 0 -4px;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 4px;
+}
+
+.ov-weeks-table thead td {
+  width: 52px;
+}
+
+.ov-weeks-table th {
+  color: var(--muted);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: 700;
+}
+
+/* The date of a week in the fixed face. */
+.ov-weeks-table tbody th {
+  font-family: var(--font-mono);
+  font-weight: 400;
+  text-align: left;
+}
+
+.ov-weeks-table td {
+  padding: 0;
+}
+
+/* A field: 28 px high, flat; the shape of the day's worst run in its colour, a problem framed in it. */
+.ov-day {
+  display: grid;
+  place-items: center;
+  height: 28px;
+  background: var(--panel-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-s);
+}
+
+.ov-day > .si {
+  width: 14px;
+  height: 14px;
+}
+
+.ov-day-warning {
+  border-color: var(--warn);
+}
+
+.ov-day-error {
+  border-color: var(--error);
+}
+
+.ov-day-cancelled > .si,
+.ov-day-interrupted > .si {
+  color: var(--muted);
+}
+
+.ov-day-none {
+  background: transparent;
+  border: 1px dashed var(--field-line);
+}
+
+.ov-day-today {
+  outline: 1px solid var(--text);
+  outline-offset: 1px;
+}
+
+.ov-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s4) var(--s14);
+  margin: var(--s10) 0 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  list-style: none;
+}
+
+.ov-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s6);
+}
+
+.ov-day.ov-legend-field {
+  width: 16px;
+  height: 16px;
+}
+
+.ov-legend-field > .si {
+  width: 10px;
+  height: 10px;
+}
+
+.ov-weeks-foot {
+  margin-top: var(--s10);
+  padding-top: var(--s10);
+  border-top: 1px solid var(--line);
+}
+
+.ov-weeks-problems {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  margin: 0 0 var(--s6);
+  padding: 0;
+  list-style: none;
+}
+
+.ov-weeks-problem {
+  display: flex;
+  align-items: center;
+  gap: var(--s8);
+}
+
+.ov-weeks-problem > .si {
+  flex-shrink: 0;
+}
+
+/* „Diese Läufe ansehen": a link in look, 40 px high to click (M4 of review B1, T2.5). */
+.ov-weeks-log {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+}
+
+.ov-weeks-say {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* The amount: the head with the fact, the staircase with its scale, its two ends under it. Where the panel stands beside
+   the taller calendar, the staircase grows to the panel's height (at least 220 px), so no empty band stays under it. */
+.ov-amount {
+  display: flex;
+  flex-direction: column;
+}
+
+.ov-amount-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s4) var(--s16);
+}
+
+.ov-amount-fact,
+.ov-amount-fact dd {
+  margin: 0;
+}
+
+.ov-amount-fact dd {
+  color: var(--muted);
+}
+
+.ov-amount-number {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-number);
+  line-height: var(--lh-number);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.ov-amount-empty {
+  margin: 0;
+  color: var(--muted);
+}
+
+.ov-amount-figure {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  margin: var(--s4) 0 0;
+}
+
+.ov-amount-chart {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: var(--s12);
+}
+
+.ov-amount-scale {
+  position: relative;
+  min-height: 140px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}
+
+/* Each label stands at the height of its line; Amount.tsx puts `top` on it. */
+.ov-amount-scale > span {
+  position: absolute;
+  right: 0;
+  white-space: nowrap;
+  transform: translateY(-50%);
+}
+
+.ov-amount-plot {
+  position: relative;
+  min-height: 140px;
+}
+
+.ov-amount-svg {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.ov-amount-guide {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Under the staircase a flat area of one colour, no gradient (L14). */
+.ov-amount-area {
+  fill: color-mix(in srgb, var(--text) 8%, transparent);
+  stroke: none;
+}
+
+.ov-amount-line {
+  fill: none;
+  stroke: var(--text);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* The ends: a ring at the first value, a dot at the last. */
+.ov-amount-end {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--text);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+
+.ov-amount-first {
+  background: var(--panel);
+}
+
+.ov-amount-last {
+  background: var(--text);
+}
+
+.ov-amount-ends {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--s4) var(--s16);
+  margin: var(--s8) 0 0 76px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+}
+
+@media (max-width: 699.98px) {
+  .ov-status {
+    grid-template-columns: 28px minmax(0, 1fr);
+    column-gap: var(--s10);
+  }
+
+  .ov-status-mark {
+    width: 28px;
+    height: 28px;
+  }
+
+  .ov-status-mark > .ov-status-icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  .ov-state {
+    font-size: var(--fs-h1);
+  }
+
+  /* Circle and headline share the first row alone here; the row stays in its middle as before. */
+  .ov-status-row {
+    align-self: center;
+    padding-top: 0;
+  }
+
+  /* Everything under each other; the button over the whole width. */
+  .ov-status-side {
+    grid-column: 1 / -1;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ov-status-facts {
+    flex-direction: column;
+  }
+
+  .ov-status-side > .sb-btn-big {
+    width: 100%;
+  }
+
+  /* The box of what to do takes the whole width here. */
+  .ov-status-failure {
+    grid-column: 1 / -1;
+  }
+
+  /* The map gives way to its list. */
+  .ov-flow {
+    display: none;
+  }
+
+  .ov-flow-list {
+    display: block;
+  }
+
+  .ov-panels {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ov-weeks-table {
+    width: calc(100% + 6px);
+    margin: 0 -3px;
+    border-spacing: 3px;
+  }
+
+  .ov-weeks-table thead td {
+    width: 48px;
+  }
+
+  /* The ring of the first value sticks out 8 px to the left of the plot: the gap keeps it off the lower label (M3). */
+  .ov-amount-chart {
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: var(--s16);
+  }
+
+  .ov-amount-ends {
+    margin-left: 0;
+  }
+}
+
+/* ---- Motion (T2.7): only for those who want it ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .ov-section-toggle .ov-chevron > .ic {
+    transition: transform var(--t-chevron) ease;
+  }
+
+  /* The lines and the staircase draw themselves in once, when the page is built: a cover in the colour of the panel
+     gives way from left to right. Without motion there is no cover at all. */
+  .ov-flow-lines::after,
+  .ov-amount-plot::after {
+    position: absolute;
+    inset: -8px;
+    background: var(--panel);
+    transform: scaleX(0);
+    transform-origin: right;
+    animation: ov-draw var(--t-draw) ease-out;
+    pointer-events: none;
+    content: '';
+  }
+
+  /* A running line flows towards its target. */
+  .ov-link-running > .ov-link-path {
+    animation: ov-flow var(--t-flow) linear infinite;
+  }
+
+  @keyframes ov-draw {
+    from {
+      transform: scaleX(1);
+    }
+
+    to {
+      transform: scaleX(0);
+    }
+  }
+
+  @keyframes ov-flow {
+    from {
+      stroke-dashoffset: 0;
+    }
+
+    to {
+      stroke-dashoffset: -24;
+    }
+  }
+}
+
+/* ---- The folders inside their group: the groups by state, then „Ordner hinzufügen" ---- */
+.ov-folders-empty {
+  padding: var(--s14) 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+}
+
+.ov-folders-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8) var(--s16);
+  margin-top: var(--s10);
+}
+
+/* ---- The opened part of a folder: on the left the folder and its subfolders, on the right what to do ---- */
+.ov-more-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(220px, 1fr);
+  gap: var(--s14) var(--s24);
+  margin-top: var(--s10);
+}
+
+.ov-more-title {
+  margin: 0 0 var(--s4);
+  font-weight: 700;
+}
+
+/* The path of the folder in the fixed face. */
+.ov-path {
+  margin: 0 0 var(--s8);
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+/* The subfolders in three columns, two on a narrow entry. */
+.ov-sub-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px var(--s14);
+}
+
+.ov-more-side {
+  min-width: 0;
+}
+
+.ov-more-facts {
+  margin-top: var(--s12);
+}
+
+.ov-note {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* A folder that shrank: why its old states are held, and the button to end it. */
+.ov-shrunk {
+  margin-top: var(--s14);
+}
+
+@container it-list (max-width: 639.98px) {
+  .ov-more-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ov-sub-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ---- The parts of „Ordner hinzufügen", named as the steps of the setup are (no capitals: a heading may hold the name
+   of a folder) ---- */
+.ov-step {
+  margin: 0 0 var(--s8);
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+/* The folders chosen (Etappe 15): one row each, its path, what goes with it, „Unterordner abwählen" and „Entfernen";
+   its subfolders open below the row. */
+.ov-chosen-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ov-chosen-subs {
+  color: var(--muted);
+}
+
+.ov-chosen-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s14);
+  margin-left: auto;
+}
+
+.ov-chosen-subfolders {
+  margin: var(--s8) 0 var(--s4) var(--s14);
+  padding-left: var(--s12);
+  border-left: 2px solid var(--line);
+}
+
+/* A chosen folder's row: the folder, and its link-buttons. */
+.ov-chosen {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s4) var(--s14);
+  margin: 0;
+}
+
+.ov-chosen-path {
+  min-width: 0;
+  font-weight: 700;
+  /* A path without a break chance (the list of „Ordner auslassen“) wraps instead of running off the screen. */
+  overflow-wrap: anywhere;
+}
+
+.ov-step-part {
+  margin-top: var(--s14);
+  padding-top: var(--s12);
+  border-top: 1px solid var(--line);
+}
+
+/* „Sichern in": the ticks side by side. */
+.ov-save-in {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px var(--s18);
+}
+
+/* ---- Loading and a failed load ---- */
+.ov-loading {
+  margin: 0;
+  color: var(--muted);
+}
+
+/* ---- Many at once: „Mehrere auswählen" above a list, the ticks in front of the entries, „Was soll nach <Ziel>?" ---- */
+.bulk-bar {
+  margin: 0 0 var(--s12);
+}
+
+/* The sentence of the outcome; empty until there is one. */
+.bulk-status {
+  margin: 0 0 var(--s8);
+  color: var(--muted);
+}
+
+.bulk-status:empty {
+  display: none;
+}
+
+.bulk-controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s8);
+}
+
+.bulk-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s6) var(--s18);
+}
+
+.bulk-all {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s8);
+  cursor: pointer;
+}
+
+.bulk-box,
+.bulk-box-all {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ok, currentColor);
+  cursor: pointer;
+}
+
+.bulk-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s8);
+}
+
+.bulk-finish {
+  margin-left: auto;
+}
+
+/* „Was soll nach <Ziel>?": the groups, each with its entries one level in. */
+.te-group + .te-group {
+  margin-top: var(--s12);
+}
+
+.te-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s12);
+}
+
+.te-single {
+  flex: none;
+}
+
+.te-entries {
+  margin: var(--s6) 0 0;
+  padding: 0 0 0 var(--s28);
+  list-style: none;
+}

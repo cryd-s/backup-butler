@@ -1,0 +1,35 @@
+{
+  "Id": "a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7",
+  "Created": "2026-03-05T11:50:00.000000000Z",
+  "Name": "/gluetun",
+  "State": { "Status": "running", "Running": true, "Paused": false, "Restarting": false, "ExitCode": 0 },
+  "Mounts": [
+    { "Type": "bind", "Source": "/mnt/user/appdata/gluetun", "Destination": "/gluetun", "Mode": "rw", "RW": true, "Propagation": "rprivate" }
+  ],
+  "HostConfig": {
+    "NetworkMode": "bridge",
+    "CapAdd": ["NET_ADMIN"],
+    "PortBindings": { "8080/tcp": [{ "HostIp": "", "HostPort": "8080" }] },
+    "RestartPolicy": { "Name": "no", "MaximumRetryCount": 0 }
+  },
+  "Config": {
+    "Hostname": "a7a7a7a7a7a7",
+    "Image": "example/gluetun:latest",
+    "Env": [
+      "VPN_SERVICE_PROVIDER=custom",
+      "VPN_TYPE=openvpn",
+      "OPENVPN_USER=ub-test-nutzer",
+      "OPENVPN_PASSWORD=ub-test-geheim-1",
+      "FIREWALL_OUTBOUND_SUBNETS=192.168.1.0/24",
+      "TZ=Europe/Berlin"
+    ],
+    "Cmd": null,
+    "Entrypoint": ["/gluetun-entrypoint"],
+    "ExposedPorts": { "8000/tcp": {}, "8080/tcp": {}, "8888/tcp": {} },
+    "Labels": { "net.unraid.docker.managed": "dockerman" }
+  },
+  "NetworkSettings": {
+    "Ports": { "8080/tcp": [{ "HostIp": "0.0.0.0", "HostPort": "8080" }] },
+    "IPAddress": "172.17.0.7"
+  }
+}

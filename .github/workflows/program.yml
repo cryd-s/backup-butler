@@ -1,0 +1,332 @@
+name: Programm
+
+# Das Programm zum Wiederherstellen auf dem PC: das Fenster für Windows bauen (Wiederherstellen.exe), die vier ZIPs
+# bauen, das gepackte Programm auf Linux, Windows und macOS im Rauchtest starten und, nur bei einem Tag
+# programm-v<x.y.z>, die ZIPs als Release veröffentlichen.
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'programm-v*'
+    branches:
+      - 'programm/**'
+
+permissions:
+  contents: read
+
+concurrency: program-${{ github.ref }}
+
+jobs:
+  # Die Version zuerst, in einem kleinen Job: Das Fenster (Job window) und die ZIPs (Job build) brauchen sie beide.
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - id: version
+        name: Version
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Bei einem Tag programm-v1.2.3 die Version 1.2.3, sonst 0.0.0+<kurze Commit-Kennung>.
+          if [[ "$GITHUB_REF" == refs/tags/programm-v* ]]; then
+            version="${GITHUB_REF_NAME#programm-v}"
+            [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "FEHLER: Der Tag $GITHUB_REF_NAME nennt keine Version x.y.z"; exit 1; }
+          else
+            version="0.0.0+${GITHUB_SHA::7}"
+          fi
+          echo "Version: $version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  # Wiederherstellen.exe für das ZIP für Windows: mit dem csc von Windows und dem gepinnten WebView2 SDK, aus dem
+  # Repository nur program/window, die Pins und das Bild für das Symbol; Node des Runners, nichts installiert.
+  window:
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            program/window/
+            program/build/pins.ts
+            web/public/icon.png
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Fenster bauen
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: node program/window/build.ts --version "$env:VERSION" --out window-dist
+      - uses: actions/upload-artifact@v7
+        with:
+          name: window
+          path: window-dist
+          retention-days: 1
+          if-no-files-found: error
+
+  build:
+    needs: [version, window]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+
+      - id: version
+        name: Version
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          echo "Version: $VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "UB_PROGRAM_VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Seite und Programm bauen
+        shell: bash
+        run: npm run build:program
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: window
+          path: window-dist
+
+      - name: Vier ZIPs packen
+        shell: bash
+        run: node program/build/package.ts --version "$UB_PROGRAM_VERSION" --out dist-zips --window window-dist
+
+      - name: Testziel mit dem restic des Linux-Pakets anlegen
+        shell: bash
+        run: |
+          set -euo pipefail
+          ls -l dist-zips
+          count=$(find dist-zips -maxdepth 1 -name '*.zip' | wc -l)
+          [ "$count" = 4 ] || { echo "FEHLER: In dist-zips liegen $count ZIPs statt 4"; exit 1; }
+          for system in windows mac-apple mac-intel linux; do
+            zip="dist-zips/Wiederherstellen-$UB_PROGRAM_VERSION-$system.zip"
+            [ -f "$zip" ] || { echo "FEHLER: $zip fehlt"; exit 1; }
+          done
+          unzip -q "dist-zips/Wiederherstellen-$UB_PROGRAM_VERSION-linux.zip" -d "$RUNNER_TEMP/linux-paket"
+          node program/build/smoke-target.ts --restic "$RUNNER_TEMP/linux-paket/Wiederherstellen/programm/restic" --out smoke-target
+
+      # Jedes ZIP als eigenes Artefakt: Jeder Rauchtest lädt nur seins. Die ZIPs sind schon gepackt (compression-level 0).
+      - uses: actions/upload-artifact@v7
+        with:
+          name: zip-windows
+          path: dist-zips/Wiederherstellen-${{ steps.version.outputs.version }}-windows.zip
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: zip-mac-apple
+          path: dist-zips/Wiederherstellen-${{ steps.version.outputs.version }}-mac-apple.zip
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: zip-mac-intel
+          path: dist-zips/Wiederherstellen-${{ steps.version.outputs.version }}-mac-intel.zip
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: zip-linux
+          path: dist-zips/Wiederherstellen-${{ steps.version.outputs.version }}-linux.zip
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: smoke-target
+          path: smoke-target
+          retention-days: 1
+          if-no-files-found: error
+
+  # Die Rauchtests laufen mit dem Node des Pakets: kein setup-node, kein npm ci, aus dem Repository nur smoke.ts.
+  # Entpackt wird in einen Ordner mit Leerzeichen und Umlaut; das ä steht als Zeichencode im Skript.
+
+  smoke-linux:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: program/build/smoke.ts
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: zip-linux
+          path: dist-zips
+      - uses: actions/download-artifact@v8
+        with:
+          name: smoke-target
+          path: smoke-target
+      - name: Entpacken und Rauchtest
+        shell: bash
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/Wiederherstellen Test "$'\xc3\xa4'
+          unzip -q "dist-zips/Wiederherstellen-$VERSION-linux.zip" -d "$dir"
+          "$dir/Wiederherstellen/programm/node" program/build/smoke.ts --package "$dir/Wiederherstellen" --target smoke-target
+
+  smoke-windows:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: program/build/smoke.ts
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: zip-windows
+          path: dist-zips
+      - uses: actions/download-artifact@v8
+        with:
+          name: smoke-target
+          path: smoke-target
+      - name: Entpacken und Rauchtest
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP "Wiederherstellen Test $([char]0x00E4)"
+          Expand-Archive -LiteralPath "dist-zips/Wiederherstellen-$env:VERSION-windows.zip" -DestinationPath $dir
+          & (Join-Path $dir 'Wiederherstellen\programm\node.exe') program/build/smoke.ts --package (Join-Path $dir 'Wiederherstellen') --target smoke-target
+          exit $LASTEXITCODE
+      # Das Fenster im Prüfmodus aus demselben Ordner: kein Fenster, Node starten, die Seite laden, sauber enden. Das
+      # Protokoll nennt die Adresse ohne den einmaligen Schlüssel und die Version von WebView2 (oder dass sie fehlt).
+      # Ohne -Wait: das wartet auch auf alles, was die exe gestartet hat; die exe selbst endet nach höchstens 60 s + 25 s.
+      # Das Handle gleich nach dem Start holen, sonst kennt pwsh den Exit-Code nach WaitForExit nicht.
+      - name: Fenster im Prüfmodus
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $dir = Join-Path $env:RUNNER_TEMP "Wiederherstellen Test $([char]0x00E4)"
+          $log = Join-Path $env:RUNNER_TEMP 'fenster-pruefung.log'
+          $process = Start-Process -FilePath (Join-Path $dir 'Wiederherstellen\Wiederherstellen.exe') -ArgumentList @('--check', "`"$log`"") -PassThru
+          $null = $process.Handle
+          if (-not $process.WaitForExit(180000)) { Write-Output 'FEHLER: Wiederherstellen.exe --check endete nicht innerhalb von 180 Sekunden'; exit 1 }
+          if (-not (Test-Path -LiteralPath $log)) { Write-Output "FEHLER: Wiederherstellen.exe --check schrieb kein Protokoll (Code $($process.ExitCode))"; exit 1 }
+          Get-Content -LiteralPath $log -Encoding utf8
+          if (Select-String -LiteralPath $log -SimpleMatch -Pattern '?k=' -Quiet) { Write-Output 'FEHLER: Das Protokoll nennt den einmaligen Schlüssel'; exit 1 }
+          if ($process.ExitCode -ne 0) { Write-Output "FEHLER: Wiederherstellen.exe --check endete mit $($process.ExitCode)"; exit 1 }
+
+  smoke-mac:
+    needs: build
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: program/build/smoke.ts
+          sparse-checkout-cone-mode: false
+      # Das ZIP für den Prozessor des Runners, vor dem Laden: nur dieses eine wird geladen.
+      - id: system
+        name: Prozessor
+        shell: bash
+        run: |
+          set -euo pipefail
+          case "$(uname -m)" in
+            arm64) system=mac-apple ;;
+            x86_64) system=mac-intel ;;
+            *) echo "FEHLER: Unbekannter Prozessor $(uname -m)"; exit 1 ;;
+          esac
+          echo "ZIP: $system"
+          echo "system=$system" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v8
+        with:
+          name: zip-${{ steps.system.outputs.system }}
+          path: dist-zips
+      - uses: actions/download-artifact@v8
+        with:
+          name: smoke-target
+          path: smoke-target
+      - name: Entpacken und Rauchtest
+        shell: bash
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          SYSTEM: ${{ steps.system.outputs.system }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/Wiederherstellen Test "$'\xc3\xa4'
+          unzip -q "dist-zips/Wiederherstellen-$VERSION-$SYSTEM.zip" -d "$dir"
+          "$dir/Wiederherstellen/programm/node" program/build/smoke.ts --package "$dir/Wiederherstellen" --target smoke-target
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/programm-v')
+    needs: [build, smoke-linux, smoke-windows, smoke-mac]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      # Alle vier Artefakte zip-* nebeneinander in dist-zips.
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: zip-*
+          merge-multiple: true
+          path: dist-zips
+      - name: Release anlegen
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          ls -l dist-zips
+          count=$(find dist-zips -maxdepth 1 -name '*.zip' | wc -l)
+          [ "$count" = 4 ] || { echo "FEHLER: In dist-zips liegen $count ZIPs statt 4"; exit 1; }
+          for system in windows mac-apple mac-intel linux; do
+            zip="dist-zips/Wiederherstellen-$VERSION-$system.zip"
+            [ -f "$zip" ] || { echo "FEHLER: $zip fehlt"; exit 1; }
+          done
+          # Gibt es zum Tag schon ein Release (auch einen Entwurf eines abgebrochenen Laufs), wird nichts angelegt.
+          if seen=$(gh release view "$GITHUB_REF_NAME" --json tagName,isDraft 2>&1); then
+            echo "FEHLER: Zum Tag $GITHUB_REF_NAME gibt es schon ein Release: $seen"
+            exit 1
+          fi
+          # Jede andere Antwort als "release not found" (gh 2.106.0) ist ein Fehler, kein fehlendes Release.
+          case "$seen" in
+            *"release not found"*) ;;
+            *) echo "FEHLER: gh release view $GITHUB_REF_NAME: $seen"; exit 1 ;;
+          esac
+          # Die Anführungszeichen als Bytes, unabhängig von der Sprache der Shell: unten doppelt (q1), oben links (q2),
+          # oben rechts (q3). Deutsch schreibt q1 … q2, Englisch q2 … q3.
+          q1=$'\xe2\x80\x9e'
+          q2=$'\xe2\x80\x9c'
+          q3=$'\xe2\x80\x9d'
+          notes="$RUNNER_TEMP/release-notes.md"
+          # Zwei Absätze, Englisch und Deutsch: Wer ein Release findet, hat nur das ZIP; die Anleitung liegt darin.
+          printf '%s\n' "The restore program for the PC. Download the ZIP for your system, unpack it and start ${q2}Wiederherstellen${q3} (German for ${q2}restore${q3}). The guide is the file Guide.txt inside the ZIP." "" "Deutsch: Das Programm zum Wiederherstellen auf dem PC. Lade das ZIP für dein System, entpacke es und starte ${q1}Wiederherstellen${q2}. Die Anleitung ist die Datei Anleitung.txt im ZIP." > "$notes"
+          cat "$notes"
+          # Erst ein Entwurf mit allen vier ZIPs, dann veröffentlichen: Bricht das Hochladen ab, ist nichts halb veröffentlicht.
+          gh release create "$GITHUB_REF_NAME" dist-zips/*.zip --draft --verify-tag --title "Wiederherstellen $VERSION" --notes-file "$notes"
+          gh release edit "$GITHUB_REF_NAME" --draft=false

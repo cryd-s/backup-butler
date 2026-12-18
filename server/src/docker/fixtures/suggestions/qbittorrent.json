@@ -1,0 +1,28 @@
+{
+  "Id": "f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6f6",
+  "Created": "2026-03-05T12:00:00.000000000Z",
+  "Name": "/qBittorrent",
+  "State": { "Status": "running", "Running": true, "Paused": false, "Restarting": false, "ExitCode": 0 },
+  "Mounts": [
+    { "Type": "bind", "Source": "/mnt/user/appdata/qbittorrent", "Destination": "/config", "Mode": "rw", "RW": true, "Propagation": "rprivate" },
+    { "Type": "bind", "Source": "/mnt/user/downloads", "Destination": "/downloads", "Mode": "rw", "RW": true, "Propagation": "rprivate" }
+  ],
+  "HostConfig": {
+    "NetworkMode": "container:gluetun",
+    "PortBindings": {},
+    "RestartPolicy": { "Name": "no", "MaximumRetryCount": 0 }
+  },
+  "Config": {
+    "Hostname": "",
+    "Image": "example/qbittorrent:latest",
+    "Env": ["PUID=99", "PGID=100", "UMASK=022", "WEBUI_PORT=8080", "TZ=Europe/Berlin"],
+    "Cmd": null,
+    "Entrypoint": ["/init"],
+    "ExposedPorts": { "6881/tcp": {}, "6881/udp": {}, "8080/tcp": {} },
+    "Labels": { "net.unraid.docker.managed": "dockerman" }
+  },
+  "NetworkSettings": {
+    "Ports": {},
+    "IPAddress": ""
+  }
+}

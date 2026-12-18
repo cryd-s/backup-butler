@@ -1,0 +1,1052 @@
+Wiederherstellen: die Anleitung für den Notfall
+===============================================
+
+Mit dem Programm „Wiederherstellen“ holst du Dateien, Ordner, Container und VMs aus den
+Backups deines Servers auf einen PC mit Windows, Mac oder Linux zurück. Du brauchst dafür
+weder den Server noch die App auf dem Server. Diese Anleitung ist für den Fall, dass dein
+Server kaputt oder weg ist und du mit deinem USB-Stick an einem PC sitzt.
+
+Das Programm liest deine Backups nur. Es ändert dort nichts und löscht dort nichts.
+
+Lies zuerst „Was du brauchst“ und „Das Programm starten“. Danach liest du nur den Teil für
+die Art deines Ziels, also für den Ort, an dem deine Backups liegen. Einen Teil findest du
+im Editor mit Strg+F und seiner Überschrift.
+
+
+Inhalt
+------
+
+- Was du brauchst
+- Das Programm starten, darin das Fenster unter Windows und das Textfenster
+- Ein Ziel öffnen, darin für jede Art von Ziel:
+    - Aus der Storage Box
+    - Aus OneDrive
+    - Aus Google Drive
+    - Aus einem S3-Speicher
+    - Ein Ordner, den dieser PC sieht
+    - Von der USB-Platte
+    - Vom NAS oder PC
+- Dateien zurückholen
+- Container und VMs
+- Herunterladen
+- Namen, die dein PC nicht anlegen kann
+- Beenden
+- Was das Programm nie tut
+- Wenn das Programm etwas sagt, das du nicht verstehst
+- Wenn du das Backup-Passwort nicht mehr weißt
+- Im Notfall mit der App: ein neuer Server
+- Wenn das Programm nicht startet
+
+
+Was du brauchst
+===============
+
+- Das ZIP des Programms für deinen PC, entpackt (wie, steht unter „Das Programm starten“).
+  Es gibt vier: „Wiederherstellen-<Version>-windows.zip“ für Windows, „…-mac-apple.zip“
+  für einen Mac mit Apple-Prozessor (M1 und neuer), „…-mac-intel.zip“ für einen Mac mit
+  Intel-Prozessor und „…-linux.zip“ für Linux auf einem PC mit Intel- oder AMD-Prozessor
+  (64 Bit).
+- Die Notfalldatei „backup-notfall.json“ von deinem Stick. Sie nennt dem Programm deine
+  Ziele und füllt fast alles aus. Ein Passwort steht nicht darin. Ohne sie geht es auch,
+  dann tippst du alles selbst ein.
+- Dein Backup-Passwort oder den ausgedruckten Notfallschlüssel. Eins von beiden öffnet
+  deine Backups.
+- Für eine Storage Box: das Passwort des Unterkontos, das du bei Hetzner vergeben hast.
+- Für OneDrive: die Anmeldung deines Microsoft-Kontos (Adresse, Passwort und, wenn du eine
+  eingerichtet hast, die zweite Bestätigung). Das Programm meldet sich neu bei Microsoft
+  an.
+- Für Google Drive: die Anmeldung deines Google-Kontos. Dein Projekt in der Google Cloud
+  Console muss noch bestehen.
+- Für einen S3-Speicher: Kennung und geheimen Teil des Zugangsschlüssels, die du bei
+  deinem Notfallschlüssel aufgehoben hast. Sie stehen nicht in der Notfalldatei. Hast du sie
+  nicht mehr, erzeugst du beim Anbieter einen neuen.
+- Für ein NAS oder einen PC im Heimnetz: das Passwort des Benutzers, den du dort für die
+  App angelegt hast.
+- Für eine USB-Platte: nur die Platte selbst.
+
+Kopier das ZIP und die Notfalldatei vom Stick auf den PC, bevor du das ZIP entpackst.
+
+Hast du ein Ziel in Google Drive, enthält die Notfalldatei den Clientschlüssel deines
+Google-Zugangs. Heb den Stick so sicher auf wie den Notfallschlüssel.
+
+Eine neuere Version des Programms bekommst du dort, wo du dieses her hast. Entpacke sie in
+einen neuen Ordner und lösch den alten Ordner, wenn das Programm nicht läuft. Jede Version
+liest jede Notfalldatei, und deine Notfalldatei gilt weiter.
+
+Vorher, solange dein Server läuft
+---------------------------------
+
+Liest du das, bevor etwas passiert ist: Die Notfalldatei lädst du in der App herunter.
+Wähle unter „Einstellungen“ bei „Backup-Passwort“ „Notfallschlüssel anzeigen“, tippe das
+Passwort ein, mit dem du dich in der App anmeldest, und wähle „Anzeigen“. Darunter steht
+„Notfalldatei herunterladen“. Lade sie neu herunter, wenn du ein Ziel anlegst oder
+änderst. Kopier das ZIP und die Notfalldatei auf einen USB-Stick und heb ihn beim
+ausgedruckten Notfallschlüssel auf, nicht beim Server. Den Notfallschlüssel und die
+Passwörter schreibst du nicht auf den Stick.
+
+
+Das Programm starten
+====================
+
+Unter Windows
+-------------
+
+1. Bevor du das ZIP entpackst: Rechtsklick auf das ZIP, „Eigenschaften“. Steht unten ein
+   Haken „Zulassen“, setz ihn und wähle „OK“. Dann warnt Windows meist nicht, auch nicht
+   bei „Wiederherstellen.cmd“. Steht dort kein Haken, brauchst du nichts zu tun. Ist auf
+   deinem PC „Intelligente App-Steuerung“ eingeschaltet, ist „Zulassen“ nach allem, was
+   bekannt ist, der einzige Weg: Einen Knopf „Trotzdem ausführen“ gibt es dann nicht.
+2. Rechtsklick auf das ZIP, „Alle extrahieren …“, „Extrahieren“. Windows legt neben dem
+   ZIP einen Ordner mit dessen Namen an, darin den Ordner „Wiederherstellen“. Aus dem ZIP
+   heraus, ohne zu entpacken, startet das Programm nicht.
+3. Doppelklick auf „Wiederherstellen.exe“ im Ordner „Wiederherstellen“. Zeigt der Explorer
+   keine Endungen, heißt die Datei dort „Wiederherstellen“, mit dem Logo und dem Typ
+   „Anwendung“.
+4. Ein Fenster „Wiederherstellen“ geht auf, dunkel, mit dem Logo in der Titelleiste. Nach
+   einem Moment steht darin „Wo liegen deine Backups?“. Es gibt kein schwarzes Textfenster
+   und keinen Browser.
+
+Die Warnung von Windows: Das Programm kommt aus dem Internet und trägt keine Unterschrift,
+die Windows kennt. Hast du „Zulassen“ nicht gesetzt, warnt Windows beim ersten Start meist
+mit einem blauen Fenster „Der Computer wurde durch Windows geschützt“. Wähle den Link
+„Weitere Informationen“ und dann „Trotzdem ausführen“. Das ist lauter als die Warnung bei
+„Wiederherstellen.cmd“, und sie kommt bei jeder neuen Version des Programms wieder. Welches
+Fenster bei dir kommt und wie es heißt, hängt von der Version von Windows ab.
+
+Wenn „Wiederherstellen.exe“ nicht startet: Dann nimm „Wiederherstellen.cmd“ im selben
+Ordner. Es ist dasselbe Programm, mit einem schwarzen Textfenster und deinem Browser
+(siehe „Das Textfenster“). Das hilft, wenn dein Virenschutz die .exe anhält, wenn Windows
+sie ohne „Zulassen“ nicht startet oder wenn das Fenster mit „Das Programm konnte nicht
+starten.“ oder „Das Programm meldet sich nicht.“ antwortet. Schreib die Meldung deines
+Virenschutzes ab. Meldet er Schadsoftware, starte keins von beiden.
+
+Fehlt auf deinem PC der Teil von Windows, mit dem das Fenster die Seite zeigt (auf Windows
+11 ist er immer da, auf Windows 10 fast immer), öffnet sich die Seite stattdessen in einem
+schlichten Edge-Fenster ohne Adresszeile; es sagt dazu nichts. Fehlt auch Edge, öffnet sie
+sich in deinem Browser, und ein kleines Fenster „Wiederherstellen“ sagt „Wiederherstellen
+läuft. Die Seite ist in deinem Browser geöffnet. Lass dieses Fenster offen, solange du
+zurückholst; zum Beenden schließ es.“ Es hat die Knöpfe „Seite wieder öffnen“ und „Beenden“.
+„Seite wieder öffnen“ öffnet die Seite noch einmal in deinem Browser, mit dem Programm
+verbunden, auch wenn der Browser sie beim ersten Mal nicht erreicht hat.
+Alles Weitere in dieser Anleitung gilt für das Fenster mit dem Teil von Windows, der die
+Seite zeigt. In den beiden anderen Fällen fragt das Programm beim Schließen nicht, auch
+nicht während eines Zurückholens: Schließt du das Edge-Fenster oder das kleine Fenster,
+bricht ein laufendes Zurückholen ab. Dateien lädst du dort wie in einem Browser herunter.
+
+Auf dem Mac
+-----------
+
+1. Doppelklick auf das ZIP im Finder. macOS entpackt es in einen Ordner „Wiederherstellen“
+   daneben.
+2. Doppelklick auf „Wiederherstellen.command“ in diesem Ordner. Beim ersten Mal öffnet
+   macOS es nicht und sagt, dass Apple nicht prüfen kann, ob es frei von Schadsoftware
+   ist. Schließ diese Meldung (je nach Version mit „Fertig“ oder „OK“), nicht mit „In den
+   Papierkorb legen“.
+3. Öffne „Systemeinstellungen“, „Datenschutz & Sicherheit“ und scroll ganz nach unten.
+   Dort steht ein Satz zu „Wiederherstellen.command“ mit dem Knopf „Dennoch öffnen“. Wähle
+   ihn, bestätige mit dem Passwort deines Macs und in der nächsten Rückfrage mit „Öffnen“.
+4. Das Startskript nimmt danach selbst die Sperre von den mitgelieferten Werkzeugen node,
+   restic und rclone. Fragt macOS trotzdem bei einem von ihnen, mach es dort genauso wie
+   in Schritt 3.
+5. Ein Fenster des Terminals geht auf, das Textfenster, und dein Browser mit der Seite „Wo
+   liegen deine Backups?“.
+
+Die Worte von macOS können bei dir etwas anders lauten.
+
+Unter Linux
+-----------
+
+Entpacke das ZIP mit unzip (es behält die Rechte, die die Dateien zum Starten brauchen)
+und starte das Programm in einem Terminal. Statt <Version> steht dort der Teil aus dem
+Namen deines ZIPs:
+
+    unzip Wiederherstellen-<Version>-linux.zip
+    cd Wiederherstellen
+    ./wiederherstellen.sh
+
+Das Terminal ist dann das Textfenster; dein Browser öffnet sich mit der Seite „Wo liegen
+deine Backups?“.
+
+Das Fenster unter Windows
+-------------------------
+
+Mit „Wiederherstellen.exe“ gibt es kein Textfenster und keine Adresse zum Abtippen: Die
+Seite steht in dem Fenster „Wiederherstellen“. Die Zeilen, die das Programm sonst im
+Textfenster schreibt, siehst du dort nicht. Endet das Programm unerwartet, zeigt das
+Fenster „Das Programm hat sich unerwartet beendet.“ mit den letzten Zeilen. Willst du die
+Zeilen immer mitlesen, starte „Wiederherstellen.cmd“.
+
+Sagt die Seite „Das Programm antwortet nicht. Wähle „Erneut versuchen“; hilft das nicht,
+schließ dieses Fenster und starte „Wiederherstellen“ in seinem Ordner neu.“, tu genau das.
+
+Das Fenster meldet selbst, wenn etwas fehlt oder schiefgeht:
+
+- „Dem Programm fehlen Dateien. Entpacke das ZIP noch einmal ganz und starte
+  „Wiederherstellen“ von dort.“ Entpacke das ZIP noch einmal ganz.
+- „Das Programm konnte nicht starten.“ mit ein paar Zeilen und „Starte stattdessen
+  „Wiederherstellen.cmd“ im selben Ordner; dort siehst du, was es meldet.“
+- „Das Programm meldet sich nicht. Starte stattdessen „Wiederherstellen.cmd“ im selben
+  Ordner.“
+- „Das Programm hat sich unerwartet beendet.“ mit den letzten Zeilen und „Starte
+  „Wiederherstellen“ neu.“
+
+Das Textfenster
+---------------
+
+Das gibt es nur, wenn du „Wiederherstellen.cmd“ startest (und auf dem Mac und unter Linux).
+Es sagt „Dieses Fenster offen lassen, solange du zurückholst. Zum Beenden schließen, auch
+bevor du den PC herunterfährst oder neu startest.“ Lass es offen. Schließt du es, endet
+das Programm.
+
+Darunter steht „Falls sich der Browser nicht öffnet, öffne in den nächsten 10 Minuten
+diese Adresse:“ und eine Adresse. Tipp sie in deinen Browser ein, wenn er sich nicht von
+selbst geöffnet hat. Sie gilt genau einmal und höchstens 10 Minuten; danach startest du
+das Programm neu. Hat sich die Seite verbunden, steht dort „Die Seite ist verbunden. Hast
+du sie geschlossen, öffne … im selben Browser. Hast du den Browser ganz geschlossen,
+starte das Programm neu.“, mit einer Adresse an Stelle der Punkte.
+
+Sagt die Seite, dass im Textfenster steht, welcher Fehler es war, steht dort eine Zeile
+mit dem Namen des Fehlers. Schreib sie dir ab.
+
+Während du auf der Seite blätterst, schreibt das Programm nach jedem Lesen am Ziel eine
+Zeile. Sie beginnt mit „Lesen am Ziel“ und endet mit der Dauer in Sekunden. Ist die Seite
+langsam, zeigen diese Zeilen, wie lange das Ziel für eine Antwort braucht. Meldest du ein
+Problem, kopier sie mit.
+
+Im Fenster von „Wiederherstellen.exe“ gibt es kein Textfenster. Die Seite sagt dort
+stattdessen, dass das Fenster nicht zeigt, welcher Fehler es war: Starte
+„Wiederherstellen.cmd“ im selben Ordner und versuch es dort noch einmal. Das Textfenster
+der .cmd zeigt dann die Zeile mit dem Namen des Fehlers.
+
+
+Ein Ziel öffnen
+===============
+
+Ein Ziel ist der Ort, an dem deine Backups liegen. Die Seite fragt „Wo liegen deine
+Backups?“ und bietet fünf Arten an: „Hetzner Storage Box oder SFTP-Server“, „In einem
+Ordner, den dieser PC sieht (USB-Platte, Netzwerkfreigabe)“, „OneDrive“, „Google Drive“
+und „S3-Speicher“. Es ist immer ein Ziel zur Zeit offen.
+
+Mit der Notfalldatei
+--------------------
+
+Wähle „Notfalldatei öffnen …“ und die Datei „backup-notfall.json“. Sie füllt alles aus,
+außer den Passwörtern, und wählt die Art des Ziels selbst. Stehen darin mehrere Ziele,
+wählst du bei „Welches Ziel?“ eins. Wählst du oben eine andere Art, nimmt die Seite das
+erste Ziel dieser Art aus der Datei. Nennt die Datei keins, steht dort „Für dieses Öffnen
+wird die Notfalldatei nicht benutzt: Sie nennt kein Ziel dieser Art.“
+
+Zeigt das Programm bei „Welches Ziel?“ ein Ziel nicht, das du auf dem Server hattest, ist
+dieses Programm älter als das Ziel. Nimm dann eine neuere Version des Programms.
+
+Was für jede Art gilt
+---------------------
+
+- Bei „Backup-Passwort oder Notfallschlüssel“ tippst du dein Backup-Passwort oder den
+  Notfallschlüssel ein. Den Notfallschlüssel kannst du so eintippen, wie er auf dem
+  Ausdruck steht, auch in Kleinbuchstaben und mit Leerzeichen statt der Bindestriche.
+  Passt keins, steht dort „Das Backup-Passwort oder der Notfallschlüssel passt nicht zu
+  diesem Backup.“
+- Ist ein Feld leer, schickt die Seite nichts ab, markiert das Feld und sagt zum Beispiel
+  „Prüf das Feld „Adresse“.“ Die Passwörter bleiben dann stehen.
+- Nach „Öffnen“ sind die Passwortfelder wieder leer; das Programm hat die Passwörter nur
+  für dieses Öffnen bekommen. Fragt der Browser, ob er die Passwörter speichern soll,
+  wähle „Nie“.
+- Beim ersten Mal steht dort zum Beispiel „Storage Box wird geöffnet … Beim ersten Mal
+  lädt das Programm das Verzeichnis deiner Backups, das kann ein paar Minuten dauern.“,
+  mit dem Namen deines Ziels.
+- „Anderes Ziel öffnen“ oben öffnet ein anderes Ziel an Stelle des offenen. „Abbrechen“
+  unter dem Formular führt zurück zum offenen Ziel, auch während ein Öffnen noch läuft.
+
+Lösch, verschieb und öffne im Ordner eines Ziels nie etwas von Hand, auf keiner Art von
+Ziel. Das Programm braucht dazu nichts von dir; es liest dort nur.
+
+Aus der Storage Box
+-------------------
+
+Für einen anderen SFTP-Server gilt dasselbe.
+
+1. Wähle bei „Wo liegen deine Backups?“ „Hetzner Storage Box oder SFTP-Server“, oder öffne
+   die Notfalldatei und wähle dort deine Box.
+2. „Adresse“, „Port“ (23), „Benutzer“ und „Ordner“ stehen da, aus der Notfalldatei. Ohne
+   die Datei tippst du sie selbst ein, so wie sie bei Hetzner bei deinem Unterkonto
+   stehen.
+3. Tippe bei „Passwort des Unterkontos“ das Passwort des Unterkontos ein, das du bei
+   Hetzner vergeben hast, und bei „Backup-Passwort oder Notfallschlüssel“ dein
+   Backup-Passwort oder den Notfallschlüssel.
+4. Wähle „Öffnen“.
+
+Ist das Passwort des Unterkontos falsch, steht dort „Die Anmeldung wurde abgelehnt. Prüf
+Benutzer und Passwort.“ Hast du es nicht mehr, setz in der Konsole von Hetzner ein neues.
+Die App auf dem Server meldet sich mit ihrem eigenen Schlüssel an und merkt davon nichts.
+Nur wenn sie beim Anlegen des Ziels „Die Anmeldung mit Schlüssel hat bei deiner Storage
+Box nicht geklappt. …“ gezeigt hat, meldet sie sich mit dem alten Passwort an und erreicht
+die Box danach nicht mehr.
+
+Mit der Notfalldatei prüft das Programm, ob sich der Server mit dem Schlüssel aus der
+Datei ausweist und ob dort dasselbe Ziel liegt wie in der Datei. Sonst öffnet es nichts
+und sagt es, zum Beispiel „Der Server meldet sich mit einem anderen Schlüssel als in der
+Notfalldatei. Prüf die Adresse.“
+
+Ohne die Notfalldatei nimmt das Programm den Schlüssel, mit dem sich der Server beim
+ersten Verbinden meldet. Nach dem Öffnen zeigt es einen Satz, der mit „Ohne Notfalldatei
+verbunden.“ beginnt, und darunter einen Fingerabdruck, der mit SHA256: beginnt. Das heißt:
+Ohne die Datei weiß das Programm nicht, ob dort wirklich deine Box antwortet. Gäbe sich
+ein fremder Rechner im Netz als deine Box aus, bekäme er das Passwort des Unterkontos.
+Nimm die Datei, wann immer du sie hast. Ohne die Datei braucht das Programm außerdem das
+Werkzeug ssh-keyscan deines Systems (unter Windows 11 gehört es meist dazu); fehlt es,
+sagt die Seite das und öffnet die Box nicht.
+
+In der Box macht das Programm immer nur eins zur Zeit. Solange ein Zurückholen aus der Box
+läuft, kannst du dort nicht durchklicken, suchen oder herunterladen. Dann steht dort zum
+Beispiel „In Storage Box läuft gerade ein anderer Zugriff des Programms (etwa ein
+Herunterladen oder ein Zurückholen). Versuch es noch einmal, wenn das fertig ist.“ Wähle
+danach „Erneut versuchen“. Alles zurückholen dauert so lange, wie deine Leitung zum
+Herunterladen braucht.
+
+Aus OneDrive
+------------
+
+1. Wähle bei „Wo liegen deine Backups?“ „OneDrive“. Mit der Notfalldatei wählst du dein
+   Ziel in OneDrive bei „Welches Ziel?“; das Programm stellt „OneDrive“ dann selbst ein.
+2. Bei „Ordner in OneDrive“ steht der Ordner schon, wenn er in der Notfalldatei steht.
+   Sonst tippst du ihn ein, ohne „OneDrive/“ davor, zum Beispiel „Unraid-Backup“.
+3. Tippe bei „Backup-Passwort oder Notfallschlüssel“ dein Backup-Passwort oder den
+   Notfallschlüssel ein.
+4. Wähle „Bei Microsoft anmelden“ und dann „Anmeldeseite öffnen“. Melde dich im neuen Tab
+   bei Microsoft an, mit dem Konto, in dessen OneDrive deine Backups liegen. Fragt
+   Microsoft, ob „rclone“ auf deine Dateien zugreifen darf, stimm zu. Das ist ein
+   Werkzeug, das im Programm steckt.
+5. Der Tab zeigt danach „Microsoft hat die Anmeldung an das Programm übergeben. …“.
+   Schließ ihn. Auf der Seite des Programms steht „Angemeldet bei Microsoft.“. Zeigt der
+   Tab stattdessen eine Fehlermeldung des Browsers, schließ ihn trotzdem: Auf der Seite
+   des Programms steht, ob die Anmeldung geklappt hat.
+6. Wähle „Öffnen“.
+
+Das Programm liest OneDrive nur. Die Notfalldatei enthält für OneDrive keine Anmeldung;
+deshalb meldest du dich hier neu an.
+
+Aus Google Drive
+----------------
+
+1. Wähle bei „Wo liegen deine Backups?“ „Google Drive“. Mit der Notfalldatei wählst du
+   dein Ziel in Google Drive bei „Welches Ziel?“, wenn die Datei mehrere Ziele nennt; das
+   Programm stellt „Google Drive“ dann selbst ein.
+2. Mit der Notfalldatei stehen „Ordner in Google Drive“, „Client-ID“ und „Clientschlüssel“
+   schon da. Ohne sie tippst du sie selbst ein: Client-ID und Clientschlüssel stehen in
+   der Notfalldatei und bei den zwei Werten, die du beim Anlegen des Google-Zugangs
+   aufgehoben hast.
+3. Tippe bei „Backup-Passwort oder Notfallschlüssel“ dein Backup-Passwort oder den
+   Notfallschlüssel ein.
+4. Wähle „Bei Google anmelden“. Das Programm zeigt dir die Adresse einer Seite von Google
+   und einen Code. Öffne diese Seite, auf diesem PC oder auf dem Handy, und gib dort den
+   Code ein. Melde dich mit dem Google-Konto an, in dessen Google Drive deine Backups
+   liegen, und erlaube den Zugriff.
+5. Sobald „Angemeldet bei Google.“ dasteht, wähle „Öffnen“.
+
+Das Programm liest Google Drive nur.
+
+Der Weg über den Browser. Sieht das Programm den Ordner nicht, oder kommst du mit der
+Anmeldung nicht weiter, lädst du den Ordner im Browser herunter und öffnest ihn mit dem
+Programm als Ordner. Dafür brauchst du nur die Anmeldung deines Google-Kontos. Google
+liefert einen großen Ordner als mehrere ZIP-Teile (je etwa 2 GB). Bei sehr großen Ordnern
+kann Googles Herunterladen als ZIP abbrechen; dann versuch es noch einmal.
+
+1. Öffne https://drive.google.com mit dem Google-Konto der Backups.
+2. Klick mit der rechten Maustaste auf den Ordner deiner Backups. Es ist der Ordner, der
+   im Programm bei „Ordner in Google Drive“ steht (vorbelegt ist „Unraid-Backup“). Wähle
+   das Herunterladen (bei Google „Download“ oder „Herunterladen“).
+3. Warte, bis der Browser alle ZIP-Teile heruntergeladen hat. Bei einem großen Backup
+   dauert das so lange, wie deine Leitung zum Herunterladen braucht.
+4. Entpacke alle ZIP-Teile in denselben Ordner, sodass ein einziger Ordner entsteht, in
+   dem „config“, „data“, „index“, „keys“ und „snapshots“ liegen. Bei „Alle extrahieren …“
+   trägst du für jeden Teil denselben Zielordner ein, zum Beispiel
+   „Downloads\Google-Backup“.
+5. Starte das Programm und öffne dabei keine Notfalldatei. Hast du schon eine geöffnet,
+   wähle oben „Beenden“ und starte das Programm neu. Mit der Datei nähme das Programm für
+   einen Ordner das Ziel aus der Datei und sagte „Dort liegt ein anderes Ziel als
+   erwartet. …“.
+6. Wähle bei „Wo liegen deine Backups?“ „In einem Ordner, den dieser PC sieht (USB-Platte,
+   Netzwerkfreigabe)“. Tippe bei „Ordner auf diesem PC“ den Pfad des entpackten Ordners
+   ein oder wähle ihn mit „Auswählen …“. Es ist der Ordner, in dem „config“, „data“,
+   „index“, „keys“ und „snapshots“ direkt liegen.
+7. Tippe bei „Backup-Passwort oder Notfallschlüssel“ dein Backup-Passwort oder den
+   Notfallschlüssel ein und wähle „Öffnen“.
+
+Zwei Ordner gleichen Namens. Sagt das Programm, dass es in diesem Google Drive „zwei
+Ordner mit diesem Namen“ gibt, sieh im Browser auf https://drive.google.com in beide. Der
+Ordner, in dem „config“, „data“, „index“, „keys“ und „snapshots“ liegen, ist das Backup.
+Benenne und lösch dort nichts. Lade genau diesen Ordner herunter und öffne ihn, wie im Weg
+über den Browser oben.
+
+Aus einem S3-Speicher
+---------------------
+
+Ein S3-Speicher ist Platz im Internet bei einem Anbieter wie Hetzner (Object Storage),
+Backblaze B2 oder Wasabi. Die Backups liegen dort in einem Speicherbereich, in einem
+Ordner darin. Du brauchst:
+
+- die Adresse des Speichers, den Namen des Speicherbereichs, den Ordner darin und die
+  Region, wenn dein Anbieter eine nennt. Sie stehen in der Notfalldatei, die du im Editor
+  öffnen und lesen kannst. Lies sie nur und speichere nichts. Die Adresse steht bei
+  „host“, die Region bei „region“, der Ordner bei „path“. Der Name des Speicherbereichs
+  steht in der Zeile unter der Adresse, bei „bucket“ (so heißt der Speicherbereich beim
+  Anbieter). Der Name steht auch in der Konsole deines Anbieters.
+- Kennung und geheimen Teil des Zugangsschlüssels. Sie stehen nicht in der Notfalldatei:
+  Du hast sie bei deinem Notfallschlüssel aufgehoben. Hast du sie nicht mehr, erzeugst du
+  beim Anbieter einen neuen Zugangsschlüssel, der diesen Speicherbereich lesen darf. Die
+  Backups bleiben dort, wie sie sind.
+- dein Backup-Passwort oder den Notfallschlüssel.
+
+Mit dem Programm:
+
+1. Wähle bei „Wo liegen deine Backups?“ „S3-Speicher“. Mit der Notfalldatei wählst du dein
+   Ziel in einem S3-Speicher bei „Welches Ziel?“; das Programm stellt „S3-Speicher“ dann
+   selbst ein.
+2. Mit der Notfalldatei stehen „Adresse des Speichers“, „Speicherbereich“ und „Ordner im
+   Speicherbereich“ schon da. Ohne sie tippst du sie selbst ein. Die Adresse schreibst du
+   ohne „https“ davor, so wie dein Anbieter sie nennt, zum Beispiel
+   fsn1.your-objectstorage.com bei Hetzner in Falkenstein. Unter „Erweitert“ gibt es
+   „Region“; sie darf leer bleiben, das Programm nimmt sie dann aus der Adresse.
+3. Tippe „Zugangsschlüssel: Kennung“ und „Zugangsschlüssel: geheimer Teil“ ein, kopiert
+   ganz und ohne Leerzeichen, und dein Backup-Passwort oder den Notfallschlüssel.
+4. Wähle „Öffnen“. Beim ersten Mal kann das ein paar Minuten dauern.
+
+Nach jedem „Öffnen“ sind Kennung und geheimer Teil wieder leer; tipp sie noch einmal ein,
+wenn du es noch einmal versuchst. Das Programm liest den S3-Speicher nur und legt dort
+nie etwas an.
+
+Von Hand, mit restic allein. Das ist der Weg, wenn das Programm nicht startet. Du
+brauchst nur restic (0.20.0 oder neuer); es liegt auch im Ordner „programm“ im Ordner
+„Wiederherstellen“, und wie du es sonst bekommst, steht unter „Wenn das Programm nicht
+startet“. Das restic im Ordner „programm“ rufst du so auf: Unter Windows öffnest du die
+PowerShell in diesem Ordner (im Explorer in die Adresszeile powershell tippen und Enter
+drücken) und schreibst .\restic statt restic; auf dem Mac und unter Linux öffnest du das
+Terminal in diesem Ordner und schreibst ./restic statt restic. rclone brauchst du hier
+nicht. Ersetze die Platzhalter samt den spitzen Klammern durch deine Werte. Die Adresse
+schreibst du ohne „https“ davor; restic nimmt eine verschlüsselte Verbindung.
+
+1. Gib den Zugangsschlüssel in dem Fenster ein, in dem du gleich restic aufrufst. Er gilt
+   nur in diesem Fenster; schließt du es, ist er weg. Unter Windows in der PowerShell:
+
+    $env:AWS_ACCESS_KEY_ID = '<Kennung>'
+    $env:AWS_SECRET_ACCESS_KEY = '<geheimer Teil>'
+    $env:AWS_DEFAULT_REGION = '<Region>'
+
+   Auf dem Mac und unter Linux im Terminal:
+
+    export AWS_ACCESS_KEY_ID='<Kennung>'
+    export AWS_SECRET_ACCESS_KEY='<geheimer Teil>'
+    export AWS_DEFAULT_REGION='<Region>'
+
+   Die einfachen Anführungszeichen bleiben stehen. Die Region steht in der Notfalldatei bei
+   „region“. Hast du sie nicht: Bei Hetzner ist es der Standort in der Adresse (fsn1 für
+   Falkenstein, nbg1 für Nürnberg, hel1 für Helsinki), bei Backblaze der Teil der Adresse
+   zwischen „s3.“ und „.backblazeb2.com“, bei Wasabi der Teil zwischen „s3.“ und
+   „.wasabisys.com“. Steht keine in der Adresse und nennt dein Anbieter keine, nimm
+   us-east-1.
+2. Stände auflisten. Statt <Ordner> nimmst du den Ordner im Speicherbereich, vorbelegt war
+   unraid-backup:
+
+    restic -r s3:<Adresse>/<Speicherbereich>/<Ordner> snapshots --no-lock
+
+   restic fragt nach dem Passwort des Backups. Gib dein Backup-Passwort ein oder den
+   Notfallschlüssel, genau so, wie er auf dem Ausdruck steht. Beim Tippen zeigt das Fenster
+   nichts an. Dann kommt eine Tabelle: Jede Zeile ist ein Stand, in der Spalte Time steht,
+   wann er gesichert wurde, in der Spalte Paths, welcher Ordner es ist. Die Ausgabe ist
+   englisch. Meldet restic stattdessen zum Beispiel „Access Denied“, stimmen Kennung oder
+   geheimer Teil nicht, oder der Zugangsschlüssel darf diesen Speicherbereich nicht lesen.
+   Meldet es, dass es den Speicherbereich oder den Ordner nicht findet, prüf die Schreibweise
+   von Adresse, Speicherbereich und Ordner.
+3. Einen Stand zurückholen, in einen neuen Ordner auf diesem PC:
+
+    restic -r s3:<Adresse>/<Speicherbereich>/<Ordner> restore <Stand> -t "<neuer Ordner>" --no-lock
+
+   <Stand> ist die Kennung aus der Spalte ID, <neuer Ordner> ein Ordner, den es noch nicht
+   gibt. restic legt ihn an. Mit „--no-lock“ schreibt restic nichts in den Speicherbereich,
+   darum reicht ein Zugangsschlüssel, der nur lesen darf. Alles zurückholen dauert so lange,
+   wie deine Leitung zum Herunterladen braucht, und ein Anbieter kann das Herunterladen
+   berechnen.
+
+Nur bei Hetzner: Häng an jeden restic-Befehl die Option aus diesem Beispiel an, gleich
+hinter den Ort. So spricht auch die App Hetzner an, weil dort der Name des Speicherbereichs
+im Namen der Adresse steht. Steht in der Notfalldatei bei „bucketLookup“ der Wert „dns“,
+ist das dein Zeichen dafür:
+
+    restic -r s3:<Adresse>/<Speicherbereich>/<Ordner> -o s3.bucket-lookup=dns snapshots --no-lock
+
+Lösch, verschieb und öffne im Speicherbereich nie etwas von Hand.
+
+Ein Ordner, den dieser PC sieht
+-------------------------------
+
+So öffnest du eine USB-Platte, ein NAS oder einen PC im Heimnetz, die Freigabe deines
+Servers im Netzwerk, solange er noch läuft, oder eine Kopie eines Ziels.
+
+Wähle bei „Wo liegen deine Backups?“ „In einem Ordner, den dieser PC sieht (USB-Platte,
+Netzwerkfreigabe)“. Tippe den Pfad bei „Ordner auf diesem PC“ ein oder wähle ihn mit
+„Auswählen …“. Die Auswahl zeigt deinen Benutzerordner und die Laufwerke, eine Freigabe im
+Netzwerk also nur, wenn du sie als Netzlaufwerk verbunden hast. Dann „Backup-Passwort oder
+Notfallschlüssel“ und „Öffnen“.
+
+Mit der Notfalldatei steht darüber, wo das Ziel auf dem Server lag, zum Beispiel „Auf dem
+Server lag dieses Ziel unter /mnt/user/… Wähle den Ordner, unter dem dieser PC es sieht,
+zum Beispiel die Freigabe im Netzwerk oder die USB-Platte.“ Ohne die Datei heißt das Ziel
+im Programm wie der letzte Teil des Pfads.
+
+Die Freigabe deines Servers tippst du unter Windows als \\<Server>\<Freigabe> ein, mit dem
+Namen deines Servers und dem Namen der Freigabe.
+
+Von der USB-Platte
+------------------
+
+Die Backups auf einer USB-Platte liest dein PC direkt, ohne Zugang zu irgendeinem Dienst.
+Du brauchst die Platte, das Programm und dein Backup-Passwort oder den Notfallschlüssel.
+
+1. Läuft der Server noch, häng die Platte in Unraid unter „Unassigned Devices“ aus und
+   zieh sie erst dann ab.
+2. Steck sie an den PC. Windows zeigt sie im Explorer unter „Dieser PC“ mit einem
+   Laufwerksbuchstaben, etwa E:. Bietet Windows an, die Platte zu prüfen und zu
+   reparieren, lass sie lieber ungeprüft.
+3. Starte das Programm und öffne die Notfalldatei. Wähle bei „Welches Ziel?“ deine
+   USB-Platte. Das Programm stellt „In einem Ordner, den dieser PC sieht (USB-Platte,
+   Netzwerkfreigabe)“ selbst ein und nennt, wo das Ziel auf dem Server lag, etwa
+   /mnt/disks/<Name>/unraid-backup.
+4. Tippe bei „Ordner auf diesem PC“ den Ordner auf der Platte ein, hier E:\unraid-backup,
+   oder wähle ihn mit „Auswählen …“. Dann „Backup-Passwort oder Notfallschlüssel“ und
+   „Öffnen“. Ohne Notfalldatei wählst du die Art selbst und gehst genauso vor.
+5. Hol zurück, was du brauchst, und wähle „Beenden“. Das Programm schreibt nichts auf die
+   Platte.
+6. Wirf die Platte in Windows aus („Auswerfen“), bevor du sie abziehst.
+
+Lösch, verschieb und öffne im Ordner des Ziels auf der Platte nie etwas von Hand.
+
+Vom NAS oder PC
+---------------
+
+Die Backups auf einem NAS oder PC im Heimnetz liegen in einem Ordner seiner Freigabe. Das
+Programm verbindet sich nicht selbst mit ihr: Du verbindest sie auf deinem PC als
+Netzlaufwerk und öffnest den Ordner darin. Du brauchst den Namen oder die Adresse des
+Geräts, die Freigabe, den Benutzer für die App und sein Passwort, dazu dein
+Backup-Passwort oder den Notfallschlüssel. Gerät, Freigabe und Benutzer stehen in der
+Notfalldatei; du kannst sie im Editor öffnen und dort lesen. Das Passwort steht nicht
+darin.
+
+Mit der Notfalldatei sagt das Programm, wo das Ziel lag, zum Beispiel „Auf dem Server lag
+dieses Ziel in der Freigabe „backup“ auf dem Gerät „…“, im Ordner „unraid-backup“.
+Verbinde diese Freigabe auf diesem PC (im Explorer „Netzlaufwerk verbinden“) und wähle
+dann den Ordner.“
+
+1. Ist das Ziel auf genau diesem PC, brauchst du kein Netzlaufwerk: Nimm in Schritt 3 den
+   Ordner auf seiner Platte, etwa D:\Backups\unraid-backup.
+2. Das Netzlaufwerk: Im Explorer links Rechtsklick auf „Dieser PC“, „Netzlaufwerk
+   verbinden …“. Wähle bei „Laufwerk“ einen freien Buchstaben, etwa Z:, und trag bei
+   „Ordner“ \\<Gerät>\<Freigabe> ein, mit dem Gerät und der Freigabe, die das Programm
+   nennt. Nimm den Haken bei „Verbindung bei Anmeldung wiederherstellen“ heraus, setz ihn
+   bei „Verbindung mit anderen Anmeldeinformationen herstellen“ und wähle „Fertig
+   stellen“. Windows fragt nach Benutzer und Passwort: Gib den Benutzer und das Passwort
+   ein, die die App am Gerät hat. Geht es mit dem Benutzer allein nicht, schreib
+   <Gerät>\<Benutzer>. Setz keinen Haken bei „Anmeldeinformationen speichern“, außer du
+   willst das. Die Worte von Windows können bei dir etwas anders lauten.
+3. Starte das Programm und öffne die Notfalldatei. Wähle bei „Welches Ziel?“ dein NAS.
+   Tippe bei „Ordner auf diesem PC“ den Ordner im Netzlaufwerk ein, etwa Z:\unraid-backup,
+   oder wähle ihn mit „Auswählen …“. Dann „Backup-Passwort oder Notfallschlüssel“ und
+   „Öffnen“.
+4. Hol zurück, was du brauchst, und wähle „Beenden“. Trenne danach das Netzlaufwerk:
+   Rechtsklick auf Z: unter „Dieser PC“, „Trennen“.
+
+Solange das Netzlaufwerk verbunden ist, darfst du dort mit den Rechten der App schreiben.
+Lösch, verschieb und öffne im Ordner des Ziels nie etwas von Hand. Meldet Windows beim
+Verbinden, dass mehrere Verbindungen zum selben Gerät mit verschiedenen Benutzernamen
+nicht gehen, bist du mit dem Gerät schon unter einem anderen Benutzer verbunden: Trenne
+diese Verbindung, oder melde dich bei Windows ab und wieder an, und versuch es noch
+einmal. Auf einem Mac oder unter Linux verbindest du die Freigabe mit den Mitteln deines
+Systems und wählst dann den Ordner.
+
+
+Dateien zurückholen
+===================
+
+Im Programm wählst du oben bei „Was“ einen Ordner, einen Container oder eine VM deines
+Servers, bei „Von“ das Ziel und bei „Stand“ den Zeitpunkt des Backups. Du kannst dich durch
+die Ordner klicken und suchen. Bei „Was“ stehen alle Ordner, Container und VMs, von denen
+die App einen Stand ins Ziel geschrieben hat, auch einer, den du in der App entfernt hast.
+Wie es bei einem Container und bei einer VM weitergeht, steht unter „Container und VMs“.
+
+Liegt im geöffneten Ziel kein Stand eines Ordners, eines Containers oder einer VM, steht
+dort „In diesem Ziel liegt kein Stand eines Ordners, eines Containers oder einer VM. Das
+Programm zeigt, was die App dorthin gesichert hat; ein erstes Hochladen, das nie fertig
+wurde, hinterlässt keinen Stand. Mit „Anderes Ziel öffnen“ öffnest du ein anderes Ziel.“
+
+So holst du zurück:
+
+1. Hake an, was du brauchst, und wähle „In einen anderen Ordner …“.
+2. Das Fenster sagt „Wähle einen Ordner auf diesem PC, zum Beispiel Downloads in deinem
+   Benutzerordner. Das Programm legt darin einen neuen Ordner an, benannt nach dem Ordner
+   und dem Stand, etwa „Dokumente (Stand 2026-11-28 03-12)“, und holt alles dort hinein.
+   Wie er genau heißt, steht danach hier.“
+3. Klick dich von „Dieser PC“ aus dorthin, zum Beispiel über deinen Benutzerordner (der
+   erste Eintrag dort) zu „Downloads“, und wähle „Zurückholen“.
+4. Während es läuft, steht dort zum Beispiel „Wiederherstellen läuft: Ordner „Dokumente“
+   aus Storage Box, 43 %“ mit „Abbrechen“. Danach steht dort zum Beispiel „Fertig: 3
+   Dateien nach C:\Users\…\Downloads\Dokumente (Stand 2026-11-28 03-12) zurückgeholt.“
+
+Unter „Dieser PC“ stehen unter Windows dein Benutzerordner und die Laufwerke, auf dem Mac
+dein Benutzerordner, die Platten unter /Volumes und /, unter Linux dein Benutzerordner,
+was unter /media/<du>, /run/media/<du> und /mnt eingehängt ist, und /. Antwortet ein
+Laufwerk nicht rechtzeitig, etwa eine schlafende USB-Platte oder ein getrenntes
+Netzlaufwerk, fehlt es dort; schließ das Fenster und öffne es noch einmal.
+
+- Der neue Ordner heißt „<Ordner> (Stand JJJJ-MM-TT HH-MM)“, mit der Zeit des Stands in
+  der Uhrzeit des PCs. Gibt es den Namen schon, hängt das Programm „ 2“ an, dann „ 3“ und
+  so weiter. Zeichen, die Windows in einem Namen nicht nimmt, ersetzt es im Namen des
+  neuen Ordners durch „_“.
+- Das Programm überschreibt nie etwas auf deinem PC. Es holt immer in einen neuen Ordner
+  zurück, den es eben selbst angelegt hat.
+- In einen Ordner, der das geöffnete Ziel ist, darin liegt oder als Ziel gekennzeichnet
+  ist, holt das Programm nicht zurück und sagt es. Ebenso nicht in einen Ordner, der wie
+  ein Ziel aufgebaut ist (er enthält „config“, „keys“, „snapshots“ und „data“), oder in
+  einen darin.
+- Darf das Programm im gewählten Ordner keinen neuen Ordner anlegen, etwa auf einem
+  schreibgeschützten USB-Stick, auf einer vollen Platte oder in C:\Program Files, steht
+  dort zum Beispiel „In E:\ kann das Programm keinen Ordner anlegen: Es darf dort nicht
+  schreiben, oder der Datenträger ist schreibgeschützt oder voll. Es wurde nichts
+  zurückgeholt. Wähle einen anderen Ordner.“
+- Was sich nicht schreiben ließ oder ausgelassen wurde, steht unter dem Ergebnis. Ließen
+  sich mehr als 20 Dateien nicht schreiben, stehen die ersten 20 da und, wie viele es noch
+  waren.
+- Ein Protokoll hat das Programm nicht, und beim Beenden vergisst es alles. Schreib dir
+  vorher auf, was du davon brauchst. Lädst du die Seite neu, zeigt sie das zuletzt
+  gestartete Zurückholen des offenen Ziels wieder; nach „Anderes Ziel öffnen“ nicht mehr.
+- Brichst du ab, bleibt liegen, was schon zurückgeholt war; die Datei, an der das Programm
+  gerade schrieb, kann unvollständig sein. War der neue Ordner schon angelegt, nennt die
+  Seite ihn. Hol es dann noch einmal zurück.
+- Es läuft immer nur ein Zurückholen. Solange es läuft, gehen „Beenden“ und „Anderes Ziel
+  öffnen“ nicht. Schließt du das Textfenster trotzdem, hält das Programm das Zurückholen
+  an und endet; für das, was schon zurückgeholt war, gilt dasselbe wie nach „Abbrechen“.
+  Schließt du das Fenster von „Wiederherstellen.exe“ mit dem Teil von Windows, der die
+  Seite zeigt (das Kreuz oder Alt+F4), fragt es vorher „Das Zurückholen läuft noch.
+  Schließt du das Fenster, bricht es ab; der neue Ordner kann dann unvollständig sein.
+  Trotzdem schließen?“ Mit „Nein“ bleibt alles offen.
+- Unter Linux und auf dem Mac darf nur dein Benutzer den neuen Ordner öffnen. Willst du
+  ihn mit anderen teilen, gib ihn selbst frei. Unter Windows bekommt er die Rechte, die
+  Windows einem neuen Ordner an dieser Stelle gibt.
+- Wählst du sehr viele Einträge einzeln oder solche mit sehr langen Namen, sagt das
+  Fenster, dass es zu viele sind. Wähle dann weniger oder den Ordner darüber. Unter
+  Windows liegt die Grenze schon bei einigen hundert einzeln angehakten Einträgen.
+
+
+Container und VMs
+=================
+
+Bei „Was“ stehen nach den Ordnern auch die Container, zum Beispiel „Plex (Container)“,
+und die VMs, zum Beispiel „Windows 11 (VM)“. Du holst ihre Dateien in einen neuen Ordner
+auf dem PC, genau wie bei einem Ordner. In Docker oder als VM läuft auf dem PC dadurch
+nichts: Das Programm holt nur Dateien. Einen ganzen Container oder eine ganze VM
+zurückspielen und „An den alten Platz“ gibt es im Programm nicht; das kann nur die App auf
+dem Server.
+
+Ein Container:
+
+- Du siehst seine Ordner, jeden mit seinem Weg auf dem Server, und dazu „Beschreibung und
+  Vorlage“. Die Beschreibung sagt, wie der Container eingestellt war. Die Vorlage ist sein
+  Eintrag für Unraid. Sie kann Passwörter enthalten; hebe beides gut auf.
+- Jeden dieser Teile kannst du ansehen, durchsuchen, herunterladen und in einen neuen
+  Ordner holen.
+- Danach steht dort „Die Dateien des Containers liegen jetzt in diesem Ordner. In Docker
+  läuft dadurch nichts. Um ihn auf einem Unraid-Server wieder einzurichten, kopierst du
+  die Ordner dorthin zurück und legst den Container mit der Vorlage aus „Beschreibung und
+  Vorlage“ neu an.“
+
+Eine VM:
+
+- Du siehst ihre Plattendateien und dazu „Beschreibung“, „Start-Einstellungen (NVRAM)“ und
+  „TPM-Zustand“. Die drei kleinen Teile kannst du herunterladen und in einen neuen Ordner
+  holen. Sie können Schlüssel deiner VM enthalten; hebe sie gut auf.
+- Eine Plattendatei holst du nur in einen neuen Ordner. Sie ist so groß wie die Platte der
+  VM, oft 100 GB und mehr, auch wenn wenig darauf liegt. Bei der Plattendatei steht „Diese
+  Plattendatei ist … groß, so groß wie die Platte der VM. Das Programm prüft vorher, ob
+  genug Platz frei ist.“ und „Eine Plattendatei lässt sich nicht herunterladen, nur in
+  einen Ordner holen.“
+- Reicht der Platz auf dem Laufwerk nicht, steht dort „Auf diesem Laufwerk ist nicht genug
+  Platz: Die Datei braucht …, frei sind …. Wähle ein anderes Laufwerk.“ Es wurde dann
+  nichts angelegt. Wähle ein Laufwerk mit mehr Platz.
+- Nennt ein Laufwerk (etwa ein Netzlaufwerk) seinen freien Platz nicht, holt das Programm ohne
+  Prüfung; ist es voll, bricht das Holen im neuen Ordner ab.
+- Das Programm holt die Plattendatei so, dass leere Teile möglichst keinen Platz belegen.
+  Ob dein PC sie wirklich spart, ist nicht sicher. Rechne mit der vollen Größe.
+- Danach steht dort „Die Dateien der VM liegen jetzt in diesem Ordner. Als VM läuft
+  dadurch nichts. Um sie auf einem Unraid-Server wieder einzurichten, kopierst du die
+  Plattendateien dorthin und legst die VM mit ihrer Beschreibung neu an. NVRAM und
+  TPM-Zustand brauchst du nur, wenn die VM mit UEFI oder TPM startete.“
+
+
+Herunterladen
+=============
+
+Mit „Herunterladen“ lädst du eine Datei, wie sie ist, oder einen Ordner als ZIP in den
+Ordner für Downloads deines Browsers. Im Fenster von „Wiederherstellen.exe“ (mit dem Teil
+von Windows, der die Seite zeigt) landet die Datei ohne Rückfrage im Ordner „Downloads“ von
+Windows, und oben rechts im Fenster geht die Liste „Downloads“ auf, mit der Datei und
+„Datei öffnen“. Die Liste geht nur auf, solange das Fenster vorn ist: Beginnt ein Download,
+während du in einem anderen Programm arbeitest, geht sie einmal auf, sobald du ins Fenster
+zurückkommst. In den beiden anderen Fällen lädt dein Browser oder das Edge-Fenster die
+Datei herunter, wie bei jeder Webseite. Nur eine Plattendatei einer VM lässt sich nicht
+herunterladen (siehe „Container und VMs“).
+
+Unter Windows trägt ein ZIP nur Namen, die Windows anlegen kann, und die Datei „Geänderte
+Namen.txt“ darin nennt die Änderungen. Auf dem Mac und unter Linux kommt es mit den Namen
+des Stands.
+
+Ist ein Ordner für ein solches ZIP zu groß, bricht das Herunterladen ab: Der Browser zeigt
+es als fehlgeschlagen, und im Textfenster steht „Herunterladen gescheitert: Für ein ZIP
+für Windows hat der Ordner zu viele Einträge oder zu lange Wege. Lade Unterordner einzeln
+herunter, oder hol sie einzeln zurück.“ Lade dann Unterordner einzeln herunter, oder hol
+sie einzeln mit „In einen anderen Ordner …“ zurück.
+
+Bricht es aus einem anderen Grund ab, steht im Textfenster „Herunterladen gescheitert:“
+mit dem Namen des Fehlers. Steht dort „WindowsZipError (tar_order)“, lies unten „Ein \ im
+Namen“.
+
+Im Fenster von „Wiederherstellen.exe“ gibt es das Textfenster nicht: Scheitert das
+Herunterladen, geht ein kleines Fenster mit der Antwort des Programms auf. Die Zeile mit
+dem Namen des Fehlers siehst du nur, wenn du „Wiederherstellen.cmd“ startest.
+
+
+Namen, die dein PC nicht anlegen kann
+=====================================
+
+Der Server erlaubt Namen, die Windows oder ein Mac nicht anlegen kann. Das Programm lässt
+sie vor dem Zurückholen aus, holt alles andere zurück und nennt jeden ausgelassenen
+Eintrag unter dem Ergebnis.
+
+- Zwei Namen im selben Ordner, die sich nur in Groß- und Kleinschreibung unterscheiden,
+  etwa „Foto.jpg“ und „foto.jpg“: Windows und der Mac halten sie für denselben Namen. Das
+  Programm holt einen davon zurück und lässt den anderen aus. Den anderen bekommst du,
+  wenn du ihn allein anhakst und noch einmal „In einen anderen Ordner …“ wählst: Er kommt
+  dann in einen eigenen neuen Ordner. Oder lade den Ordner herunter: Im ZIP kommen unter
+  Windows beide, der spätere mit einer Zahl, etwa „foto (2).jpg“.
+- Namen, die Windows nicht nimmt, nur unter Windows. Das sind Namen mit einem dieser
+  Zeichen: < > : " | ? * \ sowie Namen, die mit einem Punkt oder Leerzeichen enden, Namen
+  wie CON, NUL, COM1 oder LPT1 (auch mit einer Endung, etwa CON.txt) und Namen, die wie
+  ein Kurzname von Windows aussehen, etwa BERICH~1.TXT. Eine solche Datei holst du einzeln
+  mit „Herunterladen“; der Browser gibt ihr einen Namen, den Windows nimmt. Einen solchen
+  Ordner, oder einen Ordner, in dem ein solcher Name liegt, lädst du mit „Herunterladen“
+  als ZIP herunter und entpackst ihn im Explorer mit Rechtsklick, „Alle extrahieren …“. Im
+  ZIP trägt jeder solche Name einen, den Windows nimmt, und „Geänderte Namen.txt“ ganz
+  oben nennt die Änderungen.
+- Ein \ im Namen, nur unter Windows: Das Programm liest das Zeichen \ in einem Namen unter
+  Windows als Grenze zwischen Ordnern. Eine solche Datei kann es unter Windows deshalb
+  weder zurückholen noch richtig als ZIP laden. Sie landet im ZIP vielleicht in einem
+  Ordner, der so heißt wie der Teil vor dem \, etwa „Urlaub\notiz.txt“ als „notiz.txt“ im
+  Ordner „Urlaub“, ohne dass „Geänderte Namen.txt“ es richtig nennt; oder das
+  Herunterladen des Ordners bricht ab („Herunterladen gescheitert: WindowsZipError
+  (tar_order)“ im Textfenster). Solche Namen kommen nur von Programmen unter Linux oder
+  vom Mac. Nimm für sie das Programm auf einem Mac oder unter Linux, oder lade den Ordner
+  in der App im Browser herunter, sobald dein Server wieder läuft.
+- Sehr große Ordner, nur unter Windows und auf dem Mac: Mehr als eine Million Einträge auf
+  einmal prüft das Programm vor dem Zurückholen nicht. Dann holt es den Ordner nicht
+  zurück und sagt zum Beispiel „Fotos ist nicht zurückgeholt: Das sind mehr Einträge, als
+  das Programm auf diesem PC vor einem Zurückholen prüfen kann. Hol weniger auf einmal
+  zurück, oder wähle Unterordner daraus.“ Hol dann weniger Ordner auf einmal oder ihre
+  Unterordner einzeln zurück.
+
+
+Beenden
+=======
+
+Im Fenster von „Wiederherstellen.exe“: Schließ das Fenster (das Kreuz oder Alt+F4), oder
+wähle oben „Beenden“. Dann ist das Programm ganz beendet: Kein Rest läuft weiter, und die
+Passwörter, die es sich für diese Sitzung gemerkt hat, sind gelöscht. Läuft gerade ein
+Zurückholen, fragt das Fenster vorher (siehe „Dateien zurückholen“); das gilt nur für das
+Fenster mit dem Teil von Windows, der die Seite zeigt. Im kleinen Fenster („Wiederherstellen
+läuft …“) beendest du das Programm mit „Beenden“ oder indem du es schließt; den Tab in
+deinem Browser schließt du selbst.
+
+Mit „Wiederherstellen.cmd“: Wähle oben „Beenden“. Die Seite sagt dann „Das Programm ist
+beendet. Du kannst dieses Fenster schließen.“ Schließ den Tab. Unter Windows schließt sich
+das Textfenster von selbst; auf dem Mac und unter Linux steht dieselbe Zeile auch dort, und
+du schließt es. Schließt du das Textfenster ohne „Beenden“, endet das Programm ebenso.
+
+Beende das Programm, bevor du den PC herunterfährst, neu startest oder dich abmeldest. Ist
+es dann noch offen, beendet Windows es ohne Aufräumen (siehe „Was das Programm nie tut“).
+Das Fenster versucht aufzuräumen, wenn Windows herunterfährt; ob Windows ihm die Zeit dafür
+lässt, ist nicht ausprobiert.
+
+
+Was das Programm nie tut
+========================
+
+- Es schreibt nie in ein Ziel. Es liest dort nur und legt auch keine Sperre an.
+- Es überschreibt nie etwas auf deinem PC.
+- Es prüft nicht, ob es eine neuere Version gibt, und lädt nichts nach. Seine Version
+  steht oben links auf der Seite.
+- Es behält kein Passwort über sein Ende hinaus. Solange es läuft, liegen die Passwörter
+  und Zugangsdaten des geöffneten Ziels in einem eigenen Ordner „ub-wiederherstellen-…“ im
+  Temp-Ordner deines Benutzers. Beim Beenden löscht es ihn; was ein Absturz liegen ließ,
+  löscht es beim nächsten Start. Beendet Windows das Programm beim Herunterfahren, bleibt
+  der Ordner liegen, mit deinem Backup-Passwort oder Notfallschlüssel und dem Zugang zur
+  Storage Box, zu deinem ganzen OneDrive oder zu den Backups in deinem Google Drive. Meist
+  löscht ihn der nächste Start des Programms. Liegt er danach noch da, lösch ihn selbst,
+  wenn das Programm nicht läuft. Das Fenster von „Wiederherstellen.exe“ legt dazu einen
+  zweiten Ordner „ub-wiederherstellen-…-fenster“ an, ohne Passwörter, und löscht ihn beim
+  Schließen.
+
+Was bleibt, ist sein Zwischenspeicher: Damit ein Ziel beim nächsten Mal schneller aufgeht,
+behält das Programm eine Kopie des Verzeichnisses deiner Backups, verschlüsselt wie im
+Ziel und ohne Passwort. Sie liegt unter Windows in %LOCALAPPDATA%\unraid-backup-programm,
+auf dem Mac in ~/Library/Caches/unraid-backup-programm und unter Linux in
+~/.cache/unraid-backup-programm. Bei einem großen Ziel kann sie groß werden. Du kannst den
+Ordner löschen, wenn das Programm nicht läuft.
+
+Nimm das Programm nur auf einem PC, den nur du benutzt. Solange es läuft, kann ein anderes
+Programm auf demselben PC (mit „Wiederherstellen.cmd“: das du im selben Browser öffnest)
+über das Programm deine Backups lesen, herunterladen und in einen neuen Ordner auf dem PC
+zurückholen. In ein Ziel schreiben kann es auch so nicht. Beende das Programm deshalb,
+sobald du fertig bist. Auf einem PC mit mehreren Benutzern kann bei „Wiederherstellen.cmd“
+ein anderer Benutzer beim Start die Adresse des Programms in der Liste der laufenden
+Programme sehen und vor dir benutzen; das Fenster von „Wiederherstellen.exe“ gibt die
+Adresse im Normalfall nur an sich selbst weiter. In den beiden anderen Fällen (siehe „Das
+Programm starten“) bekommt dein Browser nur eine Adresse mit einem geheimen Teil, die genau
+einmal gilt; wer sie nicht kennt, etwa ein anderer Benutzer des PCs, bekommt dort nur
+„nicht gefunden“.
+
+
+Wenn das Programm etwas sagt, das du nicht verstehst
+====================================================
+
+Hier stehen die Sätze, die im Notfall am ehesten kommen, und was du dann tust.
+
+- „Das Backup-Passwort oder der Notfallschlüssel passt nicht zu diesem Backup.“ Prüf, was
+  du eingetippt hast. Nimm den Notfallschlüssel vom Ausdruck, wenn du beim Backup-Passwort
+  unsicher bist (siehe „Wenn du das Backup-Passwort nicht mehr weißt“).
+- „Die Anmeldung wurde abgelehnt. Prüf Benutzer und Passwort.“ Bei der Storage Box:
+  Benutzer oder Passwort des Unterkontos stimmen nicht (siehe „Aus der Storage Box“).
+- „Der Server meldet sich mit einem anderen Schlüssel als in der Notfalldatei. Prüf die
+  Adresse.“ Prüf die Adresse. Öffne nichts, bevor du weißt, warum.
+- „Das Ziel ist gerade nicht erreichbar. Prüf die Verbindung und versuch es noch einmal.“
+  Prüf die Internetverbindung des PCs, das Kabel der Platte oder das Netzlaufwerk und
+  versuch es noch einmal.
+- „Diesen Ordner gibt es nicht, oder das Programm kann ihn nicht öffnen.“ Prüf den Pfad.
+  Es muss der Ordner sein, in dem „config“, „data“, „index“, „keys“ und „snapshots“ direkt
+  liegen.
+- „Dort liegt ein anderes Ziel als erwartet. …“ oder „In diesem Ordner liegt ein anderes
+  Ziel als das, das die Notfalldatei für einen Ordner nennt. …“ Ist der Ordner eine Kopie,
+  etwa aus Google Drive heruntergeladen, wähle oben „Beenden“, starte das Programm neu und
+  öffne den Ordner ohne Notfalldatei.
+- „Diese Datei ist keine Notfalldatei der App.“ Nimm die Datei „backup-notfall.json“.
+- „In dieser Notfalldatei steht kein Ziel, das das Programm öffnen kann.“ Nimm eine neuere
+  Version des Programms, oder öffne das Ziel ohne Notfalldatei.
+- „Diesen Ordner gibt es in diesem OneDrive nicht. …“ Prüf den Ordner und ob du dich mit
+  dem Microsoft-Konto angemeldet hast, in dessen OneDrive deine Backups liegen.
+- „Ein anderes Programm auf diesem PC belegt den Anschluss 53682, den die Anmeldung bei
+  Microsoft braucht, oft ein anderes rclone. …“ Beende das andere Programm oder starte den
+  PC neu.
+- „Diesen Ordner sieht das Programm in diesem Google Drive nicht. …“ oder „In diesem
+  Google Drive gibt es zwei Ordner mit diesem Namen, …“ Lies „Aus Google Drive“, vor allem
+  den Weg über den Browser.
+- „Google lehnt den Zugang ab. …“ Prüf Client-ID und Clientschlüssel und in der Google
+  Cloud Console, ob der Client noch besteht und die „Google Drive API“ eingeschaltet ist.
+  Sonst nimm den Weg über den Browser unter „Aus Google Drive“.
+- „Der Anbieter kennt diesen Zugangsschlüssel nicht, oder der geheime Teil stimmt nicht.
+  Kopiere beide noch einmal ganz.“ oder „Der Anbieter lehnt den Zugriff ab. Prüf Kennung
+  und geheimen Teil (ganz, ohne Leerzeichen) und ob der Zugangsschlüssel diesen
+  Speicherbereich lesen darf.“ Tipp Kennung und geheimen Teil noch einmal ein, ganz und
+  ohne Leerzeichen. Stimmen sie, hat der Zugangsschlüssel vielleicht nicht das Recht, den
+  Speicherbereich zu lesen: Erzeug beim Anbieter einen neuen (siehe „Aus einem
+  S3-Speicher“).
+- „Der Speicher antwortet nicht. Prüf die Adresse und die Internetverbindung.“ Prüf, ob die
+  Adresse so geschrieben ist, wie dein Anbieter sie nennt, ohne „https“ davor, und ob der
+  PC im Internet ist.
+- „Dort liegt kein Backup.“ oder „Diesen Speicherbereich gibt es unter dieser Adresse nicht.
+  Prüf seinen Namen und ob er an diesem Standort liegt.“ Bei einem S3-Speicher: Prüf den
+  Namen des Speicherbereichs und den Ordner darin.
+- „Diese Seite ist nicht mit dem laufenden Programm verbunden. …“ oder „Das Programm
+  antwortet nicht. …“ Ist das Textfenster noch offen, wähle „Erneut versuchen“. Sonst
+  starte das Programm über „Wiederherstellen“ in seinem Ordner neu. Im Fenster von
+  „Wiederherstellen.exe“ wählst du „Erneut versuchen“, und hilft das nicht, schließt du
+  das Fenster und startest „Wiederherstellen.exe“ noch einmal.
+- „Das Programm findet sein Werkzeug zum Lesen der Backups nicht. …“ oder „Das Programm
+  findet seine Seite nicht. …“ Entpacke das ZIP noch einmal ganz und starte das Programm
+  von dort.
+- Ein Satz mit „Im Textfenster des Programms steht, welcher Fehler es war.“ Sieh ins
+  Textfenster und schreib die letzte Zeile mit dem Namen des Fehlers ab. Versuch es noch
+  einmal; hilft das nicht, starte das Programm neu.
+- Im Fenster von „Wiederherstellen.exe“ ein Satz mit „Welcher Fehler es war, zeigt dieses
+  Fenster nicht“ oder „Woran es lag, zeigt dieses Fenster nicht“. Versuch es noch einmal.
+  Scheitert es wieder, starte „Wiederherstellen.cmd“ im selben Ordner und versuch es dort:
+  Sein Textfenster zeigt dann die Zeile mit dem Namen des Fehlers. Schreib sie ab.
+
+
+Wenn du das Backup-Passwort nicht mehr weißt
+============================================
+
+Deine Backups öffnet dein Backup-Passwort oder der ausgedruckte Notfallschlüssel. Weißt du
+das Backup-Passwort nicht mehr, tippst du den Notfallschlüssel in dasselbe Feld
+„Backup-Passwort oder Notfallschlüssel“ ein. Im Programm darfst du ihn auch in
+Kleinbuchstaben und mit Leerzeichen statt der Bindestriche eintippen.
+
+Hast du beides nicht mehr, kann niemand die Backups lesen, auch du nicht und auch dieses
+Programm nicht. Auf dem Server lagen beide als Dateien, und mit dem Server sind sie weg.
+
+Das Passwort, mit dem du dich in der App auf dem Server anmeldest, ist etwas anderes. Hier
+brauchst du es nicht.
+
+
+Im Notfall mit der App: ein neuer Server
+========================================
+
+Dein Server ist kaputt, und du hast einen neuen. Dann musst du nicht alles von Hand neu einrichten:
+Die App auf dem neuen Server liest ihre Einstellungen aus deinem Backup, wenn du ihr sagst, wo es
+liegt. Dieses Programm brauchst du dafür nicht; es ist der Weg, wenn du nur einzelne Dateien
+zurückholen willst (siehe „Dateien zurückholen“). Die gleichen Schritte stehen in der App unter
+„Einstellungen“ auf der Seite „Hilfe“ und auf einem zweiten Blatt beim Ausdruck des
+Notfallschlüssels.
+
+So geht es:
+
+1. Du installierst die App wie beim ersten Mal: die Vorlage, der Container und vorher die Anmeldung
+   bei ghcr.io. Gib dem neuen Server in Unraid am besten denselben Namen wie dem alten.
+
+2. Du legst das Konto an: Benutzername und Passwort. Das Konto ist neu; das alte Passwort braucht
+   die App nicht.
+
+3. Die App fragt: „Neu einrichten“ oder „Vorhandenes Backup verbinden“. Du wählst „Vorhandenes
+   Backup verbinden“.
+
+4. Du sagst ihr, wo ein Backup liegt, so wie beim Anlegen eines Ziels: etwa die lokale Platte (den
+   Ordner), die Storage Box (Adresse, Benutzer, Passwort) oder OneDrive (du meldest dich bei
+   Microsoft an). Dazu dein Backup-Passwort oder den Notfallschlüssel vom Ausdruck.
+
+5. Die App liest das Ziel und zeigt dir, was sie gefunden hat: von wann und von welchem Server die
+   Einstellungen sind, und wie viele Ordner, Container, VMs und Ziele. Darunter jedes Ziel und ob es
+   von hier aus erreichbar ist.
+
+6. Hattest du das Backup-Passwort eingetippt, fragt sie nach dem Notfallschlüssel vom Ausdruck. Hast
+   du ihn nicht mehr, macht sie einen neuen und zeigt ihn dir zum Drucken. Hattest du den
+   Notfallschlüssel eingetippt, nimmt sie ihn auch als Backup-Passwort; dein altes Passwort öffnet
+   die Backups weiter.
+
+7. „Übernehmen“. Die App ist eingerichtet wie zuvor, alle Einträge sind ausgeschaltet. Nur die
+   Benachrichtigungen bleiben an, damit du hörst, wenn etwas schiefgeht. Oben steht, was als
+   Nächstes kommt.
+
+8. Unter „Wiederherstellen“ holst du zurück, was du brauchst: Ordner, ganze Container, ganze VMs.
+
+9. Danach schaltest du die Einträge wieder ein, einen nach dem anderen. Erst dann sichert die App
+   wieder.
+
+Brauchst du dein Backup-Passwort und hast es nicht mehr, nimm den Notfallschlüssel vom Ausdruck.
+Hast du beides nicht mehr, kann niemand die Backups lesen.
+
+Die App prüft deine Ziele einmal im Monat. Findet sie einen Schaden, zeigt sie es rot an und räumt
+dort nicht mehr auf. Repariert wird nichts: Leg ein neues Ziel an und sichere dorthin.
+
+
+Wenn das Programm nicht startet
+===============================
+
+Startet das Programm auf keinem PC, kommst du mit zwei Werkzeugen und ein paar Befehlen an
+deine Backups. Das ist der letzte Weg; nimm ihn nur, wenn das Programm nicht geht.
+
+Die Werkzeuge sind restic (restic 0.20.0 oder neuer, von
+https://github.com/restic/restic/releases) und für Storage Box und OneDrive auch rclone
+(von https://rclone.org/downloads/). Beide liegen auch schon im Ordner „programm“ im
+Ordner „Wiederherstellen“. Unter Windows öffnest du die PowerShell in diesem Ordner (im
+Explorer in die Adresszeile powershell tippen und Enter drücken) und schreibst .\restic
+statt restic und .\rclone statt rclone.
+
+Läuft die App auf dem Server noch, stell dort vorher unter „Einstellungen“, „Ziele“ den
+Zeitplan dieses Ziels auf „Nur von Hand“, und danach wieder zurück. Lass während eines
+Laufs der App zu diesem Ziel nichts von Hand laufen.
+
+Ersetze in den Befehlen die Platzhalter samt den spitzen Klammern durch deine Werte. Die
+geraden Anführungszeichen bleiben stehen.
+
+- <Ordner des Ziels>: der Ordner, in dem „config“, „data“, „index“, „keys“ und „snapshots“
+  liegen, zum Beispiel E:\unraid-backup.
+- <Stand>: die Kennung eines Stands aus der Liste, die der erste Befehl zeigt. Sie steht
+  vorne in der Spalte ID, zum Beispiel 4f1c2a9b.
+- <neuer Ordner>: ein Ordner, den es noch nicht gibt. restic legt ihn an.
+
+restic fragt auf Englisch nach dem Passwort. Beim Tippen zeigt das Fenster nichts an. Gib
+dein Backup-Passwort ein oder den Notfallschlüssel, hier genau so, wie er auf dem Ausdruck
+steht, mit Großbuchstaben und Bindestrichen. Die Ausgabe von restic ist englisch.
+
+Befehle für einen Ordner
+------------------------
+
+So liest du einen Ordner, den der PC sieht: eine USB-Platte, ein Netzlaufwerk oder einen
+aus Google Drive heruntergeladenen Ordner.
+
+Stände auflisten:
+
+    restic -r "<Ordner des Ziels>" snapshots --no-lock
+
+Jede Zeile ist ein Stand eines Ordners. In der Spalte Time steht, wann er gesichert wurde,
+in der Spalte Paths, welcher Ordner es ist.
+
+Einen Stand zurückholen:
+
+    restic -r "<Ordner des Ziels>" restore <Stand> --target "<neuer Ordner>"
+
+Die Dateien liegen im neuen Ordner mit ihrem ganzen Pfad vom Server, aus
+/mnt/user/Dokumente/brief.pdf wird also <neuer Ordner>/mnt/user/Dokumente/brief.pdf.
+Brauchst du nur einen Unterordner, häng --include und seinen ganzen Weg vom Server an, in
+geraden Anführungszeichen, zum Beispiel --include "/mnt/user/Dokumente/Steuer".
+
+Befehle für die Storage Box
+---------------------------
+
+1. Den Zugang für rclone anlegen. Unter Windows gibst du diese Befehle in der PowerShell
+   ein, nicht in der Eingabeaufforderung. Das Passwort steht in einfachen
+   Anführungszeichen, damit Sonderzeichen darin nichts auslösen:
+
+    rclone config create ziel sftp host="<Adresse>" port=23 user="<Benutzer>" shell_type=unix
+    rclone config update ziel pass='<Passwort des Unterkontos>' --obscure
+
+   <Adresse> und <Benutzer> sind die des Unterkontos, wie sie in der Notfalldatei stehen.
+   rclone speichert das Passwort in seiner eigenen Datei verschleiert, nicht
+   verschlüsselt. Wo die Datei liegt, zeigt rclone config file. Wer sie hat, kommt an
+   deine Box.
+
+2. Stände auflisten. unraid-backup ist der Ordner auf der Box; hast du einen anderen
+   gewählt, nimm deinen:
+
+    restic -r rclone:ziel:unraid-backup snapshots --no-lock
+
+3. Einen Stand zurückholen, in einen neuen Ordner auf diesem PC:
+
+    restic -r rclone:ziel:unraid-backup restore "<Stand>" --target "<neuer Ordner>"
+
+4. Lösch den Zugang, wenn du fertig bist:
+
+    rclone config delete ziel
+
+Befehle für OneDrive
+--------------------
+
+Richte rclone auf einem PC mit Browser ein: Tippe rclone config, leg einen neuen Zugang
+an, wähle als Art onedrive und melde dich im Browser bei Microsoft an. Den Namen des
+Zugangs wählst du selbst. Dann:
+
+    restic -r rclone:<Name>:<Ordner in OneDrive> snapshots --no-lock
+
+<Name> ist der Name, den du in rclone config vergeben hast, <Ordner in OneDrive> der
+Ordner ohne „OneDrive/“ davor, zum Beispiel Unraid-Backup. Einen Stand holst du zurück wie
+bei der Storage Box in Schritt 3, mit rclone:<Name>:<Ordner in OneDrive> statt
+rclone:ziel:unraid-backup. Lösch den Zugang danach mit rclone config delete und dem Namen:
+Wer die Datei von rclone hat, kommt an dein ganzes OneDrive.
+
+Befehle für Google Drive
+------------------------
+
+Lade den Ordner im Browser herunter und entpacke ihn, wie unter „Aus Google Drive“ beim
+Weg über den Browser. Dann ist er ein Ordner auf diesem PC, und du nimmst die Befehle für
+einen Ordner oben.
+
+Befehle für einen S3-Speicher
+-----------------------------
+
+Dafür brauchst du rclone nicht, nur restic. Die Befehle und was sie ausgeben stehen unter
+„Aus einem S3-Speicher“, im Teil „Von Hand, mit restic allein“.

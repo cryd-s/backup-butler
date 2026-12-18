@@ -1,0 +1,432 @@
+/* Log (design A7 „Protokoll"; the Unraid look since stage 12, U2b): the runs in a framed table with dense rows that
+   alternate, the heads in small capitals, times, durations and sizes in the fixed face. One block per run while the
+   frame is narrower than 790 px (the fixed columns take 710 px, the areas keep at least 80). The frame's own width
+   decides, not the window's. The buttons are those of controls.css, the state shape that of StateIcon (controls.css).
+   Colours only through tokens.css. */
+
+.lg-title {
+  margin-bottom: var(--s12);
+}
+
+.lg-part {
+  container: lg-part / inline-size;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  /* Clipped at its rounded inner edge: the fill of an opened run at the foot keeps the corners (the cells of a table
+     take no radius). No ring reaches the edge: the time button sits 6 px in, „Ältere anzeigen" has its ring inside. */
+  overflow: clip;
+  overflow-clip-margin: 0;
+}
+
+/* Wide: a fixed layout, so the columns always add up to the frame and
+   nothing is squeezed below its width or cut off. The areas take the rest. */
+.lg-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+/* Chevron and „gestern 03:00" in the fixed face, or a date with its year. */
+.lg-col-when {
+  width: 150px;
+}
+
+/* „Wiederherstellen" in one piece: with 128 px the word broke in its middle. */
+.lg-col-trigger {
+  width: 160px;
+}
+
+/* „Unterbrochen" with its shape. */
+.lg-col-result {
+  width: 136px;
+}
+
+/* „12 h 05 min" in the fixed face in one line. */
+.lg-col-duration {
+  width: 116px;
+}
+
+/* „NEU GESICHERT" in small capitals in one line. */
+.lg-col-bytes {
+  width: 148px;
+}
+
+.lg-table th,
+.lg-table td {
+  padding: var(--s6) var(--s12);
+  border-top: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+
+/* The numbers stand to the right and line up. */
+.lg-table th:nth-child(n + 5),
+.lg-table td.lg-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The header is the frame's top line: no line above it; small capitals from base.css (thead th). */
+.lg-cols th {
+  padding-top: var(--s8);
+  padding-bottom: var(--s8);
+  border-top: 0;
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+/* Times, durations, sizes in the fixed face at 13 px: at 14 px its strokes stood heavier than the text beside them. */
+.lg-table .num {
+  font-size: var(--fs-small);
+}
+
+/* Rows alternate as the tables of Unraid do: every second run a shade darker; an opened run keeps its own ground. */
+.lg-run:nth-of-type(even):not(.lg-run-open) > tr {
+  background: color-mix(in srgb, var(--bg) 45%, var(--panel));
+}
+
+.lg-value,
+.lg-result-cell {
+  white-space: nowrap;
+}
+
+/* Areas break between their names, „Backups löschen" between its words. */
+.lg-trigger,
+.lg-areas {
+  overflow-wrap: break-word;
+}
+
+.lg-label {
+  display: none;
+  color: var(--muted);
+}
+
+/* An opened run and its steps read as one block. */
+.lg-run-open > tr {
+  background: var(--panel-2);
+}
+
+/* The time opens its run: chevron and time, no frame; the time in the fixed face at the weight of the row (bold in the
+   fixed face shouted beside the quiet cells). Its click area is 32 px high on the PC, 44 px on a phone; the negative
+   margins keep the line in its place. */
+.lg-open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s8);
+  max-width: calc(100% + 12px);
+  min-height: 32px;
+  margin: -6px 0 -6px -6px;
+  padding: var(--s4) 6px;
+  background: none;
+  color: inherit;
+  border: 0;
+  border-radius: var(--r-s);
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+@media (pointer: coarse), (max-width: 699.98px) {
+  .lg-open {
+    min-height: 44px;
+    margin-block: -12px;
+  }
+}
+
+.lg-open:focus-visible {
+  outline-offset: 0;
+}
+
+.lg-chevron {
+  flex-shrink: 0;
+  color: var(--muted);
+  transition: transform var(--t-arrow) ease;
+}
+
+.lg-open[aria-expanded='true'] .lg-chevron,
+.lg-toggle[aria-expanded='true'] .lg-chevron {
+  transform: rotate(90deg);
+}
+
+/* Result: a shape and a word, never the colour alone. The shape's colour comes from its own class. */
+.lg-result {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s8);
+  vertical-align: middle;
+}
+
+/* A small shape before the word, as the lamps of Unraid. */
+.lg-result > .si {
+  font-size: 14px;
+}
+
+/* The steps, indented to the time above (padding 12 px, chevron 11 px, gap 8 px). */
+.lg-table .lg-more {
+  padding: 2px var(--s12) var(--s12) 31px;
+  border-top: 0;
+}
+
+.lg-note {
+  margin: 0;
+  color: var(--muted);
+}
+
+.lg-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Time, shape, text: the texts line up whether a step is information, a warning or an error. */
+.lg-step {
+  display: grid;
+  grid-template-columns: auto 14px minmax(0, 1fr);
+  column-gap: var(--s10);
+  align-items: baseline;
+}
+
+.lg-step-time {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.lg-step-icon {
+  align-self: start;
+  margin-top: 0.3em;
+  font-size: 14px;
+}
+
+.lg-step-body {
+  min-width: 0;
+}
+
+/* A path breaks at its slashes when it can, else where it must. */
+.lg-step-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.lg-step-warning .lg-step-text,
+.lg-step-error .lg-step-text {
+  font-weight: 700;
+}
+
+/* „Technische Details": chevron and words, no frame, as the rows open; 32 px high on the PC, 44 px on a phone. */
+.lg-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s8);
+  min-height: 32px;
+  margin: 0 0 0 -6px;
+  padding: 0 6px;
+  background: none;
+  color: var(--muted);
+  border: 0;
+  border-radius: var(--r-s);
+  font-size: var(--fs-small);
+  cursor: pointer;
+}
+
+.lg-toggle:hover {
+  color: var(--text);
+}
+
+.lg-toggle:focus-visible {
+  outline-offset: 0;
+}
+
+@media (pointer: coarse), (max-width: 699.98px) {
+  .lg-toggle {
+    min-height: 44px;
+  }
+}
+
+/* What the backup program wrote, as it is: fixed width, long lines wrapped,
+   at most about twelve lines high, scrolling inside itself. */
+.lg-detail {
+  max-height: calc(12 * 1.5em + 18px);
+  margin: var(--s6) 0 var(--s4);
+  padding: var(--s8) var(--s12);
+  overflow: auto;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A failure with „Erneut versuchen" beside it. */
+.lg-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8) var(--s12);
+}
+
+.lg-line > p {
+  flex: 1 1 200px;
+  margin: 0;
+  color: var(--error);
+}
+
+/* „Ältere anzeigen": the line at the foot of the frame, in the colour of links; 36 px high on the PC, 44 px on a phone. */
+.lg-older {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  padding: var(--s8) var(--s12);
+  background: none;
+  color: var(--link);
+  border: 0;
+  border-top: 1px solid var(--line);
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.lg-older[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* The frame clips its corners, so the ring goes inside. */
+.lg-older:focus-visible {
+  outline-offset: -3px;
+}
+
+@media (pointer: coarse), (max-width: 699.98px) {
+  .lg-older {
+    min-height: 44px;
+  }
+}
+
+.lg-older-error {
+  margin: 0;
+  padding: 0 var(--s12) var(--s8);
+  color: var(--error);
+}
+
+/* The list did not load. */
+.lg-failure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8) var(--s16);
+  padding: var(--card-pad);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+}
+
+.lg-failure p {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
+/* Narrow: one block per run. Time and result, then the rest. */
+@container lg-part (max-width: 789.98px) {
+  .lg-table,
+  .lg-table tbody,
+  .lg-more-row {
+    display: block;
+  }
+
+  .lg-table colgroup {
+    display: none;
+  }
+
+  /* The columns no longer line up, so the header is only read out. */
+  .lg-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .lg-run + .lg-run {
+    border-top: 1px solid var(--line);
+  }
+
+  /* Every line after the first starts under the time (chevron 11 px, gap 8 px). */
+  .lg-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--s4) var(--s16);
+    padding: var(--s8) var(--s12) var(--s8) 31px;
+  }
+
+  .lg-table .lg-row > td {
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  /* Line one: the time, and the result at the end of the line. */
+  .lg-row > .lg-when {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-left: -19px;
+  }
+
+  .lg-row > .lg-result-cell {
+    order: 1;
+  }
+
+  /* Ends line one. */
+  .lg-row::after {
+    content: '';
+    order: 2;
+    flex-basis: 100%;
+  }
+
+  /* Line two: who started it, the areas, the numbers with their labels. */
+  .lg-row > .lg-trigger,
+  .lg-row > .lg-areas,
+  .lg-row > .lg-value {
+    order: 3;
+    color: var(--muted);
+    font-size: var(--fs-small);
+  }
+
+  .lg-row > .lg-areas {
+    min-width: 0;
+  }
+
+  .lg-row > .lg-value {
+    color: var(--text);
+  }
+
+  /* „DAUER", „NEU GESICHERT": the heads of the columns as small labels before their numbers. */
+  .lg-label {
+    display: inline;
+    font-family: var(--font-text);
+    font-size: var(--fs-label);
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+  }
+
+  .lg-more-row > .lg-more {
+    display: block;
+    padding: 2px var(--s12) var(--s12);
+  }
+}

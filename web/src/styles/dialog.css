@@ -1,0 +1,175 @@
+/* Dialog in the Unraid look (stage 12, U1): the page behind dimmed, a panel with a border, no shadow; the title like
+   the title of a card, a line under the head, the buttons at the foot under a line. The tick lives in controls.css. */
+
+/* The page around the dialog, dimmed. Anchored at the top, so a dialog whose
+   content changes grows downwards only. */
+.dlg-beside {
+  --dlg-top: max(16px, 10vh);
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: var(--dlg-top) var(--s16) var(--s16);
+  background: var(--scrim);
+}
+
+/* A later dialog lies above an earlier one, a little lower, so the one below shows its edge. */
+.dlg-beside ~ .dlg-beside {
+  --dlg-top: calc(max(16px, 10vh) + 16px);
+}
+
+.dlg {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100vh - var(--dlg-top) - 16px);
+  max-height: calc(100dvh - var(--dlg-top) - 16px);
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-m);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+}
+
+/* The panel clips nothing, but a ring outside it would lie on the dimmed page. */
+.dlg:focus-visible {
+  outline-offset: -3px;
+}
+
+.dlg-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s12);
+  margin: 0 var(--s16);
+  padding: var(--s8) 0 var(--s8);
+  border-bottom: 1px solid var(--line);
+}
+
+.dlg-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-h2);
+  line-height: var(--lh-h2);
+  font-weight: 700;
+  letter-spacing: .06em;
+  overflow-wrap: anywhere;
+}
+
+.dlg-close {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: 0 -8px 0 0;
+  padding: 0;
+  background: none;
+  color: var(--muted);
+  border: 0;
+  border-radius: var(--r-m);
+  cursor: pointer;
+}
+
+.dlg-close:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+/* Only the content scrolls; title and buttons stay in view. */
+/* A long word (a path, a name without spaces) breaks rather than run out of the body. */
+.dlg-body {
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--s12) var(--s16) var(--s16);
+  overflow-wrap: break-word;
+}
+
+/* The big button of a form in a dialog („Ziel anlegen") stands apart from the last sentence above it. */
+.dlg-body .auth-button {
+  margin-top: var(--s12);
+}
+
+/* Under „Verbindung testen", whose own margin already keeps it apart (a grid keeps both margins). */
+.dlg-body .rf-test + .auth-button {
+  margin-top: 0;
+}
+
+.dlg-body > :first-child {
+  margin-top: 0;
+}
+
+.dlg-body > :last-child {
+  margin-bottom: 0;
+}
+
+.dlg-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--s8);
+  padding: var(--s10) var(--s16);
+  border-top: 1px solid var(--line);
+}
+
+/* Motion only as the answer to opening; base.css turns it off for reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .dlg-beside {
+    animation: dlg-dim var(--t-dialog) ease-out;
+  }
+
+  .dlg {
+    animation: dlg-rise var(--t-dialog) ease-out;
+  }
+}
+
+@keyframes dlg-dim {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes dlg-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Narrow: the whole width with 16 px around, 16 px from the top; the close button 44 px to tap. */
+@media (max-width: 699.98px) {
+  .dlg-beside {
+    --dlg-top: 16px;
+  }
+
+  .dlg-beside ~ .dlg-beside {
+    --dlg-top: 32px;
+  }
+
+  .dlg-head {
+    margin: 0 var(--s14);
+    padding: var(--s4) 0;
+  }
+
+  .dlg-close {
+    width: 44px;
+    height: 44px;
+  }
+
+  .dlg-body {
+    padding: var(--s12) var(--s14) var(--s14);
+  }
+
+  /* Each button of the foot takes the whole width, one under the other, the main action last (no staircase). */
+  .dlg-foot {
+    flex-direction: column;
+    align-items: stretch;
+    padding: var(--s10) var(--s14);
+  }
+}

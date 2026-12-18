@@ -1,0 +1,386 @@
+/* Entries that open (design A6.14, A6.15; Item.tsx), the words of a state and the list of the targets in an opened
+   entry. Shared by the overview, Docker, VMs, the folder picker and the restore. Colours only through tokens.css.
+   The group (.it-group), the section (Section.tsx), the lines of the targets (.ov-pair) and .ov-empty are named by the
+   overview alone: their rules stand in overview.css since stage 11 (T3.5 point 4). */
+
+/* ---- The list: its corners clip with room for the focus ring of an entry ---- */
+.it-list {
+  container: it-list / inline-size;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  overflow: clip;
+  overflow-clip-margin: 6px;
+}
+
+/* The columns name | state | meta belong to the list: the head of each entry takes them over (subgrid), so the meta
+   column is as wide as the widest meta of the list and names, states and sizes each stand in one line down it. The
+   name column is a fixed share of the list, so the state stands at the same place in every group, in Docker and in
+   VMs, whatever the widest meta of each list. */
+.it-list:has(> .it) {
+  display: grid;
+  grid-template-columns: minmax(160px, 34%) minmax(0, 1fr) auto;
+  column-gap: 18px;
+}
+
+/* ---- Entry ---- */
+.it {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.it > * {
+  grid-column: 1 / -1;
+}
+
+.it + .it {
+  border-top: 1px solid var(--line);
+}
+
+/* Rows alternate as the tables of Unraid do: every second a shade darker (an opened one keeps its own ground). */
+.it:nth-child(even):not(.it-open-state) {
+  background: color-mix(in srgb, var(--bg) 45%, var(--panel));
+}
+
+/* The outer corners of the first and the last entry follow the list's inner corners: the list clips with room for the
+   focus ring, so the background of an opened entry would else paint past its rounded border. */
+.it:first-child {
+  border-top-left-radius: calc(var(--r-l) - 1px);
+  border-top-right-radius: calc(var(--r-l) - 1px);
+}
+
+.it:last-child {
+  border-bottom-left-radius: calc(var(--r-l) - 1px);
+  border-bottom-right-radius: calc(var(--r-l) - 1px);
+}
+
+.it-open-state {
+  background: var(--panel-2);
+}
+
+/* Name | state | meta, in the columns of the list; a row of one line is 34 px high as the tables of Unraid. */
+.it-head {
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: start;
+  gap: var(--s4) 18px;
+  padding: var(--s6) var(--s12);
+}
+
+/* While entries are picked (Etappe 9): the tick stands in the flow before the name; an entry that cannot be picked keeps
+   the same room empty. The body keeps what .it-title does without a tick. */
+.it-title-pick {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s10);
+  padding-left: 0;
+}
+
+.it-title-body {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--s8);
+  min-width: 0;
+  padding-left: 22px;
+}
+
+.it-pick {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 3px 0 0;
+}
+
+/* Name, the tags behind it and the quiet line under it all start where the name starts (arrow 12 px, gap 10 px):
+   tags that do not fit beside the name wrap under it, never to the left of it. */
+.it-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--s8);
+  min-width: 0;
+  padding-left: 22px;
+}
+
+/* The name opens the entry: arrow and name; the click area is 32 px high (44 px on a phone), its margins keep the line
+   in place (the arrow stands in the 22 px before the name). */
+.it-open {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s10);
+  max-width: calc(100% + 28px);
+  min-height: 32px;
+  margin: -6px 0 -6px -28px;
+  padding: var(--s6) 6px;
+  background: none;
+  color: inherit;
+  border: 0;
+  border-radius: var(--r-s);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (pointer: coarse), (max-width: 699.98px) {
+  .it-open {
+    min-height: 44px;
+    margin-block: -12px;
+  }
+}
+
+.it-arrow {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  color: var(--muted);
+  transition: transform var(--t-arrow) ease;
+}
+
+.it-open[aria-expanded='true'] .it-arrow {
+  transform: rotate(90deg);
+}
+
+/* The size of the row's text: bold carries the name, 15 px stood out beside the 13 and 14 px of the row. */
+.it-name {
+  min-width: 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: 700;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.it-tags {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+/* The quiet line under the name, a line of its own. */
+.it-detail {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+/* The state: the shape, then the words. */
+.it-say {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s8);
+  min-width: 0;
+  margin: 0;
+}
+
+.it-say > .si {
+  margin-top: 4px;
+  font-size: 14px;
+}
+
+.it-say > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The targets of the entry (Etappe 17): under the state, in its column, each a shape and a name. With them the name
+   and the meta span both lines of the head: the targets stand beside the quiet line under the name, and the state
+   stays where it is in every list. */
+.it-targets {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 2;
+  grid-row: 2;
+  gap: 2px var(--s14);
+  min-width: 0;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.it-target {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.it-target > .si {
+  font-size: 12px;
+}
+
+.it-target-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The line of the state keeps its height; what a tall name adds goes below the targets. */
+.it-head:has(> .it-targets) {
+  grid-template-rows: auto 1fr;
+}
+
+.it-head:has(> .it-targets) > .it-title {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+}
+
+.it-head:has(> .it-targets) > .it-say {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.it-head:has(> .it-targets) > .it-meta {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+}
+
+/* Last backup and size: on the right, quiet, digits lined up, not wrapping. */
+.it-meta {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s4) var(--s14);
+  margin: 0;
+  padding-top: 2px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.it-meta:empty {
+  display: none;
+}
+
+/* The strip under the head (a first upload: its sentence and the bar), indented to the name. */
+.it-extra {
+  padding: 0 var(--s12) var(--s10) 34px;
+}
+
+/* The opened part. */
+.it-more {
+  padding: 0 var(--s12) var(--s12) 34px;
+}
+
+@container it-list (max-width: 639.98px) {
+  .it-head {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s4);
+  }
+
+  .it-say,
+  .it-targets,
+  .it-meta {
+    margin-left: 22px;
+  }
+
+  .it-head:has(> .it-targets) {
+    grid-template-rows: none;
+  }
+
+  /* One column: name, state, targets, meta, each in a line of its own, in that order. */
+  .it-targets,
+  .it-head:has(> .it-targets) > .it-title,
+  .it-head:has(> .it-targets) > .it-say,
+  .it-head:has(> .it-targets) > .it-meta {
+    grid-column: auto;
+    grid-row: auto;
+  }
+
+  .it-meta {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    padding-top: 0;
+    text-align: left;
+    white-space: normal;
+  }
+
+  /* Narrow, an unknown size is not shown: a lone dash on a line of its own says nothing. Wide it keeps its column. */
+  .it-size-none,
+  .it-meta:not(:has(> .it-last)):has(> .it-size-none) {
+    display: none;
+  }
+
+  .it-extra,
+  .it-more {
+    padding-left: var(--s16);
+    padding-right: var(--s16);
+  }
+}
+
+/* ---- Words of a state: error and warning in their colour and bold, in order and running in the text colour ---- */
+.ov-when-error {
+  color: var(--error);
+  font-weight: 700;
+}
+
+.ov-when-warning {
+  color: var(--warn);
+  font-weight: 700;
+}
+
+.ov-when-ok,
+.ov-when-run {
+  color: var(--text);
+  font-weight: 400;
+}
+
+.ov-never {
+  color: var(--muted);
+}
+
+/* ---- The targets in an opened entry: one line each, the shape first (from overview.css) ---- */
+.ov-pairs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: var(--s10) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---- Other parts of an opened entry (from overview.css) ---- */
+.ov-retention {
+  margin: var(--s10) 0 0;
+}
+
+.ov-former {
+  margin: var(--s4) 0 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.ov-more-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8) var(--s10);
+  margin-top: var(--s12);
+}
+
+/* „ändern": a link in look (A6.7), a button or a link in what it does. */
+/* 40 px high to click (T2.5); the negative margin keeps the line of text as it was. */
+.ov-change {
+  display: inline-block;
+  margin-block: -8.5px;
+  padding: 8.5px 0;
+  background: none;
+  color: var(--link);
+  border: 0;
+  border-radius: var(--r-s);
+  font-size: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.ov-missing {
+  margin: 0;
+  color: var(--error);
+}

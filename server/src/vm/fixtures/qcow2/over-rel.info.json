@@ -1,0 +1,56 @@
+[
+    {
+        "children": [
+            {
+                "name": "file",
+                "info": {
+                    "children": [
+                    ],
+                    "virtual-size": 12800,
+                    "filename": "over-rel.qcow2",
+                    "format": "file",
+                    "actual-size": 12800
+                }
+            }
+        ],
+        "backing-filename-format": "raw",
+        "virtual-size": 65536,
+        "filename": "over-rel.qcow2",
+        "cluster-size": 4096,
+        "format": "qcow2",
+        "actual-size": 12800,
+        "format-specific": {
+            "type": "qcow2",
+            "data": {
+                "compat": "1.1",
+                "compression-type": "zlib",
+                "lazy-refcounts": false,
+                "refcount-bits": 16,
+                "corrupt": false,
+                "extended-l2": false
+            }
+        },
+        "full-backing-filename": "base.raw",
+        "backing-filename": "base.raw",
+        "dirty-flag": false
+    },
+    {
+        "children": [
+            {
+                "name": "file",
+                "info": {
+                    "children": [
+                    ],
+                    "virtual-size": 65536,
+                    "filename": "base.raw",
+                    "format": "file",
+                    "actual-size": 65536
+                }
+            }
+        ],
+        "virtual-size": 65536,
+        "filename": "base.raw",
+        "format": "raw",
+        "actual-size": 65536
+    }
+]

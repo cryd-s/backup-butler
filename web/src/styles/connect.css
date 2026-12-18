@@ -1,0 +1,108 @@
+/* „Vorhandenes Backup verbinden" (Etappe 7, Design 3.2 und 3.3): the choice before the backup password, and what only
+   the page of connecting shows: the list of what was found, the line that says the app works, the rows of buttons.
+   The column, the fields, the headings and the buttons are those of auth.css and controls.css. Colours only through
+   tokens.css. */
+
+/* The choice: two wide buttons below each other, each with its sentence. */
+.cn-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s8);
+  margin-top: var(--s14);
+}
+
+/* A choice: a tile with a hairline, its frame orange under the pointer (the one action, rule 1). */
+.cn-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s4);
+  width: 100%;
+  padding: var(--s10) var(--s14);
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cn-choice:hover {
+  border-color: var(--accent);
+}
+
+.cn-choice-title {
+  font-size: var(--fs-name);
+  line-height: var(--lh-name);
+  font-weight: 700;
+}
+
+.cn-choice-hint {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+/* What was found: the targets, each with its name, its place and its state. */
+.cn-targets {
+  margin: 0 0 var(--s16);
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  overflow: clip;
+}
+
+.cn-target {
+  padding: var(--s8) var(--s12);
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+/* Every second target a shade darker, as the rows of Unraid. */
+.cn-target:nth-child(even) {
+  background: color-mix(in srgb, var(--bg) 45%, var(--panel));
+}
+
+.cn-target:first-child {
+  border-top: 0;
+}
+
+.cn-target-name {
+  font-weight: 700;
+}
+
+/* The place of a target (a path, an address) in the fixed face. */
+.cn-target-place {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+}
+
+.cn-target-state {
+  display: block;
+  color: var(--ok);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.cn-target-state-warn {
+  color: var(--warn);
+}
+
+/* „Die App öffnet das Backup …": the space stays so the page does not jump when it appears. */
+.cn-status {
+  min-height: var(--s22);
+  margin: var(--s10) 0 0;
+  color: var(--muted);
+}
+
+/* A row of buttons under a form or a step. */
+.cn-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8) var(--s12);
+  margin-top: var(--s14);
+}

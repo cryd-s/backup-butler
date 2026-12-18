@@ -1,0 +1,32 @@
+{
+  "Id": "e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5",
+  "Created": "2026-02-01T18:05:00.000000000Z",
+  "Name": "/postgres",
+  "State": { "Status": "running", "Running": true, "Paused": false, "Restarting": false, "ExitCode": 0 },
+  "Mounts": [
+    { "Type": "bind", "Source": "/mnt/user/appdata/postgres", "Destination": "/var/lib/postgresql/data", "Mode": "rw", "RW": true, "Propagation": "rprivate" }
+  ],
+  "HostConfig": {
+    "NetworkMode": "bridge",
+    "PortBindings": { "5432/tcp": [{ "HostIp": "", "HostPort": "5432" }] },
+    "RestartPolicy": { "Name": "no", "MaximumRetryCount": 0 }
+  },
+  "Config": {
+    "Hostname": "e5e5e5e5e5e5",
+    "Image": "example/postgres:16",
+    "Env": [
+      "POSTGRES_USER=pluser",
+      "POSTGRES_PASSWORD=ub-test-geheim-1",
+      "POSTGRES_DB=pldb",
+      "PGDATA=/var/lib/postgresql/data"
+    ],
+    "Cmd": ["postgres"],
+    "Entrypoint": ["docker-entrypoint.sh"],
+    "ExposedPorts": { "5432/tcp": {} },
+    "Labels": { "net.unraid.docker.managed": "dockerman" }
+  },
+  "NetworkSettings": {
+    "Ports": { "5432/tcp": [{ "HostIp": "0.0.0.0", "HostPort": "5432" }] },
+    "IPAddress": "172.17.0.6"
+  }
+}

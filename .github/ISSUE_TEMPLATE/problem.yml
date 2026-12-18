@@ -1,0 +1,75 @@
+name: Problem
+description: Something does not work as it should. / Etwas funktioniert nicht, wie es soll.
+title: "Problem: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for trying the beta of Backup Butler. Write in English or in German (Deutsch ist willkommen).
+
+        **Never post your backup password, your emergency key, the emergency file or the key file from Google.** Everything you write here is public. Before you paste a log or a picture, remove names and addresses you do not want to share.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What did you do, and what happened?
+      description: Step by step, with the exact text of any message on the page.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where is the problem?
+      options:
+        - A backup
+        - Restoring in the app
+        - The restore program on a PC (Windows, macOS, Linux)
+        - Setting up a destination
+        - The schedule
+        - Notifications
+        - Installing, signing in, updating
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What is it about?
+      options:
+        - Folders
+        - Docker containers
+        - VMs
+        - Does not matter here
+  - type: dropdown
+    id: destination
+    attributes:
+      label: Which kind of destination?
+      options:
+        - Folder or share on the server
+        - USB drive
+        - NAS or PC on the home network (Windows share)
+        - SFTP server
+        - S3 storage
+        - OneDrive
+        - Google Drive
+        - Does not matter here
+  - type: input
+    id: app-version
+    attributes:
+      label: Version of the app
+      description: "In the app, the page **Settings** shows it in the section Account, for example “Version 0.1.0+abc1234”. The restore program shows its version at the top of its page."
+  - type: input
+    id: unraid-version
+    attributes:
+      label: Version of Unraid
+      description: The version of Unraid on your server, for example 7.2.0.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: "A part of the page **Log** of the app around the time of the problem. For the restore program, the lines of its text window (on Windows it shows only when you start “Wiederherstellen.cmd”). Is something slow? Then the lines that begin with “Reading at the destination” help most."
+      render: text

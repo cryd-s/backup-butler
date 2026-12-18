@@ -1,0 +1,34 @@
+[
+    {
+        "children": [
+            {
+                "name": "file",
+                "info": {
+                    "children": [
+                    ],
+                    "virtual-size": 12800,
+                    "filename": "base.qcow2",
+                    "format": "file",
+                    "actual-size": 12800
+                }
+            }
+        ],
+        "virtual-size": 1048576,
+        "filename": "base.qcow2",
+        "cluster-size": 4096,
+        "format": "qcow2",
+        "actual-size": 12800,
+        "format-specific": {
+            "type": "qcow2",
+            "data": {
+                "compat": "1.1",
+                "compression-type": "zlib",
+                "lazy-refcounts": false,
+                "refcount-bits": 16,
+                "corrupt": false,
+                "extended-l2": false
+            }
+        },
+        "dirty-flag": false
+    }
+]

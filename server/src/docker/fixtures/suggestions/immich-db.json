@@ -1,0 +1,37 @@
+{
+  "Id": "c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9c9",
+  "Created": "2026-04-12T07:29:00.000000000Z",
+  "Name": "/immich-db",
+  "State": { "Status": "running", "Running": true, "Paused": false, "Restarting": false, "ExitCode": 0 },
+  "Mounts": [
+    { "Type": "bind", "Source": "/mnt/user/appdata/immich/postgres", "Destination": "/var/lib/postgresql/data", "Mode": "rw", "RW": true, "Propagation": "rprivate" }
+  ],
+  "HostConfig": {
+    "NetworkMode": "immich_default",
+    "PortBindings": {},
+    "RestartPolicy": { "Name": "always", "MaximumRetryCount": 0 }
+  },
+  "Config": {
+    "Hostname": "c9c9c9c9c9c9",
+    "Image": "example/immich-postgres:16",
+    "Env": [
+      "POSTGRES_USER=immichuser",
+      "POSTGRES_PASSWORD=ub-test-geheim-1",
+      "POSTGRES_DB=immichdb",
+      "POSTGRES_INITDB_ARGS=--data-checksums"
+    ],
+    "Cmd": null,
+    "Entrypoint": ["docker-entrypoint.sh"],
+    "ExposedPorts": { "5432/tcp": {} },
+    "Labels": {
+      "com.docker.compose.project": "immich",
+      "com.docker.compose.service": "database",
+      "com.docker.compose.oneoff": "False",
+      "com.docker.compose.config-hash": "0000000000000000000000000000000000000000000000000000000000000002"
+    }
+  },
+  "NetworkSettings": {
+    "Ports": { "5432/tcp": null },
+    "IPAddress": ""
+  }
+}

@@ -1,0 +1,59 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<!--
+Ein erfundenes Beispiel für die Tests der App; libvirt schreibt diesen Kommentar so nicht.
+-->
+<domain type='kvm'>
+  <name>Home Assistant</name>
+  <uuid>7a2c9e41-3b5d-4f68-9a1c-2d3e4f5a6b7c</uuid>
+  <description>Home Assistant &amp; Zigbee</description>
+  <metadata>
+    <vmtemplate xmlns="unraid" name="Linux" icon="linux.png" os="linux"/>
+  </metadata>
+  <memory unit='KiB'>4194304</memory>
+  <currentMemory unit='KiB'>4194304</currentMemory>
+  <vcpu placement='static'>2</vcpu>
+  <os>
+    <type arch='x86_64' machine='pc-q35-7.2'>hvm</type>
+    <loader readonly='yes' type='pflash'>/usr/share/qemu/ovmf-x64/OVMF_CODE-pure-efi.fd</loader>
+    <nvram>/etc/libvirt/qemu/nvram/7a2c9e41-3b5d-4f68-9a1c-2d3e4f5a6b7c_VARS-pure-efi.fd</nvram>
+  </os>
+  <features>
+    <acpi/>
+    <apic/>
+  </features>
+  <cpu mode='host-passthrough' check='none' migratable='on'>
+    <topology sockets='1' dies='1' cores='1' threads='2'/>
+  </cpu>
+  <clock offset='utc'>
+    <timer name='rtc' tickpolicy='catchup'/>
+  </clock>
+  <on_poweroff>destroy</on_poweroff>
+  <on_reboot>restart</on_reboot>
+  <on_crash>restart</on_crash>
+  <devices>
+    <emulator>/usr/local/sbin/qemu</emulator>
+    <disk type="file" device="disk">
+      <driver name="qemu" type="qcow2" cache="writeback"/>
+      <source file="/mnt/user/domains/Home Assistant/haos.qcow2"/>
+      <target dev="hdc" bus="virtio"/>
+      <serial>vdisk1</serial>
+      <boot order="1"/>
+      <address type="pci" domain="0x0000" bus="0x03" slot="0x00" function="0x0"/>
+    </disk>
+    <!-- Ein USB-Stick für Zigbee, durchgereicht. -->
+    <hostdev mode='subsystem' type='usb' managed='no'>
+      <source>
+        <vendor id='0x1a2b'/>
+        <product id='0x3c4d'/>
+      </source>
+      <address type='usb' bus='0' port='2'/>
+    </hostdev>
+    <interface type='bridge'>
+      <mac address='52:54:00:2c:9e:41'/>
+      <source bridge='br0'/>
+      <model type='virtio-net'/>
+    </interface>
+    <graphics type='vnc' port='-1' autoport='yes' websocket='-1' keymap='de' passwd='ub-test-geheim-1'/>
+    <memballoon model='none'/>
+  </devices>
+</domain>

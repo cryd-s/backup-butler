@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.png binary
+*.woff2 binary
+
+program/launchers/*.cmd text eol=crlf
+program/launchers/*.command text eol=lf
+program/launchers/*.sh text eol=lf

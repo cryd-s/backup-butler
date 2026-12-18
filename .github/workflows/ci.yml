@@ -1,0 +1,895 @@
+name: CI
+
+on:
+  # Zweige programm/… und Tags programm-v… sind für program.yml, Zweige vm-probe/… für vm-probe.yml (die einmalige Probe
+  # mit echtem libvirt; ein solcher Zweig soll keinen zweiten vollen Lauf starten). Mit nur einem Filter für Zweige startet ein Tag diesen
+  # Workflow gar nicht; jeder andere Zweig (auch main) und jede Pull-Anfrage startet ihn wie bisher.
+  # Ein Push, der nur Dokumente ändert, startet keinen Lauf: Weder die Tests noch das Image lesen docs/ oder das README,
+  # und ein voller Lauf kostet fast eine Stunde der begrenzten Minuten des Kontos.
+  # Dasselbe gilt für store/ (die Dateien für den Eintrag in Unraids App-Store und für die öffentliche Kopie): Das
+  # Image liest sie nicht. Die Tests, die sie lesen (die Sperrliste, das Export-Werkzeug), laufen vor jedem Export auf
+  # dem Entwicklungsrechner; eine geänderte Zeile der Vorlage soll keinen ganzen bezahlten Lauf kosten.
+  push:
+    branches-ignore:
+      - 'programm/**'
+      - 'vm-probe/**'
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+      - 'store/**'
+  pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - 'README.md'
+      - 'store/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    # The suites take about 73 minutes and the walk-through tests about 17 since stage 9: the limit of 90 minutes
+    # ended run 49004953770 in the middle of the walk-through tests, with nothing failed, as the limit of 60 minutes
+    # had done after stage 5. The job has grown with every stage (75, 83, 88 and then more than 90 minutes). The limit
+    # leaves room for a busy runner and for the next stage; look at the last run's duration before a delivery adds tests.
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - name: restic installieren (Version und Prüfsumme aus dem Dockerfile)
+        run: |
+          set -euo pipefail
+          # Dieselbe Version und dieselbe Prüfsumme wie im Image: nur dort stehen sie.
+          pinned() { sed -n "s/^ARG $1=\(.*\)\$/\1/p" "$GITHUB_WORKSPACE/Dockerfile"; }
+          version="$(pinned RESTIC_VERSION)"
+          sha="$(pinned RESTIC_SHA256)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "FEHLER: ARG RESTIC_VERSION fehlt im Dockerfile oder ist keine Version"; exit 1; }
+          [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || { echo "FEHLER: ARG RESTIC_SHA256 fehlt im Dockerfile oder ist keine Prüfsumme"; exit 1; }
+          echo "restic $version, erwartete Prüfsumme $sha"
+          cd "$RUNNER_TEMP"
+          file="restic_${version}_linux_amd64.bz2"
+          curl -fsSLO "https://github.com/restic/restic/releases/download/v${version}/$file"
+          echo "$sha  $file" | sha256sum --check --strict
+          bunzip2 "$file"
+          sudo install -m 0755 "restic_${version}_linux_amd64" /usr/local/bin/restic
+          installed="$(restic version)"
+          echo "$installed"
+          [[ "$installed" == "restic $version "* ]] || { echo "FEHLER: restic meldet eine andere Version als $version"; exit 1; }
+      - name: rclone installieren (Version und Prüfsumme aus dem Dockerfile)
+        run: |
+          set -euo pipefail
+          # Dieselbe Version und dieselbe Prüfsumme wie im Image: nur dort stehen sie.
+          pinned() { sed -n "s/^ARG $1=\(.*\)\$/\1/p" "$GITHUB_WORKSPACE/Dockerfile"; }
+          version="$(pinned PIN_RCLONE_VERSION)"
+          sha="$(pinned PIN_RCLONE_SHA256)"
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "FEHLER: ARG PIN_RCLONE_VERSION fehlt im Dockerfile oder ist keine Version"; exit 1; }
+          [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || { echo "FEHLER: ARG PIN_RCLONE_SHA256 fehlt im Dockerfile oder ist keine Prüfsumme"; exit 1; }
+          echo "rclone $version, erwartete Prüfsumme $sha"
+          cd "$RUNNER_TEMP"
+          name="rclone-v${version}-linux-amd64"
+          curl -fsSLO "https://downloads.rclone.org/v${version}/$name.zip"
+          echo "$sha  $name.zip" | sha256sum --check --strict
+          unzip -q "$name.zip"
+          sudo install -m 0755 "$name/rclone" /usr/local/bin/rclone
+          installed="$(rclone version)"
+          echo "$installed"
+          [[ "$installed" == "rclone v$version"* ]] || { echo "FEHLER: rclone meldet eine andere Version als $version"; exit 1; }
+      - name: SFTP-Server für die Tests
+        run: |
+          set -euo pipefail
+          docker build -t ub-sftp ci/sftp
+          docker run -d --name ub-sftp -p 2222:22 ub-sftp
+          ok=0
+          for i in $(seq 1 30); do
+            if [ -n "$(ssh-keyscan -p 2222 127.0.0.1 2>/dev/null)" ]; then ok=1; break; fi
+            sleep 1
+          done
+          if [ "$ok" != 1 ]; then
+            docker logs ub-sftp || true
+            echo "FEHLER: Der SFTP-Server für die Tests antwortet nicht"
+            exit 1
+          fi
+          {
+            echo "UB_TEST_SFTP_HOST=127.0.0.1"
+            echo "UB_TEST_SFTP_PORT=2222"
+            echo "UB_TEST_SFTP_PASSWORD=ub-test-sftp-1"
+          } >> "$GITHUB_ENV"
+      # Für „NAS oder PC im Heimnetz": eine Windows-Freigabe aus Samba. Ein Test, der die Variablen braucht, wird ohne sie
+      # übersprungen; der Lauf ist auch grün, solange noch keiner sie benutzt.
+      - name: Samba-Server für die Tests
+        run: |
+          set -euo pipefail
+          docker build -t ub-samba ci/samba
+          docker run -d --name ub-samba -p 1445:445 ub-samba
+          ok=0
+          for i in $(seq 1 30); do
+            # Docker nimmt die Verbindung am Port schon an, bevor smbd lauscht: erst im Container fragen, dann von außen.
+            if docker exec ub-samba netstat -ltn 2>/dev/null | grep ':445 ' >/dev/null && (exec 3<>/dev/tcp/127.0.0.1/1445) 2>/dev/null; then
+              ok=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ok" != 1 ]; then
+            docker logs ub-samba || true
+            echo "FEHLER: Der Samba-Server für die Tests antwortet nicht"
+            exit 1
+          fi
+          # Etappe 10: ein zweiter Server aus demselben Bild, der Gäste hineinlässt (ci/samba/smb-gast.conf).
+          # Der Port 1446 bleibt frei: Die Tests nehmen den Port nach UB_TEST_SMB_PORT als einen, an dem nichts lauscht.
+          docker run -d --name ub-samba-gast -p 1455:445 ub-samba smbd --foreground --no-process-group --debug-stdout --configfile=/etc/samba/smb-gast.conf
+          ok=0
+          for i in $(seq 1 30); do
+            if docker exec ub-samba-gast netstat -ltn 2>/dev/null | grep ':445 ' >/dev/null && (exec 3<>/dev/tcp/127.0.0.1/1455) 2>/dev/null; then
+              ok=1
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ok" != 1 ]; then
+            docker logs ub-samba-gast || true
+            echo "FEHLER: Der Samba-Server für Gäste antwortet nicht"
+            exit 1
+          fi
+          {
+            echo "UB_TEST_SMB_HOST=127.0.0.1"
+            echo "UB_TEST_SMB_PORT=1445"
+            echo "UB_TEST_SMB_USER=ubsmb"
+            echo "UB_TEST_SMB_PASSWORD=ub-test-smb-1"
+            echo "UB_TEST_SMB_GUEST_PORT=1455"
+          } >> "$GITHUB_ENV"
+      # Für „USB-Platte": je eine Platte mit NTFS und exFAT im Loop-Gerät (UB_TEST_NTFS_DIR, UB_TEST_EXFAT_DIR).
+      - name: Platten mit NTFS und exFAT für die Tests
+        run: bash ci/usb-disks.sh
+      # Für „Docker-Container sichern“: das Bild für die Tests mit echtem Docker (UB_TEST_DOCKER, UB_TEST_DOCKER_IMAGE).
+      - name: Docker für die Tests
+        run: bash ci/docker-test.sh
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run build:program
+      - run: npm run e2e
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    # Build plus the smoke test, which also backs up to an SFTP server.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Kurze Commit-Kennung
+        run: echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      - uses: docker/setup-buildx-action@v4
+
+      - id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=latest
+            type=sha,format=short,prefix=sha-
+
+      - uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          push: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: APP_VERSION=0.1.0+${{ env.SHORT_SHA }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Inhalt des Images prüfen
+        run: |
+          docker run --rm --entrypoint sh "$IMAGE:latest" -c 'ls -la /app /app/server /app/web; ls /app/node_modules | head -80'
+          bad=$(docker run --rm --entrypoint sh "$IMAGE:latest" -c "cd /app && ls -d node_modules/@playwright node_modules/vitest node_modules/typescript node_modules/@vitest node_modules/@testing-library node_modules/@babel node_modules/vite node_modules/react node_modules/concurrently 2>/dev/null; find . -path ./node_modules -prune -o -name \"*.test.js\" -print")
+          if [ -n "$bad" ]; then echo "Unerwünschte Dateien im Image:"; echo "$bad"; exit 1; fi
+          # Die Werkzeuge zum Laden und Entpacken von restic und rclone bleiben in ihrer Stufe.
+          tools=$(docker run --rm --entrypoint sh "$IMAGE:latest" -c 'for t in curl bzip2 bunzip2 unzip; do command -v "$t"; done; true')
+          if [ -n "$tools" ]; then echo "FEHLER: Unerwünschte Programme im Image:"; echo "$tools"; exit 1; fi
+          # Die erwartete Version steht nur im Dockerfile.
+          expected=$(sed -n 's/^ARG RESTIC_VERSION=\(.*\)$/\1/p' Dockerfile)
+          [[ "$expected" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "FEHLER: ARG RESTIC_VERSION fehlt im Dockerfile oder ist keine Version"; exit 1; }
+          version=$(docker run --rm --entrypoint sh "$IMAGE:latest" -c 'exec "$RESTIC_BIN" version') \
+            || { echo "FEHLER: restic läuft im Image nicht"; exit 1; }
+          echo "$version"
+          [[ "$version" == "restic $expected "* ]] || { echo "FEHLER: restic im Image meldet eine andere Version als $expected"; exit 1; }
+          expected=$(sed -n 's/^ARG PIN_RCLONE_VERSION=\(.*\)$/\1/p' Dockerfile)
+          [[ "$expected" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "FEHLER: ARG PIN_RCLONE_VERSION fehlt im Dockerfile oder ist keine Version"; exit 1; }
+          version=$(docker run --rm --entrypoint sh "$IMAGE:latest" -c 'exec "$RCLONE_BIN" version') \
+            || { echo "FEHLER: rclone läuft im Image nicht"; exit 1; }
+          echo "$version"
+          [[ "$version" == "rclone v$expected"* ]] || { echo "FEHLER: rclone im Image meldet eine andere Version als $expected"; exit 1; }
+          # ssh-keyscan holt den Hostschlüssel eines Ziels.
+          scan=$(docker run --rm --entrypoint sh "$IMAGE:latest" -c 'command -v ssh-keyscan' || true)
+          [ -n "$scan" ] || { echo "FEHLER: ssh-keyscan fehlt im Image"; exit 1; }
+          # Die Wurzelzertifikate im Image: rclone (Go) bringt keine eigenen mit, ohne sie scheitert jedes Ziel über HTTPS (OneDrive).
+          docker run --rm --entrypoint sh "$IMAGE:latest" -c 'test -s /etc/ssl/certs/ca-certificates.crt' \
+            || { echo "FEHLER: Im Image fehlen die Zertifikate (/etc/ssl/certs/ca-certificates.crt)"; exit 1; }
+          echo "Zertifikate im Image: vorhanden"
+          listed=$(docker run --rm --entrypoint sh "$IMAGE:latest" -c 'RCLONE_CONFIG= exec "$RCLONE_BIN" lsf --http-url https://downloads.rclone.org/ :http: --max-depth 1') \
+            || { echo "FEHLER: rclone im Image erreicht keine Seite über HTTPS"; exit 1; }
+          [ -n "$listed" ] || { echo "FEHLER: rclone im Image liest über HTTPS nichts"; exit 1; }
+          echo "rclone im Image spricht HTTPS: ja"
+          # Das Symbol des Containers: Unraid nimmt dieses Label, wenn die Vorlage kein Symbol nennt.
+          icon=$(docker inspect --format '{{ index .Config.Labels "net.unraid.docker.icon" }}' "$IMAGE:latest")
+          [ "$icon" = "http://127.0.0.1:8484/icon.png" ] || { echo "FEHLER: Im Image fehlt das Label für das Symbol (gefunden: '$icon')"; exit 1; }
+          echo "Symbol im Image: $icon"
+          # Die Zeitzonen im Image: ohne sie zeigt date im Container UTC, und restic ordnet die Stände nach UTC in Tage.
+          zone=$(docker run --rm -e TZ=Europe/Berlin "$IMAGE:latest" date +%Z) \
+            || { echo "FEHLER: date läuft im Image nicht"; exit 1; }
+          echo "Zeitzone mit TZ=Europe/Berlin: $zone"
+          [[ "$zone" == CET || "$zone" == CEST ]] || { echo "FEHLER: Im Image fehlen die Zeitzonen: date nennt mit TZ=Europe/Berlin \"$zone\" statt CET oder CEST"; exit 1; }
+          docker image ls "$IMAGE"
+
+      - name: SFTP-Server für den Rauchtest
+        run: |
+          set -euo pipefail
+          # Die App erreicht den Server im Netz ub-net unter seinem Namen ub-sftp auf Port 22, ohne veröffentlichten Port.
+          # Gewartet wird mit dem ssh-keyscan des Images, denn nur im Netz ist der Server erreichbar.
+          docker network create ub-net
+          docker build -t ub-sftp ci/sftp
+          docker run -d --name ub-sftp --network ub-net ub-sftp
+          ok=0
+          for i in $(seq 1 30); do
+            if [ -n "$(docker run --rm --network ub-net --entrypoint ssh-keyscan "$IMAGE:latest" -p 22 ub-sftp 2>/dev/null)" ]; then ok=1; break; fi
+            sleep 1
+          done
+          if [ "$ok" != 1 ]; then
+            docker logs ub-sftp || true
+            echo "FEHLER: Der SFTP-Server für den Rauchtest antwortet nicht"
+            exit 1
+          fi
+
+      - name: Rauchtest
+        run: |
+          fail() {
+            echo "FEHLER: $1"
+            docker logs smoke || true
+            docker logs ub-sftp || true
+            exit 1
+          }
+          # Im Demo-Modus liegt alles der App (Einstellungen, Datenbank, Zugangsdateien, Demo-Ordner) unter DEMO_DIR, nicht
+          # unter /config: config.ts nimmt demoRoots(DEMO_DIR).configDir = $demo_dir/config. Der Ordner steht fest hier.
+          demo_dir=/tmp/unraid-backup-demo
+          docker run -d --name smoke --network ub-net -e DEMO=1 -e "DEMO_DIR=$demo_dir" -p 8484:8484 "$IMAGE:latest"
+
+          ok=0
+          for i in $(seq 1 30); do
+            if body=$(curl -fsS --max-time 10 http://127.0.0.1:8484/api/health 2>/dev/null); then ok=1; break; fi
+            sleep 1
+          done
+          [ "$ok" = 1 ] || fail "Lebenszeichen antwortet nicht innerhalb von 30 Sekunden"
+          echo "health: $body"
+          echo "$body" | grep -q '"ok":true' || fail "Lebenszeichen ohne ok:true"
+          echo "$body" | grep -Eq '"version":"0\.1\.0\+' || fail "Version beginnt nicht mit 0.1.0+"
+
+          headers=$(curl -sS --max-time 10 -o /tmp/index.html -D - -w 'status:%{http_code}\n' http://127.0.0.1:8484/) || fail "GET / schlug fehl"
+          echo "$headers"
+          echo "$headers" | grep -q 'status:200' || fail "GET / ist nicht 200"
+          echo "$headers" | grep -iq '^content-type: text/html' || fail "GET / ist nicht text/html"
+          grep -q '<title>Backup Butler</title>' /tmp/index.html || fail "Titel fehlt in GET /"
+
+          icon=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code} %{content_type}' http://127.0.0.1:8484/icon.png)             || fail "GET /icon.png schlug fehl"
+          echo "icon: $icon"
+          [ "$icon" = "200 image/png" ] || fail "/icon.png ist nicht 200 mit image/png"
+
+          code=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' http://127.0.0.1:8484/api/overview) \
+            || fail "GET /api/overview schlug fehl"
+          echo "overview ohne Cookie: $code"
+          [ "$code" = 401 ] || fail "/api/overview ohne Cookie ist nicht 401"
+
+          # Ein ganzes erstes Backup über die Schnittstelle, mit dem restic im
+          # Image: Konto, Backup-Passwort, Schlüssel, Ziel, Ordner, Lauf.
+          # Die Ordner der Demo liegen im Container unter $demo_dir.
+          jar="$RUNNER_TEMP/cookies.txt"
+          answer="$RUNNER_TEMP/answer.json"
+          mnt="$demo_dir/mnt"
+          # Methode, Pfad, JSON, wahlweise die längste Wartezeit in Sekunden (sonst 10): eine Anfrage,
+          # die etwas ändert. Gibt den Status aus, die Antwort liegt in $answer.
+          send() {
+            curl -sS --max-time "${4:-10}" -o "$answer" -w '%{http_code}' -b "$jar" -c "$jar" -X "$1" \
+              -H 'content-type: application/json' -H 'x-ub-request: 1' --data "$3" "http://127.0.0.1:8484$2"
+          }
+          # Pfad, wahlweise die längste Wartezeit in Sekunden (sonst 10): eine Anfrage, die nur liest.
+          get() {
+            curl -sS --max-time "${2:-10}" -o "$answer" -w '%{http_code}' -b "$jar" -c "$jar" "http://127.0.0.1:8484$1"
+          }
+          # Was, erwarteter Status, Status: bricht mit der Antwort des Servers ab, wenn sie nicht passen.
+          expect_status() {
+            echo "$1: $3"
+            if [ "$3" != "$2" ]; then cat "$answer"; echo; fail "$1 antwortet $3 statt $2"; fi
+          }
+
+          code=$(send POST /api/setup/account '{"username":"rauchtest","password":"rauchtest-konto-1"}') \
+            || fail "Konto anlegen schlug fehl"
+          expect_status "Konto anlegen" 201 "$code"
+          code=$(send POST /api/setup/backup-password '{"password":"rauchtest-backup-1"}') \
+            || fail "Backup-Passwort festlegen schlug fehl"
+          # Die Antwort trägt den Notfallschlüssel: sie wird sofort geleert, damit kein Schritt sie ins Log schreibt.
+          : > "$answer"
+          expect_status "Backup-Passwort festlegen" 201 "$code"
+          code=$(send POST /api/setup/emergency-key/confirm '{}') || fail "Notfallschlüssel bestätigen schlug fehl"
+          expect_status "Notfallschlüssel bestätigen" 204 "$code"
+          # restic legt das Ziel an und fügt den Notfallschlüssel hinzu: das dauert auf einem vollen Runner länger.
+          code=$(send POST /api/targets "{\"name\":\"Lokale Platte\",\"location\":\"$mnt/ziel\"}" 60) \
+            || fail "Ziel anlegen schlug fehl"
+          expect_status "Ziel anlegen" 201 "$code"
+          target=$(jq -er .id "$answer") || fail "Ziel anlegen nennt keine Kennung"
+          code=$(send POST /api/items/folders "{\"path\":\"$mnt/user/Dokumente\",\"excluded\":[]}") \
+            || fail "Ordner hinzufügen schlug fehl"
+          expect_status "Ordner hinzufügen" 201 "$code"
+          item=$(jq -er .id "$answer") || fail "Ordner hinzufügen nennt keine Kennung"
+          # Das Ziel ist das erste und einzige: Der Ordner hakt es von selbst an, ohne dass ein Ziel gewählt wird.
+          jq -e --arg id "$target" '.targetIds == [$id]' "$answer" > /dev/null \
+            || { cat "$answer"; echo; fail "Der Ordner hakt das erste Ziel nicht von selbst an"; }
+          code=$(send POST /api/runs '{"scope":{"kind":"all"}}') || fail "Lauf starten schlug fehl"
+          expect_status "Lauf starten" 202 "$code"
+          run=$(jq -er .runId "$answer") || fail "Lauf starten nennt keine Kennung"
+
+          result=
+          for i in $(seq 1 120); do
+            code=$(get "/api/runs/$run") || fail "Lauf abfragen schlug fehl"
+            [ "$code" = 200 ] || { cat "$answer"; echo; fail "Lauf abfragen antwortet $code statt 200"; }
+            result=$(jq -r '.result // empty' "$answer") || fail "Lauf abfragen gibt kein JSON zurück"
+            [ -n "$result" ] && break
+            sleep 1
+          done
+          [ -n "$result" ] || fail "Der Lauf hat nach 120 Sekunden kein Ergebnis"
+          echo "Ergebnis des Laufs: $result"
+          if [ "$result" != ok ]; then jq . "$answer"; fail "Der Lauf endet mit $result statt ok"; fi
+
+          code=$(get /api/targets) || fail "Ziele abfragen schlug fehl"
+          expect_status "Ziele abfragen" 200 "$code"
+          used=$(jq -r --arg id "$target" '.[] | select(.id == $id) | .usedBytes // 0' "$answer") \
+            || fail "Ziele abfragen gibt kein JSON zurück"
+          echo "Belegt am Ziel: $used Bytes"
+          [ "${used:-0}" -gt 0 ] 2>/dev/null || fail "Das Ziel belegt nach dem Lauf keinen Platz"
+
+          # Wiederherstellen über die Schnittstelle, am Stand des ersten Laufs, mit dem restic im Image: die Ordner, die
+          # Stände, ein Ordner des Stands, die Suche und die Prüfung vor dem Löschen. Die Prüfung bekommt eine Kennung,
+          # die es nicht gibt: Sie ändert ohnehin nichts, und sie antwortet states_changed.
+          restore="/api/restore/targets/$target/folders/$item"
+          code=$(get /api/restore/folders) || fail "Ordner zum Wiederherstellen abfragen schlug fehl"
+          expect_status "Ordner zum Wiederherstellen" 200 "$code"
+          jq -e --arg item "$item" --arg target "$target" \
+            '[.[] | select(.itemId == $item and .name == "Dokumente" and any(.targets[]; .id == $target))] | length == 1' \
+            "$answer" > /dev/null || { cat "$answer"; echo; fail "Beim Wiederherstellen fehlt der Ordner Dokumente mit dem Ziel"; }
+          code=$(get "$restore/states") || fail "Stände abfragen schlug fehl"
+          expect_status "Stände abfragen" 200 "$code"
+          state=$(jq -er '.states[0].id' "$answer") || { cat "$answer"; echo; fail "Der Ordner Dokumente hat keinen Stand"; }
+          code=$(get "$restore/states/$state/entries?path=%2F") || fail "Ordner des Stands abfragen schlug fehl"
+          expect_status "Ordner des Stands abfragen" 200 "$code"
+          # Der Name in NFC, wie die Demo ihn anlegt; jq liest das Escape selbst.
+          jq -e '[.entries[] | select(.name == "Vertr\u00e4ge" and .type == "dir")] | length == 1' "$answer" > /dev/null \
+            || { cat "$answer"; echo; fail "Im Stand fehlt der Ordner Verträge"; }
+          code=$(get "$restore/states/$state/search?q=bei") || fail "Suche im Stand schlug fehl"
+          expect_status "Suche im Stand" 200 "$code"
+          jq -e '.matches | length >= 1' "$answer" > /dev/null || { cat "$answer"; echo; fail "Die Suche nach bei findet nichts"; }
+          code=$(get "$restore/states/$state/search?q=be") || fail "Zu kurze Suche im Stand schlug fehl"
+          expect_status "Zu kurze Suche im Stand" 400 "$code"
+          jq -e '.error.code == "search_too_short"' "$answer" > /dev/null \
+            || { cat "$answer"; echo; fail "Die zu kurze Suche antwortet nicht search_too_short"; }
+          unknown_state=0000000000000000000000000000000000000000000000000000000000000000
+          code=$(send POST "$restore/states/check-delete" "{\"stateIds\":[\"$unknown_state\"]}") \
+            || fail "Prüfung vor dem Löschen schlug fehl"
+          expect_status "Prüfung vor dem Löschen mit einer unbekannten Kennung" 409 "$code"
+          jq -e '.error.code == "states_changed"' "$answer" > /dev/null \
+            || { cat "$answer"; echo; fail "Die Prüfung vor dem Löschen antwortet nicht states_changed"; }
+          code=$(get "$restore/states") || fail "Stände nach der Prüfung abfragen schlug fehl"
+          expect_status "Stände nach der Prüfung abfragen" 200 "$code"
+          jq -e --arg state "$state" '.states[0].id == $state' "$answer" > /dev/null \
+            || { cat "$answer"; echo; fail "Nach der Prüfung vor dem Löschen fehlt der Stand"; }
+
+          # Zeitplan und Aufbewahrung mit dem restic im Image: Von dem einen Stand des ersten Laufs und dem des
+          # zweiten bleibt bei einem monatlichen Stand nur einer, also entfernt der zweite Lauf einen. Das
+          # scheitert nur, wenn der Monat zwischen beiden Läufen wechselt (nach dem Datum im Container, UTC).
+          # Der Zeitplan ist der Gesamtzeitplan; die Aufbewahrung steht am Ziel.
+          code=$(send PUT /api/settings/schedule '{"schedule":{"kind":"daily","time":"03:00"}}') \
+            || fail "Gesamtzeitplan setzen schlug fehl"
+          expect_status "Gesamtzeitplan setzen" 204 "$code"
+          code=$(send PATCH "/api/targets/$target" '{"retention":{"daily":0,"weekly":0,"monthly":1}}') \
+            || fail "Aufbewahrung des Ziels setzen schlug fehl"
+          expect_status "Aufbewahrung des Ziels setzen" 200 "$code"
+          code=$(send POST /api/runs '{"scope":{"kind":"all"}}') || fail "Zweiten Lauf starten schlug fehl"
+          expect_status "Zweiten Lauf starten" 202 "$code"
+          run2=$(jq -er .runId "$answer") || fail "Zweiter Lauf nennt keine Kennung"
+          result2=
+          for i in $(seq 1 120); do
+            code=$(get "/api/runs/$run2") || fail "Zweiten Lauf abfragen schlug fehl"
+            [ "$code" = 200 ] || { cat "$answer"; echo; fail "Zweiten Lauf abfragen antwortet $code statt 200"; }
+            result2=$(jq -r '.result // empty' "$answer") || fail "Zweiten Lauf abfragen gibt kein JSON zurück"
+            [ -n "$result2" ] && break
+            sleep 1
+          done
+          [ -n "$result2" ] || fail "Der zweite Lauf hat nach 120 Sekunden kein Ergebnis"
+          echo "Ergebnis des zweiten Laufs: $result2"
+          if [ "$result2" != ok ]; then jq . "$answer"; fail "Der zweite Lauf endet mit $result2 statt ok"; fi
+          removed=$(jq -er '[.steps[] | select(.code == "states_removed")] | length' "$answer") \
+            || fail "Der zweite Lauf nennt keine Schritte"
+          echo "Schritte states_removed im zweiten Lauf: $removed"
+          [ "$removed" -ge 1 ] 2>/dev/null || { jq . "$answer"; fail "Der zweite Lauf hat keinen alten Stand entfernt"; }
+
+          # Aufräumen mit dem restic im Image: "Jetzt aufräumen" antwortet nach der Prüfung des Ziels, die
+          # Arbeit steht als eigener Eintrag der Art prune oben im Protokoll. Die Liste nennt keine Schritte,
+          # deshalb wird der Eintrag danach einzeln abgefragt. Schon der erste Lauf hat das neue Ziel
+          # aufgeräumt (es war fällig); wäre das eine Warnung gewesen, wäre der Rauchtest dort gescheitert.
+          code=$(send POST "/api/targets/$target/prune" '{}' 60) || fail "Jetzt aufräumen schlug fehl"
+          expect_status "Jetzt aufräumen" 202 "$code"
+          prune_result=
+          for i in $(seq 1 60); do
+            code=$(get "/api/runs?limit=1") || fail "Protokoll abfragen schlug fehl"
+            [ "$code" = 200 ] || { cat "$answer"; echo; fail "Protokoll abfragen antwortet $code statt 200"; }
+            prune_result=$(jq -r '.[0].result // empty' "$answer") || fail "Protokoll abfragen gibt kein JSON zurück"
+            [ -n "$prune_result" ] && break
+            sleep 1
+          done
+          [ -n "$prune_result" ] || fail "Das Aufräumen hat nach 60 Sekunden kein Ergebnis"
+          prune_kind=$(jq -r '.[0].kind' "$answer") || fail "Protokoll abfragen gibt kein JSON zurück"
+          prune_run=$(jq -er '.[0].id' "$answer") || fail "Der oberste Eintrag nennt keine Kennung"
+          echo "Oberster Eintrag: $prune_kind, Ergebnis $prune_result"
+          [ "$prune_kind" = prune ] || { jq . "$answer"; fail "Der oberste Eintrag ist $prune_kind statt prune"; }
+          if [ "$prune_result" != ok ]; then jq . "$answer"; fail "Das Aufräumen endet mit $prune_result statt ok"; fi
+          code=$(get "/api/runs/$prune_run") || fail "Aufräumen abfragen schlug fehl"
+          expect_status "Aufräumen abfragen" 200 "$code"
+          pruned=$(jq -er '[.steps[] | select(.code == "pruned")] | length' "$answer") \
+            || fail "Das Aufräumen nennt keine Schritte"
+          echo "Schritte pruned beim Aufräumen: $pruned"
+          [ "$pruned" -ge 1 ] 2>/dev/null || { jq . "$answer"; fail "Das Aufräumen hat keinen Schritt pruned"; }
+
+          # Ein zweites Ziel über das Internet: der SFTP-Server ub-sftp im Netz, mit rclone aus dem Image. Der Ordner
+          # am Server heißt nach dem Lauf des Workflows, damit kein früherer Lauf stört. Das Passwort ist ein fester
+          # Testwert, kein Geheimnis; die Prüfungen unten zeigen, dass die App es trotzdem nirgends ablegt, wo es
+          # nicht hingehört.
+          sftp_password=ub-test-sftp-1
+          code=$(send POST /api/targets "{\"kind\":\"sftp\",\"name\":\"SFTP\",\"host\":\"ub-sftp\",\"port\":22,\"user\":\"ubtest1\",\"password\":\"$sftp_password\",\"auth\":\"key\",\"path\":\"rauchtest-$GITHUB_RUN_ID\",\"uploadLimitMbit\":50}" 90) \
+            || fail "SFTP-Ziel anlegen schlug fehl"
+          expect_status "SFTP-Ziel anlegen" 201 "$code"
+          sftp=$(jq -er .id "$answer") || fail "SFTP-Ziel anlegen nennt keine Kennung"
+          jq -e '.keyFallback == false' "$answer" > /dev/null \
+            || { jq . "$answer"; fail "SFTP-Ziel anlegen meldet den Rückfall aufs Passwort (keyFallback ist nicht false)"; }
+          if grep -q "$sftp_password" "$answer"; then fail "Die Antwort beim Anlegen des SFTP-Ziels enthält das Passwort"; fi
+          code=$(send PUT "/api/items/$item/settings" "{\"targetIds\":[\"$target\",\"$sftp\"],\"retention\":null}") \
+            || fail "Ziele des Ordners setzen schlug fehl"
+          expect_status "Ziele des Ordners setzen" 204 "$code"
+          code=$(send POST /api/runs '{"scope":{"kind":"all"}}') || fail "Lauf mit dem SFTP-Ziel starten schlug fehl"
+          expect_status "Lauf mit dem SFTP-Ziel starten" 202 "$code"
+          run3=$(jq -er .runId "$answer") || fail "Lauf mit dem SFTP-Ziel nennt keine Kennung"
+          result3=
+          for i in $(seq 1 240); do
+            code=$(get "/api/runs/$run3") || fail "Lauf mit dem SFTP-Ziel abfragen schlug fehl"
+            [ "$code" = 200 ] || { cat "$answer"; echo; fail "Lauf mit dem SFTP-Ziel abfragen antwortet $code statt 200"; }
+            result3=$(jq -r '.result // empty' "$answer") || fail "Lauf mit dem SFTP-Ziel abfragen gibt kein JSON zurück"
+            [ -n "$result3" ] && break
+            sleep 1
+          done
+          [ -n "$result3" ] || fail "Der Lauf mit dem SFTP-Ziel hat nach 240 Sekunden kein Ergebnis"
+          echo "Ergebnis des Laufs mit dem SFTP-Ziel: $result3"
+          if [ "$result3" != ok ]; then jq . "$answer"; fail "Der Lauf mit dem SFTP-Ziel endet mit $result3 statt ok"; fi
+          sftp_done=$(jq -er '[.steps[] | select(.code == "backup_done" and .data.targetName == "SFTP")] | length' "$answer") \
+            || fail "Der Lauf mit dem SFTP-Ziel nennt keine Schritte"
+          echo "Schritte backup_done für SFTP: $sftp_done"
+          [ "$sftp_done" = 1 ] || { jq . "$answer"; fail "Der Lauf hat nicht genau einen Schritt backup_done für das Ziel SFTP"; }
+
+          # Zurückholen und Herunterladen aus beiden Zielen mit dem restic und dem rclone im Image: je Ziel ein Stand, die
+          # Datei Verträge/beispiel-1.txt in einen neuen Ordner in Fotos/2024 und dieselbe Datei heruntergeladen. Beides
+          # ändert kein Ziel (Regel 3): Vorher und nachher wird jede Datei beider Ziele mit Prüfsumme und Änderungszeit
+          # gelistet. Die Prüfungen weiter unten (Datenbank, Log des Containers) laufen nach diesen Zeilen, decken sie
+          # also mit ab. Der Name Verträge als Bytes (NFC, wie die Demo ihn anlegt), unabhängig von der Sprache der Shell.
+          vertraege=$'Vertr\xc3\xa4ge'
+          fotos="$mnt/user/Fotos/2024"
+          # Container, Ordner darin: jede Datei darunter mit Prüfsumme, dann jeder Eintrag (auch jeder Ordner, auch der
+          # Ordner selbst) mit Änderungszeit, beides sortiert. Die Zeiten der Ordner zeigen auch eine Datei, die angelegt
+          # und wieder gelöscht wurde (etwa eine Sperre in locks/, wie restic sie ohne --no-lock anlegt). Ein Fehler von
+          # cd, find, md5sum oder stat beendet den Aufruf mit einem Exit-Code ungleich 0: Die Listen werden erst ganz
+          # gelesen und dann sortiert, keine Pipe verschluckt ihn.
+          files_of() {
+            docker exec "$1" sh -c 'set -e; cd "$1"; sums=$(find . -type f -exec md5sum {} +); times=$(find . -exec stat -c "%Y %n" {} +); printf "%s\n" "$sums" | sort; printf "%s\n" "$times" | sort' sh "$2"
+          }
+          before_local=$(files_of smoke "$mnt/ziel") || fail "Die Dateien des lokalen Ziels lassen sich nicht listen"
+          before_sftp=$(files_of ub-sftp "/home/ubtest1/rauchtest-$GITHUB_RUN_ID") || fail "Die Dateien des SFTP-Ziels lassen sich nicht listen"
+          # Gegenprobe: Beide Listen nennen die Datei config des Ziels, sonst wäre der Vergleich unten leer.
+          grep -q '^[0-9a-f]\{32\}  \./config$' <<<"$before_local" || { echo "$before_local"; fail "Die Liste des lokalen Ziels nennt dessen config nicht"; }
+          grep -q '^[0-9a-f]\{32\}  \./config$' <<<"$before_sftp" || { echo "$before_sftp"; fail "Die Liste des SFTP-Ziels nennt dessen config nicht"; }
+          echo "Dateien vorher: lokal $(grep -c '^[0-9a-f]\{32\}  ' <<<"$before_local"), SFTP $(grep -c '^[0-9a-f]\{32\}  ' <<<"$before_sftp")"
+
+          # Der Ordner, in dem die App den neuen Ordner anlegt, bekommt einen anderen Besitzer und andere Rechte als root
+          # und 755 (wie eine Freigabe auf Unraid: nobody, users, mit Set-Group-ID): Erst damit beweist der Vergleich
+          # unten, dass der neue Ordner beides von ihm übernimmt.
+          docker exec smoke chown 99:100 "$fotos" || fail "Besitzer von Fotos/2024 setzen schlug fehl"
+          docker exec smoke chmod 2770 "$fotos" || fail "Rechte von Fotos/2024 setzen schlug fehl"
+          parent_rights=$(docker exec smoke stat -c '%u:%g %U:%G %a' "$fotos") || fail "Besitzer und Rechte von Fotos/2024 lesen schlug fehl"
+          echo "Fotos/2024: $parent_rights"
+          [[ "$parent_rights" == "99:100 "*" 2770" ]] || fail "Fotos/2024 hat nach chown und chmod $parent_rights statt 99:100 und 2770"
+          original_sum=$(docker exec smoke sh -c 'md5sum < "$1"' sh "$mnt/user/Dokumente/$vertraege/beispiel-1.txt") \
+            || fail "Prüfsumme von Dokumente/Verträge/beispiel-1.txt schlug fehl"
+          new_folder_re="^$fotos/Dokumente \\(Stand [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}-[0-9]{2}\\)( [0-9]+)?\$"
+          restore_body=$(jq -cn --arg path "/$vertraege/beispiel-1.txt" --arg to "$fotos" '{paths: [$path], to: {kind: "folder", path: $to}}') \
+            || fail "Anfrage zum Zurückholen bauen schlug fehl"
+
+          # Kennung des Ziels, Name des Ziels, längste Wartezeit einer Anfrage an das Ziel in Sekunden: der erste Stand des
+          # Ordners Dokumente, daraus Verträge/beispiel-1.txt in einen neuen Ordner in Fotos/2024 (der Lauf endet mit ok,
+          # die Datei gleicht der im Ordner, der neue Ordner hat Besitzer und Rechte von Fotos/2024, und er hält nur sie),
+          # dann dieselbe Datei heruntergeladen. Setzt $restored auf den neuen Ordner.
+          restore_from() {
+            local base="/api/restore/targets/$1/folders/$item"
+            local code state run result dest got rights listing i
+            code=$(get "$base/states" "$3") || fail "Stände in $2 abfragen schlug fehl"
+            expect_status "Stände in $2 abfragen" 200 "$code"
+            state=$(jq -er '.states[0].id' "$answer") || { cat "$answer"; echo; fail "Der Ordner Dokumente hat in $2 keinen Stand"; }
+            code=$(send POST "$base/states/$state/restore" "$restore_body" "$3") || fail "Zurückholen aus $2 starten schlug fehl"
+            expect_status "Zurückholen aus $2 starten" 202 "$code"
+            run=$(jq -er .runId "$answer") || fail "Zurückholen aus $2 nennt keine Kennung"
+            result=
+            # So lange wie der Lauf mit dem SFTP-Ziel oben: Über das Internet liest restic langsamer.
+            for i in $(seq 1 240); do
+              code=$(get "/api/runs/$run") || fail "Zurückholen aus $2 abfragen schlug fehl"
+              [ "$code" = 200 ] || { cat "$answer"; echo; fail "Zurückholen aus $2 abfragen antwortet $code statt 200"; }
+              result=$(jq -r '.result // empty' "$answer") || fail "Zurückholen aus $2 abfragen gibt kein JSON zurück"
+              [ -n "$result" ] && break
+              sleep 1
+            done
+            [ -n "$result" ] || fail "Das Zurückholen aus $2 hat nach 240 Sekunden kein Ergebnis"
+            echo "Ergebnis des Zurückholens aus $2: $result"
+            if [ "$result" != ok ]; then jq . "$answer"; fail "Das Zurückholen aus $2 endet mit $result statt ok"; fi
+            # Der neue Ordner, wie der Lauf ihn nennt: genau ein Schritt restore_done, mit einer Datei.
+            dest=$(jq -er '[.steps[] | select(.code == "restore_done" and .data.files == 1) | .data.destination] | if length == 1 then .[0] else empty end' "$answer") \
+              || { jq . "$answer"; fail "Das Zurückholen aus $2 hat nicht genau einen Schritt restore_done mit einer Datei"; }
+            echo "Neuer Ordner aus $2: $dest"
+            [[ "$dest" =~ $new_folder_re ]] || fail "Der neue Ordner aus $2 heißt nicht Dokumente (Stand …) in Fotos/2024: $dest"
+            got=$(docker exec smoke sh -c 'md5sum < "$1"' sh "$dest/$vertraege/beispiel-1.txt") \
+              || fail "Die zurückgeholte Datei aus $2 fehlt im neuen Ordner"
+            [ "$got" = "$original_sum" ] || fail "Die zurückgeholte Datei aus $2 ist nicht die im Ordner ($got statt $original_sum)"
+            listing=$(docker exec smoke sh -c 'set -e; cd "$1"; found=$(find .); printf "%s\n" "$found" | sort' sh "$dest") \
+              || fail "Den neuen Ordner aus $2 listen schlug fehl"
+            [ "$listing" = "$(printf '.\n./%s\n./%s/beispiel-1.txt' "$vertraege" "$vertraege")" ] \
+              || { echo "$listing"; fail "Im neuen Ordner aus $2 liegt mehr oder anderes als Verträge/beispiel-1.txt"; }
+            rights=$(docker exec smoke stat -c '%u:%g %U:%G %a' "$dest") || fail "Besitzer und Rechte des neuen Ordners aus $2 lesen schlug fehl"
+            echo "Neuer Ordner aus $2: $rights"
+            [ "$rights" = "$parent_rights" ] || fail "Der neue Ordner aus $2 hat $rights statt $parent_rights wie Fotos/2024"
+            code=$(get "$base/states/$state/download?path=%2FVertr%C3%A4ge%2Fbeispiel-1.txt" "$3") || fail "Herunterladen aus $2 schlug fehl"
+            expect_status "Herunterladen aus $2" 200 "$code"
+            got=$(md5sum < "$answer") || fail "Prüfsumme der heruntergeladenen Datei aus $2 schlug fehl"
+            [ "$got" = "$original_sum" ] || fail "Die heruntergeladene Datei aus $2 ist nicht die im Ordner ($got statt $original_sum)"
+            restored=$dest
+          }
+          restore_from "$target" "Lokale Platte" 30
+          restored_local=$restored
+          # Über das Internet öffnet die App das Ziel beim ersten Lesen erst: großzügiger warten.
+          restore_from "$sftp" SFTP 120
+          [ "$restored" != "$restored_local" ] || fail "Beide Zurückholen schrieben in denselben Ordner $restored"
+
+          # An den alten Platz, der fehlt: Die App legt ihn selbst neu an, mit Besitzer und Rechten des Ordners darüber
+          # (nie restic, das ihn für root allein anlegen würde). Der alte Platz ist der gesicherte Ordner Dokumente, den
+          # danach nichts im Skript mehr braucht; der Ordner darüber ist die Wurzel der Freigaben der Demo, deren Besitzer
+          # und Rechte sonst nichts im Skript prüft. Er bekommt vorher andere als root und 755, damit der Vergleich etwas
+          # beweist. Gelöscht wird nur dieser eine Ordner der Demo im Wegwerf-Container, ausgeschrieben.
+          place=/tmp/unraid-backup-demo/mnt/user/Dokumente
+          [ "$place" = "$mnt/user/Dokumente" ] || fail "Der alte Platz $place ist nicht der gesicherte Ordner $mnt/user/Dokumente"
+          docker exec smoke chown 1000:100 "$mnt/user" || fail "Besitzer von $mnt/user setzen schlug fehl"
+          docker exec smoke chmod 2750 "$mnt/user" || fail "Rechte von $mnt/user setzen schlug fehl"
+          above_rights=$(docker exec smoke stat -c '%u:%g %U:%G %a' "$mnt/user") || fail "Besitzer und Rechte von $mnt/user lesen schlug fehl"
+          echo "$mnt/user: $above_rights"
+          [[ "$above_rights" == "1000:100 "*" 2750" ]] || fail "$mnt/user hat nach chown und chmod $above_rights statt 1000:100 und 2750"
+          docker exec smoke rm -r -- /tmp/unraid-backup-demo/mnt/user/Dokumente || fail "Den alten Platz $place löschen schlug fehl"
+          docker exec smoke test ! -e "$place" || fail "Der alte Platz $place ist nach dem Löschen noch da"
+          base="/api/restore/targets/$target/folders/$item"
+          code=$(get "$base/states" 30) || fail "Stände für den fehlenden alten Platz abfragen schlug fehl"
+          expect_status "Stände für den fehlenden alten Platz abfragen" 200 "$code"
+          state=$(jq -er '.states[0].id' "$answer") || { cat "$answer"; echo; fail "Der Ordner Dokumente hat in Lokale Platte keinen Stand"; }
+          code=$(send POST "$base/states/$state/restore" '{"paths":[],"to":{"kind":"original","replace":false}}' 30) \
+            || fail "Zurückholen an den fehlenden alten Platz starten schlug fehl"
+          expect_status "Zurückholen an den fehlenden alten Platz starten" 202 "$code"
+          run=$(jq -er .runId "$answer") || fail "Zurückholen an den fehlenden alten Platz nennt keine Kennung"
+          result=
+          for i in $(seq 1 240); do
+            code=$(get "/api/runs/$run") || fail "Zurückholen an den fehlenden alten Platz abfragen schlug fehl"
+            [ "$code" = 200 ] || { cat "$answer"; echo; fail "Zurückholen an den fehlenden alten Platz abfragen antwortet $code statt 200"; }
+            result=$(jq -r '.result // empty' "$answer") || fail "Zurückholen an den fehlenden alten Platz abfragen gibt kein JSON zurück"
+            [ -n "$result" ] && break
+            sleep 1
+          done
+          [ -n "$result" ] || fail "Das Zurückholen an den fehlenden alten Platz hat nach 240 Sekunden kein Ergebnis"
+          echo "Ergebnis des Zurückholens an den fehlenden alten Platz: $result"
+          if [ "$result" != ok ]; then jq . "$answer"; fail "Das Zurückholen an den fehlenden alten Platz endet mit $result statt ok"; fi
+          # Genau ein Schritt restore_done, an den alten Platz, mit allen 9 Dateien der Demo (liesmich.txt und je zwei in
+          # den vier Unterordnern).
+          jq -e --arg place "$place" '[.steps[] | select(.code == "restore_done" and .data.destination == $place and .data.files == 9)] | length == 1' "$answer" > /dev/null \
+            || { jq . "$answer"; fail "Das Zurückholen an den fehlenden alten Platz hat nicht genau einen Schritt restore_done mit 9 Dateien nach $place"; }
+          place_rights=$(docker exec smoke stat -c '%u:%g %U:%G %a' "$place") || fail "Den neu angelegten alten Platz $place gibt es nicht"
+          echo "Neu angelegter alter Platz: $place_rights"
+          [ "$place_rights" = "$above_rights" ] || fail "Der neu angelegte alte Platz hat $place_rights statt $above_rights wie $mnt/user"
+          got=$(docker exec smoke sh -c 'md5sum < "$1"' sh "$place/$vertraege/beispiel-1.txt") \
+            || fail "Am neu angelegten alten Platz fehlt Verträge/beispiel-1.txt"
+          [ "$got" = "$original_sum" ] || fail "Verträge/beispiel-1.txt am neu angelegten alten Platz ist nicht die aus dem Stand ($got statt $original_sum)"
+
+          # Regel 3: Beide Ziele sind Datei für Datei, Prüfsumme für Prüfsumme und Zeit für Zeit wie vorher, auch nach dem
+          # Zurückholen an den alten Platz.
+          after_local=$(files_of smoke "$mnt/ziel") || fail "Die Dateien des lokalen Ziels lassen sich nachher nicht listen"
+          after_sftp=$(files_of ub-sftp "/home/ubtest1/rauchtest-$GITHUB_RUN_ID") || fail "Die Dateien des SFTP-Ziels lassen sich nachher nicht listen"
+          if [ "$after_local" != "$before_local" ]; then
+            diff <(echo "$before_local") <(echo "$after_local") || true
+            fail "Zurückholen oder Herunterladen hat das lokale Ziel verändert"
+          fi
+          if [ "$after_sftp" != "$before_sftp" ]; then
+            diff <(echo "$before_sftp") <(echo "$after_sftp") || true
+            fail "Zurückholen oder Herunterladen hat das SFTP-Ziel verändert"
+          fi
+          echo "Beide Ziele sind nach dem Zurückholen und Herunterladen unverändert"
+
+          # Die Dateien mit den Zugangsdaten: Ordner nur für root (700), die Dateien darin 600.
+          mode=$(docker exec smoke stat -c '%a' "$demo_dir/config/secrets/targets/$sftp") \
+            || fail "Der Ordner der Zugangsdaten des SFTP-Ziels fehlt"
+          echo "Rechte von secrets/targets/<id>: $mode"
+          [ "$mode" = 700 ] || fail "Der Ordner der Zugangsdaten des SFTP-Ziels hat die Rechte $mode statt 700"
+          for name in rclone.conf ssh-key ssh-key.pub known_hosts; do
+            mode=$(docker exec smoke stat -c '%a' "$demo_dir/config/secrets/targets/$sftp/$name") \
+              || fail "Die Datei $name der Zugangsdaten des SFTP-Ziels fehlt"
+            echo "Rechte von $name: $mode"
+            [ "$mode" = 600 ] || fail "Die Datei $name der Zugangsdaten des SFTP-Ziels hat die Rechte $mode statt 600"
+          done
+
+          # Das Passwort steht in keiner Datei der Datenbank (sie läuft im WAL-Modus, ein frisches Schreiben liegt oft
+          # noch in -wal). grep endet mit 1, wenn es nichts findet, mit 2 bei einem Fehler: beides ausdrücklich
+          # unterscheiden, weil der Schritt unter bash -e läuft. Erst eine Gegenprobe: Der Rechnername des Ziels
+          # steht in der Datenbank, also muss derselbe Aufruf ihn finden, sonst prüft er die falschen Dateien.
+          rc=0
+          known=$(docker exec smoke sh -c 'grep -l ub-sftp "$1"/config/backup.db*' sh "$demo_dir") || rc=$?
+          echo "Gegenprobe, Dateien mit dem Rechnernamen: $known"
+          [ "$rc" = 0 ] && [ -n "$known" ] || fail "Die Gegenprobe findet den Rechnernamen des Ziels in $demo_dir/config/backup.db* nicht (grep Exit-Code $rc)"
+          rc=0
+          leaked=$(docker exec smoke sh -c 'grep -l -F -- "$1" "$2"/config/backup.db*' sh "$sftp_password" "$demo_dir") || rc=$?
+          if [ "$rc" = 0 ]; then fail "Das Passwort des SFTP-Ziels steht in der Datenbank: $leaked"; fi
+          [ "$rc" = 1 ] || fail "Die Suche nach dem Passwort in $demo_dir/config/backup.db* endet mit dem Exit-Code $rc statt 1"
+
+          # Zeitgrenzen: Der Container ist auf 16 Threads für Dateizugriffe eingestellt, und die Läufe oben
+          # treffen keine Grenze. Das Log wird zuerst gelesen, damit ein Fehler von docker logs nicht als
+          # leeres Log durchgeht; nicht mit grep -c: Das endet mit 1, wenn es 0 zählt, und der Schritt
+          # läuft unter bash -e.
+          threads=$(docker exec smoke printenv UV_THREADPOOL_SIZE) || fail "UV_THREADPOOL_SIZE ist nicht 16"
+          echo "UV_THREADPOOL_SIZE: $threads"
+          [ "$threads" = 16 ] || fail "UV_THREADPOOL_SIZE ist nicht 16"
+          logs=$(docker logs smoke 2>&1) || fail "Log des Containers lesen schlug fehl"
+          if grep -q Zeitgrenze <<<"$logs"; then fail "Im Log steht eine Zeitgrenze"; fi
+          if grep -q "$sftp_password" <<<"$logs"; then fail "Im Log steht das Passwort des SFTP-Ziels"; fi
+
+          status=none
+          for i in $(seq 1 60); do
+            status=$(docker inspect --format '{{.State.Health.Status}}' smoke)
+            [ "$status" = healthy ] && break
+            sleep 1
+          done
+          echo "health status: $status"
+          [ "$status" = healthy ] || fail "Container wird nicht healthy"
+
+          start=$(date +%s.%N)
+          docker stop -t 10 smoke
+          end=$(date +%s.%N)
+          exitcode=$(docker inspect --format '{{.State.ExitCode}}' smoke)
+          echo "docker stop dauerte $(echo "$end - $start" | bc) s, exit code $exitcode"
+          [ "$(echo "$end - $start < 10" | bc)" = 1 ] || fail "docker stop dauerte 10 Sekunden oder länger"
+          [ "$exitcode" = 0 ] || fail "Exit-Code nach SIGTERM ist nicht 0"
+          docker rm smoke
+          docker rm -f ub-sftp
+          docker network rm ub-net
+
+      # Für „VMs sichern": virsh im Image und der Vertragstest. Der Testtreiber von libvirt läuft im Prozess von virsh, ohne
+      # Dienst; ob Debians libvirt0 ihn enthält, zeigt dieser Schritt (U4): fehlt er, wird er gemeldet und übersprungen.
+      - name: VM-Zugang im Image
+        run: |
+          fail() {
+            echo "FEHLER: $1"
+            exit 1
+          }
+          docker run --rm --entrypoint virsh "$IMAGE:latest" --version || fail "virsh läuft im Image nicht"
+          set +e
+          listed=$(docker run --rm --entrypoint virsh "$IMAGE:latest" -c test:///default -q list --all --uuid 2>&1)
+          code=$?
+          set -e
+          echo "$listed"
+          if [ "$code" != 0 ]; then
+            if grep -q 'no connection driver available' <<<"$listed"; then
+              echo "Testtreiber fehlt im Image (U4); die Probe der Liste wird übersprungen"
+            else
+              fail "virsh -c test:///default endet mit $code"
+            fi
+          else
+            grep -Eq '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' <<<"$listed" || fail "Der Testtreiber nennt keine UUID"
+          fi
+          docker run --rm -e VIRSH_URI=test:///default --entrypoint node "$IMAGE:latest" server/dist/vm/contract.js \
+            || fail "Der Vertragstest mit virsh ist rot"
+          size=$(docker image inspect --format '{{.Size}}' "$IMAGE:latest") || fail "Größe des Images lesen schlug fehl"
+          echo "Größe des Images: $size Bytes"
+          {
+            echo "### Image"
+            echo "Größe: $((size / 1000000)) MB ($size Bytes)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Für „Docker-Container sichern“: das Image findet seinen eigenen Container, und /dev/shm ist im Container ein tmpfs
+      # (dort liegen die Beschreibungen der gesicherten Container; die App prüft es beim Start).
+      - name: Eigener Container und /dev/shm im Image prüfen
+        run: |
+          fail() {
+            echo "FEHLER: $1"
+            exit 1
+          }
+          # (a) Das Programm des Images liest seine Kennung aus /proc/self/mountinfo, mit dem Socket von Docker im Container;
+          # sie muss die sein, die Docker ihm gegeben hat.
+          docker run -d --name own-test -v /var/run/docker.sock:/var/run/docker.sock --entrypoint node "$IMAGE:latest" \
+            --input-type=module -e "import { readFileSync } from 'node:fs'; import { ownIdFromMountinfo } from '/app/server/dist/docker/own.js'; console.log(ownIdFromMountinfo(readFileSync('/proc/self/mountinfo', 'utf8')) ?? 'keine')" \
+            || fail "Der Container own-test lässt sich nicht starten"
+          docker wait own-test > /dev/null
+          found=$(docker logs own-test 2>&1 | tail -n 1)
+          actual=$(docker inspect -f '{{.Id}}' own-test)
+          docker rm own-test > /dev/null
+          echo "Kennung im Container: $found"
+          echo "Kennung nach Docker:  $actual"
+          [[ "$actual" =~ ^[0-9a-f]{64}$ ]] || fail "docker inspect nennt keine Kennung"
+          [ "$found" = "$actual" ] || fail "Das Image findet seine eigene Kennung nicht"
+          # (b) /dev/shm im Container ist ein tmpfs.
+          fstype=$(docker run --rm --entrypoint sh "$IMAGE:latest" -c "stat -f -c %T /dev/shm") \
+            || fail "stat von /dev/shm schlug fehl"
+          echo "/dev/shm ist: $fstype"
+          [ "$fstype" = tmpfs ] || fail "/dev/shm ist $fstype statt tmpfs"
+
+      - name: Start-Fehler prüfen
+        run: |
+          set +e
+          docker run --name badport -e PORT=abc "$IMAGE:latest" > badport.log 2>&1
+          code=$?
+          set -e
+          cat badport.log
+          echo "exit code: $code"
+          [ "$code" = 1 ] || { echo "FEHLER: Exit-Code ist nicht 1"; exit 1; }
+          grep -q 'Einstellung ungültig:' badport.log || { echo "FEHLER: Fehlertext fehlt"; exit 1; }
+
+      - name: Start mit schreibgeschütztem /config prüfen
+        run: |
+          fail() {
+            echo "FEHLER: $1"
+            exit 1
+          }
+          # Startet das Image mit dem Ordner als /config, nur lesbar, und
+          # erwartet Exit-Code 1 und die deutsche Zeile samt Ursache.
+          expect_refused() {
+            set +e
+            docker run --name "$1" -v "$2:/config:ro" "$IMAGE:latest" > "$1.log" 2>&1
+            code=$?
+            set -e
+            cat "$1.log"
+            echo "exit code: $code"
+            [ "$code" = 1 ] || fail "$1: Exit-Code ist nicht 1"
+            grep -q '^Der Ordner /config lässt sich nicht nutzen\. ' "$1.log" || fail "$1: Fehlertext fehlt"
+            grep -q '^Ursache: ' "$1.log" || fail "$1: Ursache fehlt"
+          }
+
+          leer="$RUNNER_TEMP/config-leer"
+          vorhanden="$RUNNER_TEMP/config-vorhanden"
+          mkdir -p "$leer" "$vorhanden"
+          # Wie auf Unraid gehört der Ordner vor dem ersten Start nicht root, hier dem Benutzer des Runners.
+          owner=$(stat -c '%u:%g' "$vorhanden")
+          echo "Besitzer von config-vorhanden vor dem ersten Start: $owner"
+          { [ "${owner%%:*}" != 0 ] && [ "${owner#*:}" != 0 ]; } \
+            || fail "config-vorhanden gehört schon vor dem ersten Start root, die Prüfung danach bewiese nichts"
+
+          expect_refused ro-leer "$leer"
+
+          # Einmal normal starten, damit eine Datenbank entsteht.
+          docker run -d --name seed -p 8485:8484 -v "$vorhanden:/config" "$IMAGE:latest"
+          ok=0
+          for i in $(seq 1 30); do
+            docker logs seed > seed.log 2>&1
+            if grep -q 'Backup läuft auf Port' seed.log; then ok=1; break; fi
+            sleep 1
+          done
+          cat seed.log
+          [ "$ok" = 1 ] || fail "Erster Start meldet sich nicht innerhalb von 30 Sekunden"
+          # Ohne Konto und ohne Demo legt nur an, wer den Code aus dem Log kennt.
+          setup_code=$(sed -n 's/^Code für das Anlegen des Kontos: //p' seed.log)
+          [ -n "$setup_code" ] || fail "Code fehlt im Log"
+          create_account() {
+            curl -sS --max-time 10 -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' \
+              -H 'x-ub-request: 1' --data "{\"username\":\"ci\",\"password\":\"ci-konto-passwort-1\"$1}" \
+              http://127.0.0.1:8485/api/setup/account
+          }
+          status=$(create_account '') || fail "Konto ohne Code anlegen schlug fehl"
+          [ "$status" = 403 ] || fail "Konto ohne Code antwortet $status statt 403"
+          status=$(create_account ",\"code\":\"$setup_code\"") || fail "Konto mit Code anlegen schlug fehl"
+          [ "$status" = 201 ] || fail "Konto mit Code antwortet $status statt 201"
+          docker stop -t 10 seed
+          [ "$(docker inspect --format '{{.State.ExitCode}}' seed)" = 0 ] || fail "Erster Start endet nicht mit Exit-Code 0"
+          docker rm seed
+          # Die App übernimmt ihren Datenordner beim Start für root, nur root darf hinein.
+          rights=$(stat -c '%u:%g %a' "$vorhanden")
+          echo "Datenordner nach dem ersten Start: $rights"
+          [ "$rights" = '0:0 700' ] || fail "Der Datenordner ist nach dem ersten Start $rights statt 0:0 700"
+          ! grep -q '^Der Datenordner .* gehört nicht root' seed.log || fail "Der erste Start meldet einen Datenordner, der nicht root gehört"
+          # Ab hier sieht nur noch root in den Ordner.
+          sudo ls -la "$vorhanden"
+          sudo test -f "$vorhanden/backup.db" || fail "backup.db fehlt nach dem ersten Start"
+
+          expect_refused ro-vorhanden "$vorhanden"
+
+          # Ein beschreibbarer Ordner, der nicht root gehört und schon eine Datei enthält, wie ein
+          # ausgetauschter Datenordner: die App startet nicht und rührt ihn nicht an.
+          fremd="$RUNNER_TEMP/config-fremd"
+          mkdir -p "$fremd"
+          echo 'nicht von der App' > "$fremd/vorher.txt"
+          sum=$(sha256sum < "$fremd/vorher.txt")
+          set +e
+          # Startet die App doch, endet der Schritt nach 60 Sekunden statt erst mit dem Job.
+          timeout 60 docker run --name fremd -v "$fremd:/config" "$IMAGE:latest" > fremd.log 2>&1
+          code=$?
+          set -e
+          cat fremd.log
+          echo "exit code: $code"
+          if [ "$code" = 124 ]; then
+            docker rm -f fremd || true
+            fail "fremd: Die App lief nach 60 Sekunden noch, statt den Start zu verweigern"
+          fi
+          [ "$code" != 0 ] || fail "fremd: Exit-Code ist 0"
+          grep -q '^Der Datenordner /config oder etwas darin gehört nicht root\.' fremd.log || fail "fremd: Fehlertext fehlt"
+          [ "$(stat -c '%u' "$fremd")" != 0 ] || fail "fremd: Der Ordner gehört danach root"
+          [ "$(ls -A "$fremd")" = vorher.txt ] || fail "fremd: Im Ordner liegt danach mehr als vorher.txt"
+          [ "$(sha256sum < "$fremd/vorher.txt")" = "$sum" ] || fail "fremd: vorher.txt hat sich verändert"
+          docker rm fremd
+
+      - name: Image für die Veröffentlichung sichern (nur main)
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: docker save "$IMAGE:latest" -o image.tar
+
+      - name: Image weitergeben (nur main)
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: image
+          path: image.tar
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    needs: image
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: image
+
+      - name: Image laden und kennzeichnen
+        run: |
+          docker load -i image.tar
+          docker tag "$IMAGE:latest" "$IMAGE:sha-${GITHUB_SHA::7}"
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Veröffentlichen
+        run: docker push --all-tags "$IMAGE"

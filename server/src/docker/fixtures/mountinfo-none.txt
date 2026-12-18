@@ -1,0 +1,4 @@
+36 35 98:0 /mnt1 /mnt2 rw,noatime master:1 - ext3 /dev/root rw,errors=continue
+37 36 0:23 / /proc rw,nosuid,nodev,noexec,relatime - proc proc rw
+38 36 0:24 / /dev rw,nosuid - devtmpfs devtmpfs rw,size=4096k
+39 36 8:1 /etc/hostname /etc/hostname rw,relatime - ext4 /dev/sda1 rw

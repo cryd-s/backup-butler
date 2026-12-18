@@ -1,0 +1,1017 @@
+/* Settings, in the look of direction C (Etappe 11, T5): the h1 with „Alle aufklappen“ beside it, then six bands that
+   open and close (Fold, controls.css), each with its line. In „Ziele“ the table „Zeitplan je Art“ (one block per row
+   on a phone), the targets as cards (Fold card) one under the other, a target with an error edged in its colour, then
+   „Ziel hinzufügen“ and the way to Google. Buttons, fields, choices and the box „was zu tun ist“ are those of
+   controls.css; the folder is FolderPath (folder-path.css). */
+
+/* The h1 and the button that opens or closes everything; under 700 px the button stands under the h1. */
+.st-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s12) var(--s24);
+}
+
+.st-title {
+  margin: 0;
+}
+
+.st-bands {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s12);
+  min-width: 0;
+}
+
+/* A long title („Benachrichtigungen“ on a phone) breaks by syllables rather than running out. */
+.st-bands .fold-title {
+  hyphens: auto;
+}
+
+/* What a band holds, one block under the other. */
+.st-bands .fold-band > .fold-body,
+.st-band-body {
+  display: grid;
+  gap: var(--s12);
+  min-width: 0;
+}
+
+.st-text {
+  margin: 0;
+}
+
+.st-link {
+  color: var(--link);
+}
+
+/* An h3 inside a band (Backup-Passwort): as large as the name of a card. */
+.st-sub.st-name {
+  font-size: var(--fs-name);
+  line-height: var(--lh-name);
+}
+
+.st-muted {
+  color: var(--muted);
+}
+
+/* Loading and „Noch kein Ziel.". */
+.st-note {
+  margin: var(--s12) 0 0;
+  color: var(--muted);
+}
+
+/* Inside a band the gap of the band spaces it. */
+.st-bands .st-note {
+  margin: 0;
+}
+
+.st-failure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8) var(--s12);
+  padding: var(--s10) var(--s14);
+  background: var(--error-tint);
+  border-left: 3px solid var(--error);
+  border-radius: var(--r-s);
+}
+
+.st-failure p {
+  flex: 1 1 220px;
+  margin: 0;
+}
+
+/* Targets: one card each. The head has the name on the left and the state on the right, the place under it; then the
+   box „was zu tun ist" if there is an error, the lines (each with its „ändern" at the end) and the buttons. */
+.st-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr));
+  gap: var(--s12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A card of a way of notification and the overall schedule: a tile, its title over a line. */
+.st-target,
+.st-overall {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s10);
+  min-width: 0;
+  padding: var(--s10) var(--s14) var(--s12);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+}
+
+.st-target > .st-id,
+.st-overall > .st-name {
+  padding-bottom: var(--s8);
+  border-bottom: 1px solid var(--line);
+}
+
+/* The cards of the targets (Fold card), one under the other; the list item itself draws nothing. */
+.st-list.st-cards {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s8);
+}
+
+.st-cards > .st-target {
+  display: block;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+/* A target with an error comes first, its card edged in the colour of the error. */
+.st-target-error > .fold {
+  border: 1px solid var(--error);
+  border-left-width: 3px;
+}
+
+/* The name of a card is as large as a name, not as the h2 of a band. */
+.fold-title.st-name {
+  font-size: var(--fs-name);
+  line-height: var(--lh-name);
+}
+
+/* The open card: its content one under the other, as the card always had it. */
+.st-cards .fold-card > .fold-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s10);
+  min-width: 0;
+}
+
+/* The lines of an open card as the rows of a list: dense, a hairline under each, „ändern" at the end. */
+.st-cards .st-details {
+  gap: 0;
+}
+
+.st-cards .st-details > .st-line {
+  min-height: 34px;
+  padding: 1px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.st-cards .st-details > .st-percent {
+  margin-top: var(--s8);
+}
+
+/* The line of a card: the kind and the badge, the space sentence under it in the fixed face (numbers). */
+/* Inline, so the sign and its word sit on the baseline of the kind before them (an inline-flex box would take the
+   bottom of the sign as its baseline and stand higher). */
+.st-card-kind .st-state {
+  display: inline;
+}
+
+.st-card-kind .st-state-icon {
+  margin-right: var(--s4);
+  vertical-align: -2px;
+}
+
+.st-card-space {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- The table „Zeitplan je Art“ (T5.4) ---- */
+.st-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+}
+
+.st-table-caption {
+  padding-bottom: var(--s8);
+  font-family: var(--font-display);
+  font-size: var(--fs-name);
+  font-weight: 700;
+  line-height: var(--lh-name);
+  text-align: left;
+}
+
+/* Rows of about 36 px on the PC: a cell button of 28 px and 4 px above and below. */
+.st-table th,
+.st-table td {
+  padding: var(--s4) var(--s12);
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: break-word;
+}
+
+/* The head as the heads of every table: small capitals, quiet. */
+.st-table-head th {
+  height: 32px;
+  color: var(--muted);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  background: var(--panel-2);
+}
+
+/* Every second row a shade darker, as the tables of Unraid. */
+.st-table tbody tr:nth-child(even) > * {
+  background: color-mix(in srgb, var(--bg) 45%, var(--panel));
+}
+
+/* The cells at the foot take the inner corners of the frame, so a darker last row keeps its rounded edge. */
+.st-table tbody tr:last-child > :first-child {
+  border-bottom-left-radius: calc(var(--r-m) - 1px);
+}
+
+.st-table tbody tr:last-child > :last-child {
+  border-bottom-right-radius: calc(var(--r-m) - 1px);
+}
+
+.st-table tbody tr {
+  height: 36px;
+}
+
+.st-table-head th:first-child {
+  border-top-left-radius: var(--r-m);
+}
+
+.st-table-head th:last-child {
+  border-top-right-radius: var(--r-m);
+}
+
+.st-table-kind > .ic {
+  width: 14px;
+  height: 14px;
+  margin-right: var(--s6);
+  vertical-align: -2px;
+}
+
+.st-table-head .st-table-folders {
+  color: var(--folders);
+}
+
+.st-table-head .st-table-docker {
+  color: var(--docker);
+}
+
+.st-table-head .st-table-vms {
+  color: var(--vms);
+}
+
+.st-table tbody th,
+.st-table tbody td {
+  border-top: 1px solid var(--line);
+}
+
+.st-table-name {
+  font-weight: 700;
+}
+
+/* A cell: a quiet frame with an edge of 2 px in the colour of its kind on the left, no tinted area; the word stays in
+   the colour of the text. */
+.sb-btn-text.st-cell {
+  gap: var(--s6);
+  min-height: 28px;
+  padding: 0 var(--s8);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--line);
+  border-radius: var(--r-s);
+  text-align: left;
+}
+
+.sb-btn-text.st-cell:hover:not([aria-disabled='true']) {
+  background: var(--panel-2);
+  border-top-color: var(--field-line);
+  border-right-color: var(--field-line);
+  border-bottom-color: var(--field-line);
+}
+
+@media (pointer: coarse), (max-width: 699.98px) {
+  .sb-btn-text.st-cell {
+    min-height: 44px;
+  }
+}
+
+.sb-btn-text.st-cell-folders {
+  border-left-color: var(--folders);
+}
+
+.sb-btn-text.st-cell-docker {
+  border-left-color: var(--docker);
+}
+
+.sb-btn-text.st-cell-vms {
+  border-left-color: var(--vms);
+}
+
+.st-cell .si {
+  flex-shrink: 0;
+  color: var(--warn);
+}
+
+.st-cell-not {
+  color: var(--muted);
+}
+
+/* The name of the kind before a cell: only on a phone, where the head of the table is out of sight. */
+.st-cell-kind {
+  display: none;
+}
+
+/* „Ziel hinzufügen“ and the way to Google side by side. */
+.st-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s12);
+}
+
+/* „Verpasste Backups nachholen“: the switch with its name on a tile, „Mehr dazu“ under it. */
+.st-catch-up {
+  padding: var(--s4) var(--s14);
+  border: 1px solid var(--line);
+}
+
+/* „Hilfe“: three tiles side by side, „Alle Hilfethemen“ under them. */
+.st-help-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: var(--s12);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.st-help-tile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s12);
+  min-height: 40px;
+  padding: var(--s6) var(--s12);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+@media (pointer: coarse), (max-width: 699.98px) {
+  .st-help-tile {
+    min-height: 44px;
+  }
+}
+
+.st-help-tile:hover {
+  border-color: var(--accent);
+}
+
+.st-help-tile > .ic {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+@media (max-width: 699.98px) {
+  .st-top {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  /* Each row a block: the name on top, then a line per kind with its symbol and word (T5.4). The roles stay. */
+  .st-table,
+  .st-table-caption,
+  .st-table tbody,
+  .st-table tr,
+  .st-table tbody th,
+  .st-table td {
+    display: block;
+  }
+
+  /* The caption stands above the frame, as wide as the band. */
+  .st-table {
+    border: 0;
+  }
+
+  .st-table tbody {
+    border: 1px solid var(--line);
+    border-radius: var(--r-m);
+  }
+
+  .st-table-head {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .st-table tr,
+  .st-table tbody tr {
+    display: grid;
+    gap: var(--s4);
+    height: auto;
+    padding: var(--s8) var(--s12);
+  }
+
+  .st-table tbody tr + tr {
+    border-top: 1px solid var(--line);
+  }
+
+  /* A block per row: the whole block takes the darker shade, not its cells. */
+  .st-table tbody tr:nth-child(even) > * {
+    background: none;
+  }
+
+  .st-table tbody tr:nth-child(even) {
+    background: color-mix(in srgb, var(--bg) 45%, var(--panel));
+  }
+
+  .st-table tbody tr:last-child {
+    border-bottom-left-radius: calc(var(--r-m) - 1px);
+    border-bottom-right-radius: calc(var(--r-m) - 1px);
+  }
+
+  .st-table tbody th,
+  .st-table tbody td {
+    padding: 0;
+    border-top: 0;
+  }
+
+  .st-table td {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s8);
+  }
+
+  .st-cell-kind {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s6);
+    min-width: 6em;
+    color: var(--muted);
+  }
+}
+
+.st-id {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--s4) var(--s14);
+}
+
+/* A name breaks at its spaces; inside a word only when the word is wider than the column. */
+.st-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  line-height: var(--lh-h2);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+/* The place of a target (a path, an address) in the fixed face. */
+.st-place {
+  grid-column: 1 / -1;
+  min-width: 0;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+  line-height: var(--lh-small);
+  overflow-wrap: anywhere;
+}
+
+.st-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s6);
+  min-width: 0;
+}
+
+.st-todo {
+  margin: 0;
+}
+
+/* A line and its „ändern" at the end of it. */
+.st-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--s12);
+}
+
+.st-line-text {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.sb-btn-text.st-change {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--link);
+}
+
+/* The buttons under the lines, side by side; „wird verwendet" under „Entfernen". */
+.st-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--s8);
+  margin-top: var(--s8);
+}
+
+.st-remove {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s4);
+}
+
+/* The result of „Verbindung testen": empty it takes no room. */
+.st-test {
+  margin: 0;
+}
+
+.st-test:not(:empty) {
+  margin-top: var(--s6);
+}
+
+/* A fingerprint or a long address has no place to break: at 360 px it breaks anywhere instead of running out. */
+.st-details > .st-text,
+.st-test {
+  overflow-wrap: anywhere;
+}
+
+/* State: the shape and a word, never the colour alone; an error or a warning bold in its colour. */
+.st-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s8);
+  white-space: nowrap;
+}
+
+/* A small sign before the word (the Unraid look, rule 8). */
+.st-state-icon {
+  flex-shrink: 0;
+  font-size: 14px;
+}
+
+.st-state-error,
+.st-state-warning {
+  font-weight: 700;
+}
+
+.st-state-error {
+  color: var(--error);
+}
+
+/* A USB-Platte that is not plugged in: yellow, never red. */
+.st-state-warning {
+  color: var(--warn);
+}
+
+.st-in-use {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+/* „Ziel hinzufügen“: the main button, its symbol before the words. */
+.st-add {
+  flex-shrink: 0;
+}
+
+/* „Verpasste Backups nachholen“: the switch with its name beside it, the sentence on what it does behind „Mehr dazu“. */
+.st-switch-line {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s12);
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.st-switch-name {
+  font-weight: 700;
+}
+
+.st-switch-error {
+  margin: var(--s6) 0 0;
+  color: var(--error);
+  font-size: var(--fs-small);
+}
+
+.st-switch-text {
+  padding-bottom: var(--s8);
+}
+
+/* Dialogs */
+.st-dialog-text {
+  margin: 0;
+}
+
+/* The first field under the sentence of a dialog („Zugang ändern") keeps its distance from it. */
+.st-dialog-text + .auth-field {
+  margin-top: var(--s12);
+}
+
+.st-dialog-error {
+  margin: var(--s12) 0 0;
+}
+
+/* Empty while nothing is sent, so it takes no room then. */
+.st-dialog-status:not(:empty) {
+  margin-top: var(--s12);
+}
+
+/* Focus lands here when the key appears, so it is read out; nothing to operate, so no ring. */
+.st-key:focus {
+  outline: none;
+}
+
+/* A key on a line of its own, whole however long: it breaks anywhere when it must. */
+.st-public-key {
+  margin: var(--s12) 0 0;
+  padding: var(--s10) var(--s14);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.st-dialog-gap {
+  margin-top: var(--s12);
+}
+
+/* „Was du im Notfall brauchst", under the key. */
+.st-emergency {
+  margin-top: var(--s16);
+  padding-top: var(--s12);
+  border-top: 1px solid var(--line);
+}
+
+.st-emergency-heading {
+  margin: 0 0 var(--s8);
+  font-size: var(--fs-name);
+  font-weight: 700;
+}
+
+.st-emergency-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.st-emergency-target + .st-emergency-target {
+  margin-top: var(--s12);
+}
+
+.st-emergency-name {
+  margin: 0 0 var(--s4);
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+
+.st-emergency-rows {
+  margin: 0;
+}
+
+/* Term and value as a row of a table: the term a small label in capitals, the value (address, path, user) in the fixed
+   face. */
+.st-emergency-row {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s12);
+  padding: var(--s4) 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.st-emergency-row dt {
+  flex: 0 0 96px;
+  color: var(--muted);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.st-emergency-row dd {
+  margin: 0;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+.st-emergency-note {
+  margin: var(--s12) 0 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.st-emergency-file {
+  margin-top: var(--s16);
+}
+
+/* ---- Forms of the targets and their dialogs; the shared classes stand in controls.css ---- */
+
+/* The folder sits in a box like the name field, but is shown, not typed: a long path wraps between its folders instead
+   of being cut. As high as a field (34 px, 44 px on a phone), in the fixed face. */
+.tf-path {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-bottom-color: var(--field-line);
+  border-radius: var(--r-s);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse), (max-width: 699.98px) {
+  .tf-path {
+    min-height: 44px;
+    padding: 11px 10px;
+  }
+}
+
+.tf-none {
+  color: var(--muted);
+}
+
+.tf-busy .tf-path {
+  opacity: 0.6;
+}
+
+/* The form of a target over SFTP: four columns, a field spans the columns it needs (address 3 and port 1, user 2 and
+   password 2); a field without a class spans all four. Under 760 px of the dialog one column. */
+.tf-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0 var(--s14);
+}
+
+.tf-grid > * {
+  grid-column: 1 / -1;
+}
+
+.tf-grid > .tf-span-3 {
+  grid-column: span 3;
+}
+
+.tf-grid > .tf-span-1 {
+  grid-column: span 1;
+}
+
+.tf-grid > .tf-span-2 {
+  grid-column: span 2;
+}
+
+@media (max-width: 699.98px) {
+  .tf-grid > .tf-span-3,
+  .tf-grid > .tf-span-1,
+  .tf-grid > .tf-span-2 {
+    grid-column: 1 / -1;
+  }
+}
+
+.rf-limit {
+  display: flex;
+  align-items: center;
+  gap: var(--s8);
+}
+
+.rf-limit-input {
+  width: 7.5em;
+}
+
+.rf-test {
+  margin-top: var(--s12);
+  margin-bottom: var(--s14);
+}
+
+.rf-test-result {
+  margin: var(--s8) 0 0;
+}
+
+/* Empty it stays in the accessibility tree (a status is announced when text arrives), but takes no room. */
+.rf-test-result:empty {
+  margin: 0;
+}
+
+.rf-fallback {
+  margin: 0 0 var(--s14);
+}
+
+/* The fields under the choice of the schedule, and the three numbers. */
+.ov-area-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--s10) var(--s22);
+}
+
+.ov-area-field {
+  margin-top: var(--s12);
+  min-width: 0;
+}
+
+/* Seven boxes, Monday first, row by row: three columns in the wide dialog, two on a phone. */
+.ov-weekdays {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: var(--s4) var(--s12);
+}
+
+/* The three numbers of the retention side by side; one under the other when narrow. */
+.ov-numbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s12) var(--s18);
+  margin-top: var(--s12);
+}
+
+.ov-number {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  row-gap: var(--s4);
+  min-width: 0;
+}
+
+.ov-number-label {
+  margin: 0;
+}
+
+.ov-number > .ov-field-error {
+  grid-column: 1 / -1;
+}
+
+/* "Alle [ 2 ] Tage um [ 02:00 ].": the sentence of the rhythm every N days, fields in it. */
+.ov-every-days {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8);
+}
+
+/* The upload limit: the field and its unit on one line. */
+.ov-limit-line {
+  display: flex;
+  align-items: center;
+  gap: var(--s8);
+}
+
+/* Empty while nothing is said, so it takes no room then. */
+.ov-limit-saved:not(:empty) {
+  margin-top: var(--s12);
+}
+
+/* „Benachrichtigungen": the four ticks one under the other; a state or a hint in the shape of a warning (the shape and
+   bold words in the colour of a warning, never the colour alone); the list of targets beside its button; the button that
+   trusts a certificate under the answer; the hint of the demonstration under the fields. */
+.st-choices {
+  display: flex;
+  flex-direction: column;
+}
+
+.st-notify-warning {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s8);
+  margin: var(--s6) 0 0;
+  color: var(--warn);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+.st-notify-warning > .si {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.st-service-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s10);
+}
+
+.st-service-row > select {
+  flex: 1;
+  min-width: 0;
+}
+
+.st-trust {
+  margin-top: var(--s10);
+}
+
+.st-demo-hint {
+  margin-top: var(--s14);
+}
+
+/* Care of a target (Etappe 7): the boxes of a take-over, of another server and of damage; the sample with its hints;
+   the sentence that says the app backs up here again; the link „Hilfe" at the foot of the page. */
+.st-care {
+  margin: 0;
+}
+
+.st-care-text {
+  flex: 1 1 260px;
+  min-width: 0;
+  font-size: var(--fs-field);
+}
+
+.st-care-text > p {
+  margin: 0;
+}
+
+.st-care-text > p + p {
+  margin-top: var(--s8);
+}
+
+.st-care-title {
+  font-weight: 700;
+}
+
+.st-care-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.st-care-pending {
+  margin: 0;
+}
+
+.st-percent {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s4) var(--s10);
+}
+
+.st-percent-label {
+  font-weight: 700;
+}
+
+.st-percent-hint {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.st-help {
+  margin: 0;
+}
+
+.st-help-link {
+  color: var(--link);
+}
+
+/* The window of a target: the part of one kind (Etappe 9). It stands apart from the target's parts above it and wraps on a
+   narrow screen: nothing here has a fixed width. */
+.st-kind {
+  margin-top: var(--s12);
+  padding-left: var(--s12);
+  border-left: 2px solid var(--line);
+  min-width: 0;
+}
+
+.st-kind-heading {
+  margin: 0 0 var(--s8);
+  font-size: var(--fs-name);
+  line-height: var(--lh-name);
+  font-weight: 700;
+}
+
+.st-kind-label {
+  margin: var(--s8) 0 var(--s4, 4px);
+  font-weight: 700;
+}
+
+/* Etappe 14: the row „Sprache" in the band of the account; the two names side by side. */
+.st-language {
+  margin-top: var(--s16);
+}
+
+.st-lang {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s8);
+}

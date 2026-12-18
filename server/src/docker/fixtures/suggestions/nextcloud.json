@@ -1,0 +1,42 @@
+{
+  "Id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+  "Created": "2026-01-10T09:00:00.000000000Z",
+  "Name": "/Nextcloud",
+  "State": { "Status": "running", "Running": true, "Paused": false, "Restarting": false, "ExitCode": 0 },
+  "Mounts": [
+    { "Type": "bind", "Source": "/mnt/user/appdata/nextcloud", "Destination": "/config", "Mode": "rw", "RW": true, "Propagation": "rprivate" },
+    { "Type": "bind", "Source": "/mnt/user/nextcloud-daten", "Destination": "/data", "Mode": "rw", "RW": true, "Propagation": "rprivate" }
+  ],
+  "HostConfig": {
+    "NetworkMode": "bridge",
+    "PortBindings": { "443/tcp": [{ "HostIp": "", "HostPort": "8443" }] },
+    "RestartPolicy": { "Name": "no", "MaximumRetryCount": 0 }
+  },
+  "Config": {
+    "Hostname": "a1a1a1a1a1a1",
+    "Image": "example/nextcloud:latest",
+    "Env": [
+      "TZ=Europe/Berlin",
+      "PUID=99",
+      "PGID=100",
+      "MYSQL_HOST=mariadb",
+      "MYSQL_DATABASE=ncdb",
+      "MYSQL_USER=ncuser",
+      "MYSQL_PASSWORD=ub-test-geheim-1",
+      "DATABASE_URL=mysql://ncuser:ub-test-geheim-1@mariadb:3306/ncdb",
+      "NEXTCLOUD_TRUSTED_DOMAINS=nc.example",
+      "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+    ],
+    "Cmd": null,
+    "Entrypoint": ["/init"],
+    "ExposedPorts": { "443/tcp": {} },
+    "Labels": {
+      "net.unraid.docker.managed": "dockerman",
+      "net.unraid.docker.webui": "https://[IP]:[PORT:443]"
+    }
+  },
+  "NetworkSettings": {
+    "Ports": { "443/tcp": [{ "HostIp": "0.0.0.0", "HostPort": "8443" }] },
+    "IPAddress": "172.17.0.3"
+  }
+}

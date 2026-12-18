@@ -1,0 +1,394 @@
+/* The page „Wiederherstellen" (design A7): the three choices in a row, the line under the state, the trail of the
+   folder of the state, the search, the entries as a list without opening (Item look: it-list), the bar of what is
+   picked that sticks to the bottom, and the card of a restore that runs or has ended. The parts of the dialogs, the
+   error sentence and the buttons stand in controls.css; the list's frame in items.css. Colours only through tokens. */
+
+/* ---- The choices: what, from which target, which state ---- */
+.rs-choices {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--s8) var(--s12);
+  margin: 0 0 var(--s12);
+}
+
+.rs-choice {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  min-width: 0;
+}
+
+/* „Was", „Von", „Stand", „Suchen in diesem Stand": small labels in small capitals above their fields. */
+.rs-choice-label {
+  color: var(--muted);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.rs-select {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 699.98px) {
+  .rs-choices {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.rs-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s8) var(--s16);
+  margin: 0 0 var(--s12);
+}
+
+.rs-muted {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.rs-note {
+  margin: var(--s10) 0;
+}
+
+/* A read that failed, with „Erneut versuchen": the box „was zu tun ist". */
+.rs-failure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8) var(--s12);
+  margin: var(--s10) 0;
+  padding: var(--s10) var(--s12);
+  background: var(--error-tint);
+  border-radius: var(--r-m);
+}
+
+.rs-failure p {
+  flex: 1 1 260px;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-field);
+}
+
+/* ---- The search: a field with its label, and one line under it while too few characters stand there ---- */
+.rs-search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  max-width: 420px;
+  margin: 0 0 var(--s12);
+}
+
+.rs-search-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+/* ---- The trail of the folder shown: the folder of the app first ---- */
+.rs-trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--s6);
+  margin: 0 0 var(--s8);
+  padding: 0;
+  list-style: none;
+}
+
+.rs-trail-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s6);
+  min-width: 0;
+}
+
+.rs-trail-sep {
+  color: var(--muted);
+}
+
+.rs-crumb,
+.rs-open {
+  padding: 0;
+  background: none;
+  color: var(--link);
+  border: 0;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.rs-crumb {
+  min-height: 32px;
+}
+
+.rs-here {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* ---- The entries: a list as the overview's, each with a tick, the name, the size and the time ---- */
+.rs-box {
+  margin: 0;
+}
+
+.rs-box > .rs-list + .rs-hint,
+.rs-box > .rs-hint + .rs-list {
+  margin-top: var(--s12);
+}
+
+.rs-head {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  margin: 0 0 var(--s4);
+  /* The tick stands above the ticks of the rows (their padding and the list's line). */
+  padding: 0 calc(var(--s12) + 1px);
+}
+
+/* A row as the tables of Unraid: 36 px high, every second a shade darker, a ticked one in the fill of the chosen. */
+.rs-entry {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0 var(--s14);
+  min-height: 36px;
+  padding: 0 var(--s12);
+}
+
+.rs-entry + .rs-entry {
+  border-top: 1px solid var(--line);
+}
+
+.rs-entry:nth-child(even) {
+  background: color-mix(in srgb, var(--bg) 45%, var(--panel));
+}
+
+.rs-entry:has(:checked) {
+  background: var(--panel-2);
+}
+
+/* Up to the 44 px of a finger on a phone or in a narrow window. */
+@media (pointer: coarse), (max-width: 699.98px) {
+  .rs-crumb,
+  .rs-head {
+    min-height: 44px;
+  }
+}
+
+/* The list clips with room for the focus ring, so the fill of the first and the last entry takes its inner corners. */
+.it-list > .rs-entry:first-child {
+  border-top-left-radius: calc(var(--r-l) - 1px);
+  border-top-right-radius: calc(var(--r-l) - 1px);
+}
+
+.it-list > .rs-entry:last-child {
+  border-bottom-left-radius: calc(var(--r-l) - 1px);
+  border-bottom-right-radius: calc(var(--r-l) - 1px);
+}
+
+/* The name at the size of the row's text, bold as the names of the overview. */
+.rs-name {
+  min-width: 0;
+  padding: var(--s6) 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+/* A folder opens by its name: a link-button, 32 px high on the PC, 44 px on a phone. */
+.rs-open.rs-name {
+  display: block;
+  min-height: 32px;
+  padding: var(--s6) 0;
+}
+
+@media (pointer: coarse), (max-width: 699.98px) {
+  .rs-open.rs-name {
+    min-height: 44px;
+    padding-block: var(--s10);
+  }
+}
+
+.rs-size,
+.rs-when {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* „Ordner", a size, „geändert 13.12.2026": the facts of a row in the fixed face, as the sizes of the overview. */
+.rs-entry > .rs-size,
+.rs-entry > .rs-when {
+  font-family: var(--font-mono);
+}
+
+.rs-size {
+  text-align: right;
+}
+
+.rs-why {
+  grid-column: 2 / -1;
+  margin: 0;
+  padding: 0 0 var(--s8);
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.rs-more {
+  margin: var(--s12) 0 0;
+}
+
+/* Narrow list: size and time stand under the name, each in one line down the rows (the size column is as wide as the
+   widest word there, „Verknüpfung" or „999,9 MB"). */
+@container it-list (max-width: 639.98px) {
+  .rs-entry {
+    grid-template-columns: 18px 6.5em minmax(0, 1fr);
+    gap: 0 var(--s12);
+    padding-block: var(--s4);
+  }
+
+  .rs-name {
+    grid-column: 2 / -1;
+    padding-bottom: var(--s4);
+  }
+
+  /* Its height stays that of the rule above: 32 px on the PC, 44 px on a phone. */
+  .rs-open.rs-name {
+    padding-bottom: var(--s4);
+  }
+
+  .rs-size,
+  .rs-when {
+    grid-row: 2;
+    padding-bottom: var(--s8);
+    text-align: left;
+  }
+
+  .rs-size {
+    grid-column: 2;
+  }
+
+  .rs-when {
+    grid-column: 3;
+  }
+
+  .rs-why {
+    grid-row: 3;
+  }
+}
+
+/* ---- What is picked and what can be done with it: sticks to the bottom while the list scrolls (A6.19) ---- */
+.rs-bar {
+  position: sticky;
+  bottom: var(--s8);
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8) var(--s12);
+  margin-top: var(--s12);
+  padding: var(--s8) var(--s12);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+}
+
+.rs-bar-count {
+  margin-right: auto;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.rs-bar-why {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+/* ---- A restore the owner started here: a card with its shape, its sentence and the bar ---- */
+.rs-progress {
+  margin: 0 0 var(--s12);
+  padding: var(--card-pad);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+}
+
+.rs-progress-warning {
+  background: var(--warn-tint);
+  border-color: transparent;
+}
+
+.rs-progress-error {
+  background: var(--error-tint);
+  border-color: transparent;
+}
+
+.rs-progress-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s8) var(--s16);
+}
+
+.rs-progress-main {
+  display: flex;
+  flex: 1 1 320px;
+  flex-direction: column;
+  gap: var(--s8);
+  min-width: 0;
+}
+
+.rs-progress-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s8);
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.rs-progress-line + .rs-progress-line {
+  margin-top: var(--s4);
+}
+
+.rs-progress-icon {
+  flex-shrink: 0;
+  margin-top: 0.2em;
+  font-size: 16px;
+}
+
+.rs-progress-text {
+  min-width: 0;
+}
+
+/* The link to the log has no shape in front of it: it stands under the words (shape 16 px, gap 8 px). */
+.rs-progress-line:has(> a) {
+  display: block;
+  padding-left: calc(16px + var(--s8));
+}
+
+/* „Alles auswählen" and, while more entries can be loaded, how many of how many are ticked. */
+.rs-select-all {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s4) var(--s14);
+}

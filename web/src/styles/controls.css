@@ -1,0 +1,1186 @@
+/* The shared controls (design A6; in the Unraid look since stage 12, U1): buttons, fields, switches, ticks, choices,
+   errors, parts of dialogs and forms that several pages show, the box „was zu tun ist", facts, the state shape, the
+   progress bar, and the bricks of stage 11 (T3: symbols, card and tile, Fold, the ring of a target, „Mehr dazu").
+   Loaded by both entries (main.tsx, program/main.tsx) before the files of the pages, so a page's own class wins. The
+   names stay where they stood before; where a rule came from is said above it. Colours only through tokens.css. Motion
+   only inside @media (prefers-reduced-motion: no-preference) (T2.7). Dense on the PC (controls about 32 px); on a phone
+   or a narrow window every control keeps 44 px to tap (the block at the end of the buttons). */
+
+/* Only for screen readers (from overview.css). */
+.ov-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---- State shape (A6.1): StateIcon.tsx; size through font-size, colour through currentColor ---- */
+.si {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+}
+
+.si-ok {
+  color: var(--ok);
+}
+
+.si-warning {
+  color: var(--warn);
+}
+
+.si-error {
+  color: var(--error);
+}
+
+.si-run {
+  color: var(--run);
+}
+
+.si-off,
+.si-info {
+  color: var(--muted);
+}
+
+@media (forced-colors: active) {
+  .si {
+    color: CanvasText;
+  }
+}
+
+/* ---- Buttons (A6.2 to A6.6; the Unraid look, rule 3): small capitals, about 32 px high on the PC ---- */
+.sb-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s6);
+  min-height: 32px;
+  padding: var(--s4) var(--s14);
+  border: 2px solid transparent;
+  border-radius: var(--r-m);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* Locked; with aria-disabled it stays focusable, as „Hinzufügen" while the subfolders load. */
+.sb-btn:disabled,
+.sb-btn[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* The one main action of a place: filled orange; in forced colours its border keeps it a button. */
+.sb-btn-main {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+
+.sb-btn-main:hover:not(:disabled):not([aria-disabled='true']) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+/* An ordinary button: no ground, a frame of 2 px red → orange (square: border-image ignores the corner), orange words. */
+.sb-btn-quiet {
+  background: transparent;
+  color: var(--accent);
+  border-color: var(--accent);
+  border-image: linear-gradient(90deg, var(--brand-red), var(--accent)) 1;
+}
+
+/* Under the pointer an orange haze, not the gradient: orange words on red would not be read. */
+.sb-btn-quiet:hover:not(:disabled):not([aria-disabled='true']) {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+/* Quiet with orange words (T2.5): „Google Drive verbinden", „Seite bei Google öffnen" (ActionLink). */
+.sb-btn-accent {
+  color: var(--accent);
+}
+
+/* „Endgültig löschen" and its equals: quiet, border and words in the colour of an error (T2.5). */
+.sb-btn-danger {
+  background: transparent;
+  color: var(--error);
+  border-color: var(--error);
+  border-image: none;
+}
+
+.sb-btn-danger:hover:not(:disabled):not([aria-disabled='true']) {
+  background: var(--error-tint);
+}
+
+/* The big main button: „Öffnen" in the program, signing in, setting up, „Jetzt sichern". */
+.sb-btn-big {
+  display: flex;
+  width: 100%;
+  min-height: 40px;
+  padding: var(--s6) var(--s24);
+}
+
+/* A button in the look of a link (T2.5): „Entfernen" in an entry, „Beenden"; underlined under the pointer. Its words
+   keep their letters, also beside the class sb-btn. */
+.sb-btn-text {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--s4);
+  background: none;
+  color: var(--link);
+  border: 0;
+  border-radius: var(--r-s);
+  font-size: inherit;
+  line-height: inherit;
+  font-weight: 400;
+  letter-spacing: normal;
+  text-transform: none;
+  text-decoration: none;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.sb-btn-text:hover:not(:disabled):not([aria-disabled='true']) {
+  text-decoration: underline;
+}
+
+.sb-btn-text:disabled,
+.sb-btn-text[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* A download is a link that looks like a button (from restore.css). */
+a.sb-btn {
+  text-decoration: none;
+}
+
+/* In forced colours a gradient frame is no frame: the system's border colour takes its place. */
+@media (forced-colors: active) {
+  .sb-btn-quiet {
+    border-image: none;
+  }
+}
+
+/* On a phone or in a narrow window every button keeps 44 px to tap, and long German words may break onto a second line
+   rather than run out of the window. */
+@media (pointer: coarse), (max-width: 699.98px) {
+  .sb-btn,
+  .sb-btn-big,
+  .auth-button {
+    min-height: 44px;
+    white-space: normal;
+  }
+
+  .sb-btn-text {
+    min-height: 44px;
+  }
+}
+
+/* ---- Fields (A6.8; the Unraid look, rule 4): on the dark ground, a hairline around, the line below lighter; with the
+   focus the line below turns orange and 2 px (the ring of base.css stays) ---- */
+:where(input:not([type='checkbox'], [type='radio'], [type='hidden'], [type='file']), select, textarea) {
+  min-height: 34px;
+  padding: 6px 10px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-bottom-color: var(--field-line);
+  border-radius: var(--r-s);
+  font-size: var(--fs-field);
+  line-height: var(--lh-field);
+}
+
+:where(input:not([type='checkbox'], [type='radio'], [type='hidden'], [type='file']), select, textarea):focus {
+  padding-bottom: 5px;
+  border-bottom: 2px solid var(--accent);
+}
+
+:where(input, textarea)::placeholder {
+  color: var(--muted);
+}
+
+:where(input, select, textarea)[aria-invalid='true'] {
+  padding-bottom: 5px;
+  border-color: var(--error);
+  border-bottom: 2px solid var(--error);
+}
+
+@media (pointer: coarse), (max-width: 699.98px) {
+  :where(input:not([type='checkbox'], [type='radio'], [type='hidden'], [type='file']), select, textarea) {
+    min-height: 44px;
+  }
+}
+
+/* A field with its label, hint and error, as the forms have them. */
+.auth-field {
+  margin-bottom: var(--s12);
+}
+
+.auth-label,
+.ov-label {
+  display: block;
+  margin-bottom: var(--s4);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+.auth-input {
+  display: block;
+  width: 100%;
+}
+
+.auth-hint {
+  margin: var(--s4) 0 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.ov-hint {
+  margin: var(--s6) 0 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.auth-intro {
+  margin: 0 0 var(--s14);
+  color: var(--muted);
+  font-size: var(--fs-body);
+}
+
+/* The card of the narrow pages (setting up, signing in, the program's first page). */
+.auth-panel {
+  width: 100%;
+  max-width: 360px;
+  padding: var(--s18) var(--s16);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+}
+
+.auth-title {
+  margin: 0 0 var(--s6);
+  font-family: var(--font-display);
+  font-size: var(--fs-h1);
+  line-height: var(--lh-h1);
+  font-weight: 700;
+}
+
+/* The big main button of the narrow pages (as sb-btn sb-btn-main sb-btn-big): filled orange, small capitals. */
+.auth-button {
+  display: block;
+  width: 100%;
+  min-height: 40px;
+  padding: var(--s6) var(--s24);
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 2px solid var(--accent);
+  border-radius: var(--r-m);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.auth-button:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.auth-button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Fields in dialogs: only as wide as their value (from overview.css); times and numbers in the fixed face. */
+.ov-input {
+  display: block;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.ov-input-time {
+  width: 120px;
+}
+
+/* The numbers of retention and limit. */
+.ov-input-day,
+.ov-input-number {
+  width: 7.5em;
+}
+
+/* ---- Error sentences (from overview.css, restore.css, setup-backup.css) ---- */
+.auth-error {
+  margin: 0 0 var(--s14);
+  color: var(--error);
+  font-size: var(--fs-small);
+}
+
+.ov-error {
+  margin: 0;
+  color: var(--error);
+}
+
+.ov-error-below {
+  margin-top: var(--s10);
+}
+
+/* Under a field: the error shape, then the sentence (FieldError.tsx). */
+.ov-field-error {
+  margin-top: 6px;
+  font-size: var(--fs-small);
+}
+
+.ov-field-error > .si {
+  margin-right: 6px;
+}
+
+.ov-row-error {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-small);
+}
+
+.ov-actions-error {
+  flex-basis: 100%;
+}
+
+.rs-error {
+  margin: var(--s8) 0 0;
+  color: var(--error);
+}
+
+.sb-field-error {
+  margin: 6px 0 0;
+}
+
+/* ---- Choices (A6.10, A6.11; from overview.css) ---- */
+/* One line per choice in a box; the native round box carries the border of the control. */
+.ov-choices {
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  overflow: clip;
+  overflow-clip-margin: 6px;
+}
+
+.ov-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s10);
+  min-height: 36px;
+  padding: var(--s8) var(--s12);
+  cursor: pointer;
+}
+
+.ov-choice + .ov-choice {
+  border-top: 1px solid var(--line);
+}
+
+.ov-choice:hover,
+.ov-choice:has(:checked) {
+  background: var(--panel-2);
+}
+
+/* The box clips with room for the focus ring, so the fill of the first and the last choice takes its inner corners. */
+.ov-choices:not(.ov-choices-cards) > .ov-choice:first-child {
+  border-top-left-radius: calc(var(--r-m) - 1px);
+  border-top-right-radius: calc(var(--r-m) - 1px);
+}
+
+.ov-choices:not(.ov-choices-cards) > .ov-choice:last-child {
+  border-bottom-left-radius: calc(var(--r-m) - 1px);
+  border-bottom-right-radius: calc(var(--r-m) - 1px);
+}
+
+.ov-choice-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The name of a choice is bold only when it is chosen (A6.11): with the border and the dot, not instead of them. */
+.ov-choice-name {
+  font-weight: 400;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.ov-choice:has(:checked) .ov-choice-name {
+  font-weight: 700;
+}
+
+.ov-radio {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.ov-radio:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+/* Choice cards: the whole card is the label; chosen, a border in the text colour and the name bold. */
+.ov-choices-cards {
+  display: grid;
+  gap: var(--s10);
+  border: 0;
+  overflow: visible;
+}
+
+.ov-choices-cards > .ov-choice {
+  padding: var(--s8) var(--s12);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  font-size: var(--fs-field);
+}
+
+/* Chosen: the frame orange (the chosen is orange, rule 1), the name bold. */
+.ov-choices-cards > .ov-choice:has(:checked) {
+  background: var(--panel);
+  border-color: var(--accent);
+  font-weight: 700;
+}
+
+.ov-choices-cards > .ov-choice:hover {
+  background: var(--panel-2);
+}
+
+/* The kinds of „Ziel hinzufügen" (eight short names): side by side where the dialog has room, one under the other on a
+   phone. */
+.auth-field > .ov-choices-cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: var(--s6);
+}
+
+/* ---- Parts of dialogs (from overview.css) ---- */
+.ov-dialog-text {
+  margin: 0;
+}
+
+/* What follows a sentence of a dialog stands apart from it: the next sentence, a heading, a list. */
+.ov-dialog-text + * {
+  margin-top: var(--s12);
+}
+
+.ov-muted {
+  color: var(--muted);
+}
+
+/* A failure with „Erneut versuchen" beside it. */
+.ov-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8) var(--s12);
+}
+
+.ov-line > p {
+  flex: 1 1 200px;
+}
+
+.ov-asking {
+  margin-top: var(--s12);
+}
+
+/* The dialog of an area: parts, each with its heading, a line between them. */
+.ov-area-part + .ov-area-part {
+  margin-top: var(--s14);
+  padding-top: var(--s12);
+  border-top: 1px solid var(--line);
+}
+
+.ov-area-heading {
+  margin: 0 0 var(--s8);
+  font-size: var(--fs-name);
+  line-height: var(--lh-name);
+  font-weight: 700;
+}
+
+/* Removing with a password: the sentence, then the field. */
+.ov-remove-form {
+  margin-top: var(--s12);
+}
+
+.ov-remove-form .ov-dialog-text {
+  margin-bottom: var(--s10);
+}
+
+.ov-remove-form .auth-field {
+  margin-bottom: 0;
+}
+
+/* ---- Parts of the dialogs of a restore (from restore.css) ---- */
+.rs-dialog-part + .rs-dialog-part {
+  margin-top: var(--s12);
+}
+
+.rs-dialog-list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+/* What follows a list of a dialog stands apart from it, as after a sentence. */
+.rs-dialog-list + * {
+  margin-top: var(--s12);
+}
+
+.rs-dialog-list li {
+  overflow-wrap: anywhere;
+}
+
+.rs-dialog-list li + li {
+  margin-top: 2px;
+}
+
+.rs-dialog-row-where {
+  color: var(--muted);
+}
+
+.rs-hint {
+  margin: var(--s12) 0 0;
+  color: var(--muted);
+}
+
+/* „Ohne Sicherheitskopie zurückspielen": set apart below, never the main button. */
+.rs-nocopy {
+  margin-top: var(--s16);
+  padding-top: var(--s12);
+  border-top: 1px solid var(--line);
+}
+
+/* ---- Switch (A6.9; from overview.css): a pill 40 × 22; off with a border and a quiet knob, on orange with a dark
+   knob. The word beside it says which. ---- */
+.ov-switch {
+  position: relative;
+  display: block;
+  flex-shrink: 0;
+  width: 40px;
+  height: 22px;
+  padding: 0;
+  background: var(--panel-2);
+  border: 1px solid var(--field-line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+/* The click area reaches 44 px in height. */
+.ov-switch::before {
+  content: '';
+  position: absolute;
+  inset: -12px -1px;
+}
+
+.ov-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.ov-switch[aria-checked='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.ov-switch[aria-checked='true']::after {
+  background: var(--on-accent);
+  transform: translateX(18px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ov-switch::after {
+    transition:
+      transform var(--t-switch) ease,
+      background-color var(--t-switch) ease;
+  }
+}
+
+.ov-switch:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+/* The switch with its label on the right; the whole line at least 36 px high (44 px on a phone). */
+.sw-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s10);
+  min-height: 36px;
+}
+
+.sw-label {
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ---- Tick (A6.10; from dialog.css): native, green; the hint under the name ---- */
+.cb {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--s8);
+  min-height: 34px;
+  padding: var(--s6) 0;
+  cursor: pointer;
+}
+
+.cb-input {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+  accent-color: var(--ok);
+  cursor: pointer;
+}
+
+@media (pointer: coarse), (max-width: 699.98px) {
+  .ov-choice,
+  .sw-row,
+  .cb {
+    min-height: 44px;
+  }
+}
+
+.cb-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cb-hint {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.cb-off {
+  color: var(--muted);
+  cursor: default;
+}
+
+.cb-off .cb-input {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* The subfolders of an entry, one tick each (from overview.css). */
+.ov-subfolders {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ov-subfolders .cb-label {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+/* ---- Parts of forms several pages show (from setup-backup.css) ---- */
+/* The folder of a target: shown in a box, not typed, and the button to choose it. */
+.tf-folder {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s8);
+}
+
+/* „Ordner wählen" as high as the path box beside it (a field: 34 px, 44 px on a phone). */
+.tf-folder > .sb-btn {
+  flex-shrink: 0;
+  min-height: 34px;
+}
+
+@media (pointer: coarse), (max-width: 699.98px) {
+  .tf-folder > .sb-btn {
+    min-height: 44px;
+  }
+}
+
+/* On a phone the path gets the whole width and the button stands below it: beside the button a long path in the fixed
+   face broke after every piece. */
+@media (max-width: 699.98px) {
+  .tf-folder {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* The help at the top of a target form: the first label keeps its distance. */
+.rf-help {
+  margin-bottom: var(--s12);
+}
+
+.tf-busy .auth-input {
+  opacity: 0.55;
+}
+
+.rf-advanced {
+  margin-bottom: var(--s14);
+}
+
+/* „Erweitert": looks and moves like „Mehr dazu" (the class more: the app's angle, at least 32 px high). */
+.rf-advanced > summary {
+  margin-bottom: var(--s8);
+}
+
+/* The steps of a sign-in at Microsoft or Google (settings and the program): a list that counts, the number in the
+   colour of the text. */
+.rf-steps {
+  margin: 0 0 var(--s12);
+  padding-left: 1.6em;
+  list-style: decimal;
+}
+
+.rf-steps > li::marker {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.rf-steps > li + li {
+  margin-top: var(--s8);
+}
+
+.ek-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s8);
+  margin-top: var(--s12);
+}
+
+/* The emergency key: in the fixed face, selectable at one click; breaks only at the <wbr> after each hyphen. */
+.ek-key {
+  margin: 0;
+  padding: var(--s10) var(--s12);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  font-family: var(--font-mono);
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  line-height: 1.6;
+  letter-spacing: 0.04em;
+  font-variant-numeric: tabular-nums;
+  text-wrap: balance;
+  user-select: all;
+}
+
+/* ---- The box „was zu tun ist" (A6.12): the shape, the sentence, the button; wraps when narrow; on the left a border
+   of 3 px in the colour of the state (a message: the one place a tinted area stands) ---- */
+.todo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8) var(--s12);
+  padding: var(--s10) var(--s14);
+  border-left: 3px solid transparent;
+  border-radius: var(--r-s);
+}
+
+.todo-error {
+  background: var(--error-tint);
+  border-left-color: var(--error);
+}
+
+.todo-warning {
+  background: var(--warn-tint);
+  border-left-color: var(--warn);
+}
+
+.todo-icon {
+  flex-shrink: 0;
+  font-size: 16px;
+}
+
+.todo-text {
+  flex: 1 1 260px;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--fs-body);
+}
+
+.todo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s8);
+}
+
+/* ---- Facts (A6.18): a dl, each term and value in its own div; the term a small label in capitals ---- */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s8) var(--s28);
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--muted);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.facts dd {
+  margin: 2px 0 0;
+  font-size: var(--fs-body);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Progress (A6.13): Progress.tsx, a bar 8 px high filled with the gradient red → orange (rule 2); the sentence
+   beside it says the numbers ---- */
+.pr {
+  width: 100%;
+  max-width: 440px;
+  height: 8px;
+  background: var(--line);
+  border-radius: var(--r-s);
+  overflow: hidden;
+}
+
+.pr-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--brand-red), var(--accent));
+  border-radius: var(--r-s);
+}
+
+/* While a first upload runs (P6): the fill striped, never the background. */
+.pr-striped .pr-fill {
+  background: repeating-linear-gradient(-45deg, var(--text) 0 8px, var(--muted) 8px 16px);
+}
+
+@media (forced-colors: active) {
+  .pr {
+    border: 1px solid CanvasText;
+  }
+
+  .pr-fill,
+  .pr-striped .pr-fill {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}
+
+/* ---- Symbols (T2.6): Icon.tsx; lines in the colour of the text around them, the size from the class ---- */
+.ic {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  vertical-align: -0.2em;
+}
+
+.ic-s {
+  width: 14px;
+  height: 14px;
+  vertical-align: -0.15em;
+}
+
+.ic-l {
+  width: 20px;
+  height: 20px;
+}
+
+/* ---- Card and tile (the Unraid look, rule 5): the panels of the pages ---- */
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  padding: var(--card-pad);
+}
+
+.tile {
+  background: var(--panel-2);
+  border-radius: var(--r-m);
+}
+
+/* ---- A block that opens (T3.1): Fold.tsx, a details with its summary; a band is a card, a card a tile ---- */
+.card.fold {
+  padding: 0;
+}
+
+.fold > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--s12);
+  min-height: 48px;
+  padding: var(--s6) var(--card-pad);
+  border-radius: var(--r-m);
+  list-style: none;
+  cursor: pointer;
+}
+
+.fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Open, the head stands over a line across the whole block, as the title of an Unraid tile; the content keeps its
+   distance from it. */
+.fold[open] > summary {
+  border-bottom: 1px solid var(--line);
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+/* The ring of the focus follows the corners of the block. */
+.fold-card > summary {
+  gap: var(--s10);
+  min-height: 44px;
+  padding: var(--s4) var(--s12);
+  border-radius: var(--r-m);
+}
+
+/* The tile of a band: 28 px as the tiles of the groups of the overview, its symbol 16 px. */
+.fold-icon {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+}
+
+.fold-icon > .ic {
+  width: 16px;
+  height: 16px;
+}
+
+.fold-aside {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+
+.fold-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fold-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
+  overflow-wrap: break-word;
+}
+
+h2.fold-title {
+  font-size: var(--fs-h2);
+  line-height: var(--lh-h2);
+  letter-spacing: .06em;
+}
+
+h3.fold-title {
+  font-size: var(--fs-name);
+  line-height: var(--lh-name);
+}
+
+/* The one line under the title; a state before it, the words in it. */
+.fold-line {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s8);
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.fold-line > .si {
+  align-self: center;
+}
+
+/* The angle: a small square of 28 px that turns when open. */
+.fold-chevron {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  background: var(--panel-2);
+  border-radius: var(--r-s);
+  color: var(--text);
+}
+
+.fold-card .fold-chevron {
+  background: var(--panel);
+}
+
+.fold > summary:hover .fold-chevron {
+  background: var(--line);
+}
+
+.fold[open] > summary .fold-chevron > .ic,
+.more[open] > summary > .ic {
+  transform: rotate(180deg);
+}
+
+.fold-body {
+  padding: var(--s12) var(--card-pad) var(--card-pad);
+}
+
+.fold-card > .fold-body {
+  padding: var(--s10) var(--s12) var(--s12);
+}
+
+/* ---- „Mehr dazu" (T3.3): More.tsx ---- */
+.more > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s6);
+  min-height: 32px;
+  color: var(--link);
+  list-style: none;
+  cursor: pointer;
+}
+
+.more > summary::-webkit-details-marker {
+  display: none;
+}
+
+.more > summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+@media (pointer: coarse), (max-width: 699.98px) {
+  .more > summary {
+    min-height: 44px;
+  }
+}
+
+/* ---- The ring of a target (T3.2): SpaceRing.tsx; the track only decorates, the sentence beside it says it. Grey on
+   grey, as the bars of Unraid ---- */
+.ring {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+}
+
+.ring[data-size='48'] {
+  width: 48px;
+  height: 48px;
+}
+
+/* The small ring of the map: no label, the sentence beside it says the share. */
+.ring[data-size='28'] {
+  width: 28px;
+  height: 28px;
+}
+
+.ring > svg,
+.ring-label {
+  grid-area: 1 / 1;
+}
+
+.ring > svg {
+  display: block;
+}
+
+.ring-track {
+  stroke: var(--line);
+}
+
+.ring-arc {
+  stroke: var(--muted);
+}
+
+.ring-label {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+  line-height: 1;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ring-label > .ic {
+  display: block;
+  color: var(--muted);
+}
+
+/* The ring as a bar on the phone: 6 px high, grey on grey. */
+.space-bar {
+  display: block;
+  width: 100%;
+  height: 6px;
+  background: var(--line);
+  border-radius: var(--r-s);
+  overflow: hidden;
+}
+
+.space-bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--muted);
+  border-radius: var(--r-s);
+}
+
+@media (forced-colors: active) {
+  .ring-arc {
+    stroke: CanvasText;
+  }
+
+  .space-bar {
+    border: 1px solid CanvasText;
+  }
+
+  .space-bar-fill {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}
+
+/* ---- Motion (T2.7): only for those who want it ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .fold-chevron > .ic,
+  .more > summary > .ic {
+    transition: transform var(--t-chevron) ease;
+  }
+
+  .fold[open] > .fold-body,
+  .more[open] > :not(summary) {
+    animation: fold-open var(--t-fold) ease;
+  }
+
+  @keyframes fold-open {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}

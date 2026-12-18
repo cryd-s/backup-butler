@@ -1,0 +1,38 @@
+{
+  "Id": "b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8b8",
+  "Created": "2026-04-12T07:30:00.000000000Z",
+  "Name": "/immich-server",
+  "State": { "Status": "running", "Running": true, "Paused": false, "Restarting": false, "ExitCode": 0 },
+  "Mounts": [
+    { "Type": "bind", "Source": "/mnt/user/fotos", "Destination": "/usr/src/app/upload", "Mode": "rw", "RW": true, "Propagation": "rprivate" }
+  ],
+  "HostConfig": {
+    "NetworkMode": "immich_default",
+    "PortBindings": { "2283/tcp": [{ "HostIp": "", "HostPort": "2283" }] },
+    "RestartPolicy": { "Name": "always", "MaximumRetryCount": 0 }
+  },
+  "Config": {
+    "Hostname": "b8b8b8b8b8b8",
+    "Image": "example/immich-server:release",
+    "Env": [
+      "DB_HOSTNAME=database",
+      "DB_USERNAME=immichuser",
+      "DB_DATABASE_NAME=immich",
+      "DB_PASSWORD=ub-test-geheim-1",
+      "UPLOAD_LOCATION=/usr/src/app/upload"
+    ],
+    "Cmd": null,
+    "Entrypoint": ["tini", "--", "/bin/bash", "start.sh"],
+    "ExposedPorts": { "2283/tcp": {} },
+    "Labels": {
+      "com.docker.compose.project": "immich",
+      "com.docker.compose.service": "immich-server",
+      "com.docker.compose.oneoff": "False",
+      "com.docker.compose.config-hash": "0000000000000000000000000000000000000000000000000000000000000001"
+    }
+  },
+  "NetworkSettings": {
+    "Ports": { "2283/tcp": [{ "HostIp": "0.0.0.0", "HostPort": "2283" }] },
+    "IPAddress": ""
+  }
+}

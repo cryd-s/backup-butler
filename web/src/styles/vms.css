@@ -1,0 +1,91 @@
+/* The area VMs: the old mount, the disks of an opened entry, the fields of the waiting time and of the hard switch-off,
+   the question when switching on. The rest of an entry is in docker.css and items.css. Colours only through tokens. */
+
+/* The box about the old mount says what to do (A6.12): the fill of a warning, no line. */
+.vm-legacy {
+  background: var(--warn-tint);
+  border-color: transparent;
+}
+
+.vm-disks {
+  margin-bottom: var(--s12);
+}
+
+.vm-disk-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  margin: 0 0 var(--s8);
+  padding: 0;
+  list-style: none;
+}
+
+/* „vdisk1.img · 100 GB, davon 42 GB belegt · /mnt/…“: file, sizes and path, technical, in the fixed face. */
+.vm-disk-line {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.vm-disk-note {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.vm-disk-note.ov-error {
+  color: var(--error);
+}
+
+/* What the app does not back up, and NVRAM and TPM: quiet lines. */
+.vm-disk-grey {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+.vm-disk-hostdev {
+  margin: 0;
+}
+
+.vm-wait-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s8);
+}
+
+.vm-force {
+  margin-bottom: var(--s12);
+}
+
+/* The switch with its words beside it; the line is 36 px high on the PC as .sw-row (the switch keeps its click area of
+   44 px from controls.css), 44 px on a phone. */
+.vm-force-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s10);
+  min-height: 36px;
+}
+
+@media (pointer: coarse), (max-width: 699.98px) {
+  .vm-force-head {
+    min-height: 44px;
+  }
+}
+
+.vm-force-label {
+  margin: 0;
+}
+
+.vm-estimate {
+  max-width: 62ch;
+  margin: var(--s8) 0 0;
+}
+
+/* The lines of the question when switching on: one block per target. */
+.vm-confirm-target + .vm-confirm-target {
+  margin-top: var(--s8);
+}

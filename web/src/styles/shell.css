@@ -1,0 +1,160 @@
+/* Frame of the signed-in app in the Unraid look (stage 12, U1): a low black bar with logo and name, the four pages in
+   small capitals (the current one with an orange strip under its word) and „Abmelden" as an ordinary button; under the
+   whole bar the line red → orange. Below it the page, at most --page-max wide and centred. Below 700 px the pages move
+   into a line of their own across the whole width and wrap. The bar does not stick. */
+
+.shell {
+  min-height: 100vh;
+}
+
+/* Brand: the logo and the name. Also on the setup and login pages. */
+.shell-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--s10);
+  font-family: var(--font-display);
+  font-size: var(--fs-name);
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+
+.shell-brand-logo {
+  display: block;
+  flex-shrink: 0;
+}
+
+/* Top bar: its content as wide as the page's, with the page's side margin; about 48 px high on the PC. */
+.top {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--s24);
+  padding: var(--s4) max(var(--page-side), calc((100% - var(--page-max)) / 2 + var(--page-side))) 6px;
+  background: var(--bg);
+}
+
+/* The signature of the look: 2 px red → orange under the whole bar. */
+.top::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--brand-red), var(--accent));
+  content: '';
+}
+
+.top-nav {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.top-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A page of the navigation: a word in small capitals; the current page bright, with a strip of 2 px under its word. */
+.top-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 var(--s12);
+  color: var(--muted);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+
+.top-link:hover {
+  color: var(--text);
+}
+
+.top-link[aria-current='page'] {
+  color: var(--text);
+}
+
+.top-link[aria-current='page']::after {
+  position: absolute;
+  right: var(--s12);
+  bottom: 6px;
+  left: var(--s12);
+  height: 2px;
+  background: var(--accent);
+  content: '';
+}
+
+.top-logout {
+  margin-left: auto;
+}
+
+/* Page */
+.shell-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--s16);
+  align-content: start;
+  min-width: 0;
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--s24) var(--page-side) var(--s48);
+}
+
+/* Demo hint: information, not a state, so no state colour; as wide as the page's content. */
+.shell-demo {
+  width: min(calc(100% - 2 * var(--page-side)), calc(var(--page-max) - 2 * var(--page-side)));
+  margin: var(--s12) auto 0;
+  padding: var(--s6) var(--s12);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+/* Heading and sentence of the pages. */
+.shell-title {
+  margin: 0 0 var(--s10);
+  font-size: var(--fs-h1);
+  line-height: var(--lh-h1);
+}
+
+.shell-text {
+  margin: 0;
+  color: var(--muted);
+}
+
+.shell-text + .shell-text {
+  margin-top: var(--s4);
+}
+
+@media (max-width: 699.98px) {
+  /* A narrow gap (Etappe 14): with the longer name, logo, name and „Abmelden" still share the first line at 320 px. */
+  .top {
+    gap: 0 var(--s8);
+  }
+
+  /* Logo and „Abmelden" in the first line, the pages under them across the whole width; they wrap, 44 px to tap. */
+  .top-nav {
+    order: 3;
+    flex-basis: 100%;
+  }
+
+  .top-links {
+    margin: 0 calc(var(--s12) * -1);
+  }
+
+  .top-link {
+    min-height: 44px;
+  }
+}

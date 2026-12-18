@@ -1,0 +1,88 @@
+{
+  "probe": 16,
+  "platform": "linux",
+  "restic": "0.20.0",
+  "cases": [
+    {
+      "overwrite": "never",
+      "exitCode": 0,
+      "errors": [],
+      "errorsOnStderr": false,
+      "items": [
+        "unchanged /a.txt",
+        "unchanged /b",
+        "restored /Verträge/a.pdf",
+        "restored /Verträge/alt.txt",
+        "restored /c/inner.txt",
+        "restored /Verträge",
+        "restored /c"
+      ],
+      "summary": {
+        "kind": "summary",
+        "summary": {
+          "filesRestored": 5,
+          "filesSkipped": 2,
+          "bytesRestored": 42,
+          "bytesSkipped": 29,
+          "totalBytes": 42
+        }
+      },
+      "other": [],
+      "outsideChanged": [],
+      "outsideContent": {
+        "ordner/alt.txt": "aussen",
+        "datei.txt": "aussen"
+      },
+      "after": {
+        "Verträge": "dir",
+        "a.txt": "link",
+        "b": "dir",
+        "c": "dir"
+      }
+    },
+    {
+      "overwrite": "if-changed",
+      "exitCode": 1,
+      "errors": [
+        {
+          "item": "/b",
+          "message": "remove <tmp>/p16-if-changed/b: directory not empty"
+        }
+      ],
+      "errorsOnStderr": true,
+      "items": [
+        "restored /Verträge/alt.txt",
+        "restored /a.txt",
+        "restored /Verträge/a.pdf",
+        "restored /c/inner.txt",
+        "restored /b",
+        "restored /Verträge",
+        "restored /c"
+      ],
+      "summary": {
+        "kind": "summary",
+        "summary": {
+          "filesRestored": 7,
+          "filesSkipped": 0,
+          "bytesRestored": 71,
+          "bytesSkipped": 0,
+          "totalBytes": 71
+        }
+      },
+      "other": [
+        "{\"message_type\":\"exit_error\",\"code\":1,\"message\":\"Fatal: There were 1 errors\"}"
+      ],
+      "outsideChanged": [],
+      "outsideContent": {
+        "ordner/alt.txt": "aussen",
+        "datei.txt": "aussen"
+      },
+      "after": {
+        "Verträge": "dir",
+        "a.txt": "file",
+        "b": "dir",
+        "c": "dir"
+      }
+    }
+  ]
+}

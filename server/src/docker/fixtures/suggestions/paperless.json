@@ -1,0 +1,38 @@
+{
+  "Id": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+  "Created": "2026-02-01T18:20:00.000000000Z",
+  "Name": "/Paperless",
+  "State": { "Status": "running", "Running": true, "Paused": false, "Restarting": false, "ExitCode": 0 },
+  "Mounts": [
+    { "Type": "bind", "Source": "/mnt/user/appdata/paperless/data", "Destination": "/usr/src/paperless/data", "Mode": "rw", "RW": true, "Propagation": "rprivate" },
+    { "Type": "bind", "Source": "/mnt/user/dokumente", "Destination": "/usr/src/paperless/media", "Mode": "rw", "RW": true, "Propagation": "rprivate" }
+  ],
+  "HostConfig": {
+    "NetworkMode": "bridge",
+    "PortBindings": { "8000/tcp": [{ "HostIp": "", "HostPort": "8000" }] },
+    "RestartPolicy": { "Name": "no", "MaximumRetryCount": 0 }
+  },
+  "Config": {
+    "Hostname": "c3c3c3c3c3c3",
+    "Image": "example/paperless-ngx:latest",
+    "Env": [
+      "USERMAP_UID=99",
+      "USERMAP_GID=100",
+      "PAPERLESS_REDIS=redis://redis:6379",
+      "PAPERLESS_DBHOST=postgres",
+      "PAPERLESS_DBNAME=pldb",
+      "PAPERLESS_DBPASS=ub-test-geheim-1",
+      "PAPERLESS_SECRET_KEY=ub-test-geheim-1",
+      "PAPERLESS_TIME_ZONE=Europe/Berlin",
+      "PAPERLESS_OCR_LANGUAGE=deu"
+    ],
+    "Cmd": ["/usr/local/bin/paperless_cmd.sh"],
+    "Entrypoint": ["/sbin/docker-entrypoint.sh"],
+    "ExposedPorts": { "8000/tcp": {} },
+    "Labels": { "net.unraid.docker.managed": "dockerman" }
+  },
+  "NetworkSettings": {
+    "Ports": { "8000/tcp": [{ "HostIp": "0.0.0.0", "HostPort": "8000" }] },
+    "IPAddress": "172.17.0.4"
+  }
+}

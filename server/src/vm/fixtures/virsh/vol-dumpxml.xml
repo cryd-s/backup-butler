@@ -1,0 +1,22 @@
+<volume type='file'>
+  <name>4e1b7c2a-9d3f-4a6e-8b5c-1f2e3d4c5b6a_VARS-pure-efi-tpm.fd</name>
+  <key>/etc/libvirt/qemu/nvram/4e1b7c2a-9d3f-4a6e-8b5c-1f2e3d4c5b6a_VARS-pure-efi-tpm.fd</key>
+  <capacity unit='bytes'>540672</capacity>
+  <allocation unit='bytes'>540672</allocation>
+  <physical unit='bytes'>540672</physical>
+  <target>
+    <path>/etc/libvirt/qemu/nvram/4e1b7c2a-9d3f-4a6e-8b5c-1f2e3d4c5b6a_VARS-pure-efi-tpm.fd</path>
+    <format type='raw'/>
+    <permissions>
+      <mode>0644</mode>
+      <owner>0</owner>
+      <group>0</group>
+    </permissions>
+    <timestamps>
+      <atime>1764806400.123456789</atime>
+      <mtime>1764806400.123456789</mtime>
+      <ctime>1764806400.123456789</ctime>
+    </timestamps>
+  </target>
+</volume>
+

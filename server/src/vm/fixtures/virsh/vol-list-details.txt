@@ -1,0 +1,4 @@
+ 4e1b7c2a-9d3f-4a6e-8b5c-1f2e3d4c5b6a_VARS-pure-efi-tpm.fd   /etc/libvirt/qemu/nvram/4e1b7c2a-9d3f-4a6e-8b5c-1f2e3d4c5b6a_VARS-pure-efi-tpm.fd   file   528.00 KiB   528.00 KiB
+ alte Kopie.fd                                               /etc/libvirt/qemu/nvram/alte Kopie.fd                                               file   128.00 KiB   128.00 KiB
+ ablage                                                      /etc/libvirt/qemu/nvram/ablage                                                      dir    4.00 KiB     4.00 KiB
+

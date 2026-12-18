@@ -1,0 +1,67 @@
+/* The narrow pages: setting up the account, signing in, setting up the backup (design A7 „Erstes Einrichten,
+   Anmelden"). No top bar: one column at most 520 px wide (470 px of text), in the middle, 48 px from the top. In the Unraid look (stage 12,
+   U2b) the column is a tile as the login box of Unraid: the logo with „Backup" as its title over a line across the tile,
+   then the heading, the sentence, the fields, the big main button. The fields, the title, the sentences and the button
+   they share with other pages stand in controls.css (auth-panel, auth-title, auth-field, auth-label, auth-input,
+   auth-hint, auth-error, auth-intro, auth-button). Colours only through tokens.css. */
+
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: var(--s48) var(--s16) var(--s32);
+}
+
+/* The tile; --auth-pad is its padding, which the line under the brand reaches across. */
+.auth-page .auth-panel {
+  --auth-pad: var(--s24);
+  max-width: 520px;
+  padding: var(--auth-pad);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+}
+
+/* The brand as the title of the tile, with the line of a tile's title under it across the whole tile. */
+.auth-brand {
+  margin: calc(-1 * var(--s8)) calc(-1 * var(--auth-pad, 0px)) var(--s18);
+  padding: 0 var(--auth-pad, 0px) var(--s14);
+  border-bottom: 1px solid var(--line);
+}
+
+.auth-page .auth-title {
+  margin-bottom: var(--s8);
+}
+
+/* The heading straight above the first field (signing in) needs room too. */
+.auth-page .auth-title + .auth-field {
+  margin-top: var(--s16);
+}
+
+.auth-page .auth-intro {
+  max-width: 62ch;
+  margin-bottom: var(--s18);
+}
+
+/* The big main button: as sb-btn sb-btn-main sb-btn-big; the sentence above it keeps its room. */
+.auth-page .auth-button {
+  margin-top: var(--s18);
+}
+
+/* Etappe 14: the two language buttons side by side. */
+.auth-page .auth-lang {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s8);
+}
+
+@media (max-width: 699.98px) {
+  .auth-page {
+    padding-top: var(--s24);
+  }
+
+  .auth-page .auth-panel {
+    --auth-pad: var(--s16);
+  }
+}

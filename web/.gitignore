@@ -1,0 +1,2 @@
+# The page of the program for the PC, built by `npm run build:program` (the app's dist/ is ignored at the root).
+dist-program/

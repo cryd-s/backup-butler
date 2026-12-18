@@ -1,0 +1,249 @@
+import type { AreaKind, BulkPlan, BulkRequest, BulkResponse } from '@api';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ApiFailure } from '../api.ts';
+import { useSession } from '../session.tsx';
+import { t } from '../strings.ts';
+import { BulkConfirm } from './BulkConfirm.tsx';
+import { BulkTargetsDialog } from './BulkTargetsDialog.tsx';
+import { bulkDoneText, bulkFailureText, namesOf, sendBulk, withNames } from './bulk.ts';
+import type { BulkEntry } from './bulk.ts';
+import type { ItemProps } from './Item.tsx';
+import { reloadOverview } from './overviewParts.tsx';
+// The quiet button (setup-backup.css), the bar and the ticks (overview.css).
+import '../styles/setup-backup.css';
+import '../styles/overview.css';
+
+/** What an area holds of the selection: whether it is on, and the keys picked (only those it still lists count). */
+export interface BulkSelection {
+  selecting: boolean;
+  setSelecting(next: boolean): void;
+  /** The entries picked, as the area lists them now: a key that has left the list no longer counts. */
+  picked: BulkEntry[];
+  isPicked(key: string): boolean;
+  toggle(key: string, on: boolean): void;
+  setAll(on: boolean): void;
+}
+
+/**
+ * The selection of one area. It lives in the area, which the reload of the overview does not draw anew, so it survives
+ * the reload; it is held by key (id of a folder, name of a container, UUID of a VM), never by position.
+ */
+export function useBulkSelection(entries: BulkEntry[]): BulkSelection {
+  const [selecting, setSelecting] = useState(false);
+  const [keys, setKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const picked = useMemo(() => entries.filter((entry) => keys.has(entry.key)), [entries, keys]);
+  return {
+    selecting,
+    setSelecting(next) {
+      setSelecting(next);
+      if (!next) setKeys(new Set());
+    },
+    picked,
+    isPicked: (key) => keys.has(key),
+    toggle(key, on) {
+      setKeys((previous) => {
+        const next = new Set(previous);
+        if (on) next.add(key);
+        else next.delete(key);
+        return next;
+      });
+    },
+    setAll(on) {
+      setKeys(on ? new Set(entries.map((entry) => entry.key)) : new Set());
+    },
+  };
+}
+
+/**
+ * What an entry of the list gets for the selection (Design 8.1): nothing outside the selection; inside it the tick „<Name>
+ * auswählen“ (it stands inside the entry's own list item, see `Item`), or `'gap'` for an entry that cannot be picked
+ * („diese App“, „Nicht mehr vorhanden“, a VM made only for a while), which keeps the room of the tick free.
+ */
+export function pickOf(selection: BulkSelection, entry: BulkEntry | null): ItemProps['pick'] {
+  if (!selection.selecting) return undefined;
+  if (entry === null) return 'gap';
+  return { name: entry.name, checked: selection.isPicked(entry.key), onChange: (on) => selection.toggle(entry.key, on) };
+}
+
+/**
+ * Above the list of an area: „Mehrere auswählen“; then „Alle auswählen“, the count, „Einschalten“, „Ausschalten“,
+ * „Ziele …“ and „Fertig“. Switching on and off send at once; the one question of the server (BulkConfirm) comes before
+ * anything is stopped or shut down, and „Abbrechen“ there changes nothing. The sentence of the outcome stands above the
+ * list (`role="status"`). Without an entry to pick there is nothing.
+ */
+export function BulkBar(props: { kind: AreaKind; entries: BulkEntry[]; selection: BulkSelection }) {
+  const { kind, entries, selection } = props;
+  const texts = t.bulk;
+  const client = useQueryClient();
+  const { refresh } = useSession();
+  const [status, setStatus] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState<{
+    title: string;
+    confirmLabel: string;
+    request: BulkRequest;
+    plan: BulkPlan;
+    names: ReadonlyMap<string, string>;
+  } | null>(null);
+  const [choosing, setChoosing] = useState(false);
+  const allRef = useRef<HTMLInputElement>(null);
+  const picked = selection.picked;
+  // What the dialogs of „Ziele …“ show when the list has run empty meanwhile: the entries as they were picked.
+  const lastPicked = useRef(picked);
+  if (picked.length > 0) lastPicked.current = picked;
+  const dialogEntries = picked.length > 0 ? picked : lastPicked.current;
+  const all = entries.length > 0 && picked.length === entries.length;
+  const some = picked.length > 0 && !all;
+  const none = picked.length === 0;
+
+  useEffect(() => {
+    if (allRef.current !== null) allRef.current.indeterminate = some;
+  }, [some]);
+
+  // The list ran empty (no access to Docker, entries gone): an open question, an open window and the sentence of the
+  // result stay; only the buttons of the bar go.
+  const empty = entries.length === 0;
+  if (empty && status === null && error === null && asking === null && !choosing) return null;
+
+  function reload(): void {
+    reloadOverview(client);
+    void client.invalidateQueries({ queryKey: ['targets'] });
+  }
+
+  function done(response: BulkResponse): void {
+    setAsking(null);
+    setChoosing(false);
+    setStatus(bulkDoneText(response));
+    reload();
+  }
+
+  async function run(enabled: boolean): Promise<void> {
+    if (busy || none) return;
+    setError(null);
+    setStatus(null);
+    setBusy(true);
+    const request: BulkRequest = { changes: picked.map((entry) => ({ entry: entry.ref, enabled })) };
+    const names = namesOf(picked);
+    try {
+      const outcome = await sendBulk(request);
+      if (outcome.kind === 'ask') {
+        const what = texts.count(picked.length, kind);
+        setAsking({ title: enabled ? texts.onTitle(what) : what, confirmLabel: enabled ? texts.on : texts.off, request, plan: outcome.plan, names });
+      } else {
+        done(withNames(outcome.response, names));
+      }
+    } catch (caught) {
+      const failure = caught instanceof ApiFailure ? caught : new ApiFailure(0, 'unknown');
+      // The session has ended: loading it again brings the login page.
+      if (failure.code === 'not_logged_in') void refresh();
+      setError(bulkFailureText(failure).text);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Locked while nothing is picked or it sends, yet focusable (aria-disabled). */
+  const locked = none || busy ? true : undefined;
+
+  return (
+    <div className="bulk-bar">
+      <p className="bulk-status" role="status">
+        {status}
+      </p>
+      {empty ? null : !selection.selecting ? (
+        <button
+          type="button"
+          className="sb-btn sb-btn-quiet bulk-start"
+          onClick={() => {
+            setStatus(null);
+            setError(null);
+            selection.setSelecting(true);
+          }}
+        >
+          {texts.select}
+        </button>
+      ) : (
+        <div className="bulk-controls">
+          <div className="bulk-line">
+            <label className="bulk-all">
+              <input
+                ref={allRef}
+                type="checkbox"
+                className="bulk-box-all"
+                checked={all}
+                onChange={() => selection.setAll(!all)}
+              />
+              <span>{texts.selectAll}</span>
+            </label>
+            <span className="bulk-count" aria-live="polite">
+              {texts.selected(picked.length)}
+            </span>
+          </div>
+          <div className="bulk-actions">
+            <button type="button" className="sb-btn sb-btn-quiet" aria-disabled={locked} onClick={() => void run(true)}>
+              {texts.on}
+            </button>
+            <button type="button" className="sb-btn sb-btn-quiet" aria-disabled={locked} onClick={() => void run(false)}>
+              {texts.off}
+            </button>
+            <button
+              type="button"
+              className="sb-btn sb-btn-quiet"
+              aria-disabled={locked}
+              onClick={() => {
+                if (busy || none) return;
+                setError(null);
+                setStatus(null);
+                setChoosing(true);
+              }}
+            >
+              {texts.targets}
+            </button>
+            <button
+              type="button"
+              className="sb-btn sb-btn-quiet bulk-finish"
+              onClick={() => {
+                setStatus(null);
+                setError(null);
+                selection.setSelecting(false);
+              }}
+            >
+              {texts.done}
+            </button>
+          </div>
+        </div>
+      )}
+      {error !== null && (
+        <p className="ov-error" role="alert">
+          {error}
+        </p>
+      )}
+      {choosing && (
+        <BulkTargetsDialog
+          kind={kind}
+          what={texts.count(dialogEntries.length, kind)}
+          entries={dialogEntries}
+          onDone={done}
+          onClose={() => setChoosing(false)}
+        />
+      )}
+      {asking !== null && (
+        <BulkConfirm
+          title={asking.title}
+          confirmLabel={asking.confirmLabel}
+          request={asking.request}
+          plan={asking.plan}
+          names={asking.names}
+          onDone={done}
+          onOutdated={(text) => {
+            setAsking(null);
+            setError(text);
+          }}
+          onClose={() => setAsking(null)}
+        />
+      )}
+    </div>
+  );
+}

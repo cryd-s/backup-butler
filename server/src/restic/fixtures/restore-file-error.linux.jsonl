@@ -1,0 +1,7 @@
+{"message_type":"verbose_status","action":"restored","item":"/frei.txt","size":4}
+{"message_type":"verbose_status","action":"restored","item":"/gesperrt/a.txt","size":1}
+{"message_type":"verbose_status","action":"restored","item":"/gesperrt","size":0}
+{"message_type":"summary","total_files":3,"files_restored":3,"total_bytes":5,"bytes_restored":5}
+{"message_type":"error","error":{"message":"chmod <tmp>/zurueck/gesperrt/a.txt: no such file or directory"},"during":"restore","item":"/gesperrt/a.txt"}
+{"message_type":"error","error":{"message":"lchown <tmp>/zurueck/gesperrt/a.txt: no such file or directory"},"during":"restore","item":"/gesperrt/a.txt"}
+{"message_type":"exit_error","code":1,"message":"Fatal: There were 2 errors"}

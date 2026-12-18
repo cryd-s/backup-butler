@@ -1,0 +1,69 @@
+[
+    {
+        "children": [
+            {
+                "name": "file",
+                "info": {
+                    "children": [
+                    ],
+                    "virtual-size": 12800,
+                    "filename": "over-abs.qcow2",
+                    "format": "file",
+                    "actual-size": 12800
+                }
+            }
+        ],
+        "backing-filename-format": "qcow2",
+        "virtual-size": 1048576,
+        "filename": "over-abs.qcow2",
+        "cluster-size": 4096,
+        "format": "qcow2",
+        "actual-size": 12800,
+        "format-specific": {
+            "type": "qcow2",
+            "data": {
+                "compat": "1.1",
+                "compression-type": "zlib",
+                "lazy-refcounts": false,
+                "refcount-bits": 16,
+                "corrupt": false,
+                "extended-l2": false
+            }
+        },
+        "full-backing-filename": "base.qcow2",
+        "backing-filename": "base.qcow2",
+        "dirty-flag": false
+    },
+    {
+        "children": [
+            {
+                "name": "file",
+                "info": {
+                    "children": [
+                    ],
+                    "virtual-size": 12800,
+                    "filename": "base.qcow2",
+                    "format": "file",
+                    "actual-size": 12800
+                }
+            }
+        ],
+        "virtual-size": 1048576,
+        "filename": "base.qcow2",
+        "cluster-size": 4096,
+        "format": "qcow2",
+        "actual-size": 12800,
+        "format-specific": {
+            "type": "qcow2",
+            "data": {
+                "compat": "1.1",
+                "compression-type": "zlib",
+                "lazy-refcounts": false,
+                "refcount-bits": 16,
+                "corrupt": false,
+                "extended-l2": false
+            }
+        },
+        "dirty-flag": false
+    }
+]

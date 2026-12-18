@@ -1,0 +1,1 @@
+{"message_type":"exit_error","code":10,"message":"Fatal: repository does not exist: unable to open config file: GetFileAttributesEx /mnt/disk1/fehlt/config: Das System kann den angegebenen Pfad nicht finden.\nIs there a repository at the following location?\n/mnt/disk1/fehlt"}

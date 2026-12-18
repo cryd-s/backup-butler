@@ -1,0 +1,563 @@
+/* The sign-in at Google (GoogleSignIn) and the way to the Google access (GoogleWay, GooglePicture, the page GoogleSetup,
+   T6; GoogleAccess is its compact form). */
+
+/* The code he types at Google's page: in a dark box like a field, the fixed face spaced wide, each character clear,
+   whole on one line where it fits. */
+.gs-code {
+  display: inline-block;
+  max-width: 100%;
+  margin: var(--s4) 0 var(--s12);
+  padding: var(--s4) var(--s10);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--r-s);
+  font-family: var(--font-mono);
+  font-size: var(--fs-h2);
+  font-weight: 700;
+  letter-spacing: .12em;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+/* Google's page, as an address to open or to type on another device. */
+.gs-link {
+  margin: var(--s4) 0 var(--s12);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+}
+
+.gs-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s8);
+  margin-top: var(--s8);
+}
+
+/* The line „Eingetragen: …": the focus lands there after saving and removing, so that it is read out. */
+.st-google-line:focus {
+  outline: none;
+}
+
+/* ---- The page „Google Drive verbinden" ---- */
+.gw-page {
+  display: grid;
+  gap: var(--s16);
+  min-width: 0;
+}
+
+.gw-head {
+  display: grid;
+  gap: var(--s8);
+}
+
+/* „Zurück zu den Zielen": a quiet link with its arrow, its edge flush with the heading; 32 px on the PC, 44 px to tap. */
+.gw-back {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s6);
+  min-height: 32px;
+  margin-left: calc(-1 * var(--s8));
+  padding: 0 var(--s10) 0 var(--s8);
+  border-radius: var(--r-m);
+  color: var(--muted);
+  font-size: var(--fs-small);
+  text-decoration: none;
+}
+
+.gw-back:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+@media (pointer: coarse), (max-width: 699.98px) {
+  .gw-back {
+    min-height: 44px;
+  }
+}
+
+/* As high as the title of every page. */
+.gw-h1 {
+  margin: 0;
+  font-size: var(--fs-h1);
+  line-height: var(--lh-h1);
+}
+
+.gw-lead {
+  max-width: 80ch;
+  margin: 0;
+  color: var(--muted);
+}
+
+/* The region „Google-Zugang" (P9) and the compact way: one block below the other. */
+.gw {
+  display: grid;
+  gap: var(--s16);
+  min-width: 0;
+}
+
+.gw-compact {
+  gap: var(--s12);
+}
+
+.gw-compact > .auth-hint {
+  margin: 0;
+}
+
+/* The box „Eingetragen: …" with „Ersetzen" and „Entfernen". */
+.gw-stored {
+  display: grid;
+  gap: var(--s8);
+  padding: var(--card-pad);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+}
+
+/* „Eingetragen: <Client-ID>": the line names a client id, so it stands in the fixed face. */
+.gw-line {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.gw-note {
+  margin: 0;
+  color: var(--muted);
+}
+
+.gw-stored > .auth-error,
+.gw-stored > .gs-actions {
+  margin: var(--s4) 0 0;
+}
+
+/* The steps again, while an access is stored. */
+.gw-again > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s8);
+  min-height: 32px;
+  color: var(--link);
+  list-style: none;
+  cursor: pointer;
+}
+
+@media (pointer: coarse), (max-width: 699.98px) {
+  .gw-again > summary {
+    min-height: 44px;
+  }
+}
+
+.gw-again > summary::-webkit-details-marker {
+  display: none;
+}
+
+.gw-again > summary > .ic {
+  transform: rotate(-90deg);
+}
+
+.gw-again[open] > summary > .ic {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gw-again > summary > .ic {
+    transition: transform var(--t-chevron) ease;
+  }
+}
+
+.gw-again > .gw-track {
+  margin-top: var(--s12);
+}
+
+.gw-again > .gw-step {
+  margin-top: var(--s16);
+}
+
+/* ---- The track: four stations, a line between the circles (T6.2) ---- */
+.gw-track {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gw-station {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--s8);
+}
+
+/* From the square before to this one, a hairline with a little air at both ends. */
+.gw-station + .gw-station::before {
+  content: '';
+  position: absolute;
+  top: 15px;
+  left: calc(-50% + 22px);
+  right: calc(50% + 22px);
+  border-top: 1px solid var(--line);
+}
+
+/* A station: a small square with its number in the fixed face (32 px on the PC, 44 px to tap). Still to do: a hairline;
+   done: the check in the colour of „in Ordnung" and a frame in it; the current one: orange (the chosen, rule 1). */
+.gw-stop {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  background: var(--bg);
+  color: var(--muted);
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-s);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.gw-station[data-state='done'] > .gw-stop {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+
+.gw-station[data-state='current'] > .gw-stop {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+}
+
+.gw-station[data-state='todo'] > .gw-stop:hover,
+.gw-station[data-state='done'] > .gw-stop:hover {
+  background: var(--panel-2);
+}
+
+/* The name of a station: a small label in capitals. */
+.gw-name {
+  max-width: 160px;
+  color: var(--muted);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  text-align: center;
+}
+
+.gw-station[data-state='current'] > .gw-name {
+  color: var(--text);
+}
+
+@media (pointer: coarse), (max-width: 699.98px) {
+  .gw-stop {
+    width: 44px;
+    height: 44px;
+  }
+
+  .gw-station + .gw-station::before {
+    top: 21px;
+    left: calc(-50% + 28px);
+    right: calc(50% + 28px);
+  }
+}
+
+/* ---- One step: the sketch on the left, what to do on the right (T6.1, T6.5) ---- */
+.gw-step {
+  display: grid;
+  gap: var(--s16);
+  min-width: 0;
+}
+
+.gw-step-page {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(var(--s16), 2.5vw, var(--s24));
+  align-items: start;
+  padding: var(--card-pad);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+}
+
+.gw-figure {
+  display: grid;
+  gap: var(--s10);
+  min-width: 0;
+}
+
+.gp {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.gw-changes {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.gw-body {
+  display: grid;
+  gap: var(--s12);
+  align-content: start;
+  min-width: 0;
+}
+
+.gw-title {
+  display: grid;
+  gap: var(--s4);
+}
+
+/* On the page the title of the step is the title of the tile: a line under it. */
+.gw-step-page .gw-title {
+  padding-bottom: var(--s8);
+  border-bottom: 1px solid var(--line);
+}
+
+/* „Schritt 1 von 4": a small label in capitals. */
+.gw-of {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.gw-heading {
+  margin: 0;
+}
+
+.gw-step-page .gw-heading {
+  font-size: var(--fs-h2);
+  line-height: var(--lh-h2);
+  letter-spacing: .06em;
+}
+
+.gw-compact .gw-heading {
+  font-size: var(--fs-name);
+  line-height: var(--lh-name);
+}
+
+/* The clicks, numbered as the marks of the sketch (the sketch keeps its round marks; here a small square). */
+.gw-clicks {
+  display: grid;
+  gap: var(--s8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gw-clicks > li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s10);
+}
+
+.gw-num {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 1px;
+  background: var(--accent);
+  color: var(--on-accent);
+  border-radius: var(--r-s);
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* „Zum Kopieren": the value in a field of its own, the button beside it; the text may be marked by hand. */
+.gw-copy {
+  display: grid;
+  gap: var(--s6);
+}
+
+/* „Zum Kopieren": a small label in capitals. */
+.gw-copy-label {
+  color: var(--muted);
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: 700;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.gs-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8);
+}
+
+.gs-value {
+  flex: 1 1 14em;
+  min-width: 0;
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  padding: var(--s4) var(--s10);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-bottom-color: var(--field-line);
+  border-radius: var(--r-s);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+@media (pointer: coarse), (max-width: 699.98px) {
+  .gs-value {
+    min-height: 44px;
+  }
+}
+
+/* A hint of the step: a note with a quiet edge on the left. */
+.gw-hint {
+  margin: 0;
+  padding: var(--s8) var(--s12);
+  background: var(--panel-2);
+  border-left: 3px solid var(--field-line);
+  border-radius: var(--r-s);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.gw-open {
+  margin: 0;
+}
+
+/* The form of the last step. */
+.gw-form {
+  display: grid;
+  gap: var(--s12);
+}
+
+.gw-form > .gs-actions,
+.gw-form > .auth-error {
+  margin: 0;
+}
+
+.gw-read {
+  margin: 0;
+}
+
+/* The file field: the real input stays in the label (focus and keyboard), unseen. */
+.gs-file {
+  position: relative;
+  cursor: pointer;
+}
+
+.gs-file:focus-within {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.gs-file-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.gs-choose {
+  align-items: center;
+}
+
+.gs-by-hand {
+  min-height: 32px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--link);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+@media (pointer: coarse), (max-width: 699.98px) {
+  .gs-by-hand {
+    min-height: 44px;
+  }
+}
+
+/* The two values of the access are typed in the fixed face, as the line that shows them later. */
+.gw-form .auth-input {
+  font-family: var(--font-mono);
+}
+
+/* „Zurück" and „Weiter" under a line. */
+.gw-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s8);
+  padding-top: var(--s12);
+  border-top: 1px solid var(--line);
+}
+
+.gw-next {
+  margin-left: auto;
+}
+
+.gw-status {
+  margin: 0;
+}
+
+/* After saving: the next step and its button. */
+.gw-saved {
+  display: grid;
+  justify-items: start;
+  gap: var(--s12);
+}
+
+.gw-saved > p {
+  margin: 0;
+}
+
+.gw-go {
+  white-space: normal;
+}
+
+/* Phone: one column, no sketch (and so no sentence about it), the names of the stations only for screen readers (their buttons say them). */
+@media (max-width: 699.98px) {
+  /* The compact track in the dialog: a grid of four columns of 44 px (U1). It was built for seven circles that wrapped,
+     four in the first row and three below; the four steps now fill exactly one row. */
+  .gw-compact .gw-track {
+    display: grid;
+    grid-template-columns: repeat(4, 44px);
+    justify-content: space-between;
+    row-gap: var(--s12);
+  }
+
+  .gw-compact .gw-station + .gw-station::before {
+    content: none;
+  }
+
+  .gw-step-page {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .gw-figure {
+    display: none;
+  }
+
+  .gw-name {
+    display: none;
+  }
+}

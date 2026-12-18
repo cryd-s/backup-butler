@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Guide
+    url: https://github.com/cryd-s/backup-butler#readme
+    about: First steps, restoring, and what to do when the server is gone. / Erste Schritte, Wiederherstellen und der Notfall.

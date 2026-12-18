@@ -1,0 +1,6 @@
+1190 1077 0:62 / / rw,relatime - btrfs /dev/loop2 rw,ssd,space_cache=v2,subvolid=1450,subvol=/btrfs/subvolumes/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+1191 1190 0:65 / /proc rw,nosuid,nodev,noexec,relatime - proc proc rw
+1195 1190 0:25 /mnt/user/appdata/ub /config rw,noatime - shfs shfs rw,user_id=0,group_id=0
+1196 1190 0:62 /var/lib/docker/containers/fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210/resolv.conf /etc/resolv.conf rw,relatime - btrfs /dev/loop2 rw,ssd,space_cache=v2,subvolid=5,subvol=/
+1197 1190 0:62 /var/lib/docker/containers/fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210/hostname /etc/hostname rw,relatime - btrfs /dev/loop2 rw,ssd,space_cache=v2,subvolid=5,subvol=/
+1198 1190 0:62 /var/lib/docker/containers/fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210/hosts /etc/hosts rw,relatime - btrfs /dev/loop2 rw,ssd,space_cache=v2,subvolid=5,subvol=/

@@ -1,0 +1,28 @@
+{
+  "Id": "ebebebebebebebebebebebebebebebebebebebebebebebebebebebebebebebeb",
+  "Created": "2026-06-01T10:00:00.000000000Z",
+  "Name": "/unraid-backup",
+  "State": { "Status": "running", "Running": true, "Paused": false, "Restarting": false, "ExitCode": 0 },
+  "Mounts": [
+    { "Type": "bind", "Source": "/mnt/user/appdata/unraid-backup", "Destination": "/config", "Mode": "rw", "RW": true, "Propagation": "rprivate" },
+    { "Type": "bind", "Source": "/var/run/docker.sock", "Destination": "/var/run/docker.sock", "Mode": "rw", "RW": true, "Propagation": "rprivate" }
+  ],
+  "HostConfig": {
+    "NetworkMode": "bridge",
+    "PortBindings": { "8080/tcp": [{ "HostIp": "", "HostPort": "8099" }] },
+    "RestartPolicy": { "Name": "no", "MaximumRetryCount": 0 }
+  },
+  "Config": {
+    "Hostname": "ebebebebebeb",
+    "Image": "example/unraid-backup:latest",
+    "Env": ["HOST_HOSTNAME=tower", "BACKUP_DB=mariadb", "TZ=Europe/Berlin"],
+    "Cmd": ["node", "server/dist/main.js", "--db", "MariaDB"],
+    "Entrypoint": null,
+    "ExposedPorts": { "8080/tcp": {} },
+    "Labels": { "net.unraid.docker.managed": "dockerman" }
+  },
+  "NetworkSettings": {
+    "Ports": { "8080/tcp": [{ "HostIp": "0.0.0.0", "HostPort": "8099" }] },
+    "IPAddress": "172.17.0.9"
+  }
+}

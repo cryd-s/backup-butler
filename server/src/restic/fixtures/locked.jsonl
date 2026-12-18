@@ -1,0 +1,1 @@
+{"message_type":"exit_error","code":11,"message":"unable to create lock in backend: repository is already locked by PID 2064 on unraid by root (UID 0, GID 0)\nlock was created at 2026-11-28 18:06:06 (1.5591209s ago)\nstorage ID 5f9e9371\nthe `unlock` command can be used to remove stale locks"}

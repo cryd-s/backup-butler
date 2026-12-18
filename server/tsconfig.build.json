@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src"
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts", "src/**/*.test-helper.ts", "src/http/test-helpers.ts", "src/restic/test-binary.ts", "src/rclone/test-binary.ts", "src/rclone/test-sftp.ts", "src/docker/test-docker.ts", "src/rclone/test-samba.ts", "src/rclone/test-serve-sftp.ts", "src/rclone/test-serve-s3.ts"]
+}

@@ -1,0 +1,14 @@
+Id:             5
+Name:           ub-test-vorübergehend
+UUID:           2f8d6b3e-1c4a-4e7b-9d2f-3a4b5c6d7e8f
+OS Type:        hvm
+State:          idle
+CPU(s):         1
+CPU time:       12.0s
+Max memory:     1048576 KiB
+Used memory:    1048576 KiB
+Persistent:     no
+Managed save:   no
+Security model: none
+Security DOI:   0
+

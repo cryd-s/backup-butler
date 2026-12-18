@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.data/
+.superpowers/
+e2e/shots/
+e2e/test-results/
+playwright-report/
+pr-body.md
+*.log

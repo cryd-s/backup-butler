@@ -1,0 +1,25 @@
+<domain type='kvm'>
+  <name>ub-test-network</name>
+  <uuid>3d5f7b9c-6a8e-4c0d-a2e4-9b0c1d2e3f4a</uuid>
+  <memory unit='KiB'>2097152</memory>
+  <vcpu placement='static'>1</vcpu>
+  <os>
+    <type arch='x86_64' machine='pc-q35-9.2'>hvm</type>
+  </os>
+  <devices>
+    <emulator>/usr/local/sbin/qemu</emulator>
+    <disk type='file' device='disk'>
+      <driver name='qemu' type='raw'/>
+      <source file='/mnt/user/domains/ub-test-network/vdisk1.img'/>
+      <target dev='vda' bus='virtio'/>
+    </disk>
+    <disk type='network' device='disk'>
+      <driver name='qemu' type='raw'/>
+      <source protocol='nbd' name='disk1'>
+        <host name='192.168.1.20' port='10809'/>
+      </source>
+      <target dev='vdb' bus='virtio'/>
+    </disk>
+    <graphics type='vnc' port='-1' autoport='yes' passwd='ub-test-geheim-1'/>
+  </devices>
+</domain>

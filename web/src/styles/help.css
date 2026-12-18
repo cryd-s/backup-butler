@@ -1,0 +1,48 @@
+/* Help (design 7.2; in the Unraid look since stage 12, U2a): the nine sections one under the other, each a tile whose
+   title stands over a line, dense. Colours only through tokens.css. */
+
+.hp {
+  display: grid;
+  gap: var(--s12);
+  max-width: 880px;
+}
+
+.hp > .shell-title {
+  margin-bottom: var(--s4);
+}
+
+/* Each section is an anchor (`/hilfe#password`, from the band „Hilfe“): it stops a little below the top when scrolled to. */
+.hp-section {
+  padding: 0 var(--card-pad) var(--card-pad);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  scroll-margin-top: var(--s16);
+}
+
+/* The title of the tile, over a line across its whole width (the Unraid look, rule 5). */
+.hp-heading {
+  margin: 0 calc(-1 * var(--card-pad)) var(--s10);
+  padding: var(--s10) var(--card-pad) var(--s8);
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-h2);
+  line-height: var(--lh-h2);
+  letter-spacing: .06em;
+}
+
+.hp-text {
+  margin: 0;
+  color: var(--text);
+}
+
+.hp-text + .hp-text {
+  margin-top: var(--s8);
+}
+
+/* The last line of the page, under the tiles: whose mark „Unraid“ is, and that the app is not theirs (Etappe 14). */
+.hp-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}

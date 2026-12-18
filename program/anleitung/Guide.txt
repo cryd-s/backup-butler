@@ -1,0 +1,998 @@
+Restore: the guide for an emergency
+===================================
+
+With the “Wiederherstellen” program you restore files, folders, containers and VMs from the
+backups of your server onto a PC with Windows, Mac or Linux. You need neither the server nor
+the app on the server. This guide is for when your server is broken or gone and you are
+sitting at a PC with your USB stick.
+
+The program only reads your backups. It changes nothing there and deletes nothing there.
+
+First read “What you need” and “Starting the program”. After that read only the part for the
+kind of your destination, that is, for the place where your backups are. To find a section, open
+this file in an editor and search for its heading with Ctrl+F.
+
+
+Contents
+--------
+
+- What you need
+- Starting the program, including the window on Windows and the text window
+- Opening a destination, including for each kind of destination:
+    - From the Storage Box
+    - From OneDrive
+    - From Google Drive
+    - From an S3 storage
+    - A folder this PC can see
+    - From the USB drive
+    - From the NAS or PC
+- Restoring files
+- Containers and VMs
+- Downloading
+- Names your PC can’t create
+- Quitting
+- What the program never does
+- When the program says something you don’t understand
+- If you no longer know the backup password
+- In an emergency with the app: a new server
+- If the program doesn’t start
+
+
+What you need
+=============
+
+- The ZIP of the program for your PC, unzipped (how is under “Starting the program”). There
+  are four: “Wiederherstellen-<Version>-windows.zip” for Windows, “…-mac-apple.zip” for a Mac
+  with an Apple processor (M1 and newer), “…-mac-intel.zip” for a Mac with an Intel
+  processor and “…-linux.zip” for Linux on a PC with an Intel or AMD processor (64 bit).
+- The emergency file “backup-notfall.json” from your stick. It tells the program your
+  destinations and fills in almost everything. It holds no password. It also works without
+  it, then you type everything yourself.
+- Your backup password or the printed emergency key. Either one opens your backups.
+- For a Storage Box: the password of the sub-account that you set at Hetzner.
+- For OneDrive: the sign-in of your Microsoft account (address, password and, if you set one
+  up, the second confirmation). The program signs in with Microsoft again.
+- For Google Drive: the sign-in of your Google account. Your project in the Google Cloud
+  Console must still exist.
+- For an S3 storage: the ID and the secret part of the access key that you kept with your
+  emergency key. They aren’t in the emergency file. If you no longer have them, you create a
+  new one at the provider.
+- For a NAS or a PC on your home network: the password of the user that you created there
+  for the app.
+- For a USB drive: just the drive itself.
+
+Copy the ZIP and the emergency file from the stick to the PC before you unzip the ZIP.
+
+If you have a destination in Google Drive, the emergency file holds the client secret of your
+Google access. Keep the stick as safe as the emergency key.
+
+You get a newer version of the program where you got this one. Unzip it into a new folder and
+delete the old folder when the program isn’t running. Every version reads every emergency
+file, and your emergency file stays valid.
+
+Beforehand, while your server is running
+----------------------------------------
+
+If you read this before anything has happened: you download the emergency file in the app.
+Under “Settings” at “Backup password” choose “Show emergency key”, type the password you use
+to sign in to the app and choose “Show”. Below it is “Download emergency file”. Download it
+again when you create or change a destination. Copy the ZIP and the emergency file to a USB
+stick and keep it with the printed emergency key, not at the server. Don’t write the
+emergency key and the passwords on the stick.
+
+
+Starting the program
+====================
+
+On Windows
+----------
+
+1. Before you unzip the ZIP: right-click the ZIP, “Properties”. If there is a checkbox
+   “Unblock” at the bottom, select it and choose “OK”. Then Windows usually doesn’t warn, not
+   even for “Wiederherstellen.cmd”. If there is no such checkbox, you don’t need to do
+   anything. If “Smart App Control” is turned on on your PC, “Unblock” is, as far as is
+   known, the only way: there is then no “Run anyway” button.
+2. Right-click the ZIP, “Extract All …”, “Extract”. Windows creates a folder with its name
+   next to the ZIP, and in it the folder “Wiederherstellen”. The program doesn’t start from
+   inside the ZIP, without unzipping.
+3. Double-click “Wiederherstellen.exe” in the folder “Wiederherstellen”. If Explorer doesn’t
+   show file extensions, the file is called “Wiederherstellen” there, with the logo and the
+   type “Application”.
+4. A window “Restore” opens, dark, with the logo in the title bar. After a moment it says
+   “Where are your backups?”. There is no black text window and no browser.
+
+The warning from Windows: The program comes from the internet and carries no signature that
+Windows knows. If you haven’t selected “Unblock”, Windows usually warns at the first start
+with a blue window “Windows protected your PC”. Choose the link “More info” and then “Run
+anyway”. This is louder than the warning for “Wiederherstellen.cmd”, and it comes back with
+every new version of the program. Which window you get and what it says depends on your
+version of Windows.
+
+If “Wiederherstellen.exe” doesn’t start: Then use “Wiederherstellen.cmd” in the same folder.
+It is the same program, with a black text window and your browser (see “The text window”).
+This helps if your antivirus stops the .exe, if Windows doesn’t start it without “Unblock”,
+or if the window answers with “The restore program could not start.” or “The restore program
+does not respond.” Copy down the message of your antivirus. If it reports malware, start
+neither of the two.
+
+If your PC lacks the part of Windows with which the window shows the page (on Windows 11 it
+is always there, on Windows 10 almost always), the page opens instead in a plain Edge window
+without an address bar; it says nothing about that. If Edge is missing too, it opens in your
+browser, and a small window “Restore” says “Restore is running. The page is open in your
+browser. Keep this window open while you restore; to quit, close it.” It has the buttons
+“Open page again” and “Quit”. “Open page again” opens the page once more in your browser,
+connected to the program, even if the browser didn’t reach it the first time.
+Everything else in this guide applies to the window with the part of Windows that shows the
+page. In the other two cases the program doesn’t ask when you close it, not even during a
+restore: if you close the Edge window or the small window, a restore that is running stops.
+You download files there as in a browser.
+
+On the Mac
+----------
+
+1. Double-click the ZIP in Finder. macOS unzips it into a folder “Wiederherstellen” next to
+   it.
+2. Double-click “Wiederherstellen.command” in this folder. The first time, macOS doesn’t open
+   it and says that Apple can’t check it for malware. Close this message (with “Done” or
+   “OK”, depending on the version), not with “Move to Trash”.
+3. Open “System Settings”, “Privacy & Security” and scroll all the way down. There is a
+   sentence about “Wiederherstellen.command” with the button “Open Anyway”. Choose it,
+   confirm with the password of your Mac and in the next question with “Open”.
+4. The start script then removes the block from the tools that come with the program: node,
+   restic and rclone. If macOS still asks about one of them, do the same there as in step 3.
+5. A Terminal window opens, the text window, and your browser with the page “Where are your
+   backups?”.
+
+The words of macOS may differ a little on your Mac.
+
+On Linux
+--------
+
+Unzip the ZIP with unzip (it keeps the permissions the files need to start) and start the
+program in a terminal. Instead of <Version> put the part from the name of your ZIP:
+
+    unzip Wiederherstellen-<Version>-linux.zip
+    cd Wiederherstellen
+    ./wiederherstellen.sh
+
+The terminal is then the text window; your browser opens with the page “Where are your
+backups?”.
+
+The window on Windows
+---------------------
+
+With “Wiederherstellen.exe” there is no text window and no address to type in: the page is
+in the window “Restore”. The lines that the program otherwise writes in the text window you
+don’t see there. If the program ends unexpectedly, the window shows “The restore program
+ended unexpectedly.” with the last lines. If you always want to read the lines, start
+“Wiederherstellen.cmd”.
+
+If the page says “The program isn’t answering. Choose “Try again”; if that doesn’t help,
+close this window and restart “Wiederherstellen” in its folder.”, do exactly that.
+
+The window itself reports when something is missing or goes wrong:
+
+- “The restore program is missing files. Unzip the ZIP completely again and start
+  “Wiederherstellen” from there.” Unzip the ZIP completely again.
+- “The restore program could not start.” with a few lines and “Instead, start
+  “Wiederherstellen.cmd” in the same folder; there you can see what it reports.”
+- “The restore program does not respond. Instead, start “Wiederherstellen.cmd” in the same
+  folder.”
+- “The restore program ended unexpectedly.” with the last lines and “Start
+  “Wiederherstellen” again.”
+
+The text window
+---------------
+
+This exists only if you start “Wiederherstellen.cmd” (and on the Mac and on Linux). It says
+“Keep this window open while you restore. Close it to quit, also before you shut down or
+restart your PC.” Keep it open. If you close it, the program ends.
+
+Below that it says “If your browser does not open, open this address within the next 10
+minutes:” and an address. Type it into your browser if it didn’t open by itself. It works
+exactly once and for 10 minutes at most; after that you restart the program. Once the page is
+connected, it says “The page is connected. If you closed it, open … in the same browser. If
+you closed the browser completely, start the restore program again.”, with an address in
+place of the dots.
+
+If the page says that the text window shows which error it was, a line with the name of the
+error stands there. Copy it down.
+
+While you browse on the page, the program writes a line after each reading at the
+destination. It begins with “Reading at the destination” and ends with the time in seconds.
+If the page is slow, these lines show how long the destination takes to answer. If you
+report a problem, copy them along.
+
+In the window of “Wiederherstellen.exe” there is no text window. The page says there instead
+that the window doesn’t show which error it was: start “Wiederherstellen.cmd” in the same
+folder and try again there. The text window of the .cmd then shows the line with the name of
+the error.
+
+
+Opening a destination
+=====================
+
+A destination is the place where your backups are. The page asks “Where are your backups?”
+and offers five kinds: “Hetzner Storage Box or SFTP server”, “In a folder this PC can see
+(USB drive, network share)”, “OneDrive”, “Google Drive” and “S3 storage”. One destination is
+open at a time.
+
+With the emergency file
+-----------------------
+
+Choose “Open emergency file …” and the file “backup-notfall.json”. It fills in everything
+except the passwords and chooses the kind of destination itself. If several destinations are
+in it, you choose one at “Which destination?”. If you choose another kind above, the page
+takes the first destination of that kind from the file. If the file names none, it says
+“The emergency file isn’t used for this opening: it names no destination of this kind.”
+
+If the program doesn’t show a destination at “Which destination?” that you had on the server,
+this program is older than the destination. Then take a newer version of the program.
+
+What applies to every kind
+--------------------------
+
+- At “Backup password or emergency key” you type your backup password or the emergency key.
+  You can type the emergency key as it is on the printout, also in lowercase and with spaces
+  instead of the hyphens. If neither fits, it says “The backup password or the emergency key
+  doesn’t match this backup.”
+- If a field is empty, the page sends nothing, marks the field and says, for example,
+  “Check the field “Address”.” The passwords stay in the fields.
+- After “Open” the password fields are empty again; the program got the passwords only for
+  this opening. If the browser asks whether it should save the passwords, choose “Never”.
+- The first time, it says for example “Opening Storage Box … The first time, the program
+  loads the directory of your backups, which can take a few minutes.”, with the name of your
+  destination.
+- “Open another destination” at the top opens another destination in place of the open one.
+  “Cancel” under the form goes back to the open destination, even while an opening is still
+  running.
+
+Never delete, move or open anything by hand in the folder of a destination, on any kind of
+destination. The program needs nothing from you for that; it only reads there.
+
+From the Storage Box
+--------------------
+
+The same applies to another SFTP server.
+
+1. At “Where are your backups?” choose “Hetzner Storage Box or SFTP server”, or open the
+   emergency file and choose your box there.
+2. “Address”, “Port” (23), “User” and “Folder” are there, from the emergency file. Without
+   the file you type them yourself, as they are at Hetzner for your sub-account.
+3. At “Password of the sub-account” type the password of the sub-account that you set at
+   Hetzner, and at “Backup password or emergency key” your backup password or the emergency
+   key.
+4. Choose “Open”.
+
+If the password of the sub-account is wrong, it says “The sign-in was refused. Check the
+user name and password.” If you no longer have it, set a new one in the Hetzner Console. The
+app on the server signs in with its own key and doesn’t notice. Only if it showed “Signing
+in with a key didn’t work with your Storage Box. …” when you created the destination does it
+sign in with the old password and then no longer reaches the box.
+
+With the emergency file the program checks whether the server identifies itself with the key
+from the file and whether the same destination is there as in the file. Otherwise it opens
+nothing and says so, for example “The server identifies itself with a different key than the
+one in the emergency file. Check the address.”
+
+Without the emergency file the program takes the key that the server presents the first time
+you connect. After opening it shows a sentence that begins with “Connected without an
+emergency file.” and below it a fingerprint that begins with SHA256:. That means: without the
+file the program doesn’t know whether your box is really answering there. If a stranger’s
+computer on the network posed as your box, it would get the password of the sub-account. Use
+the file whenever you have it. Without the file the program also needs the tool ssh-keyscan
+of your system (on Windows 11 it is usually included); if it is missing, the page says so
+and doesn’t open the box.
+
+In the box the program does only one thing at a time. While a restore from the box is
+running, you can’t click through, search or download there. Then it says, for example,
+“Another access of the program is running in Storage Box right now (such as a download or a
+restore). Try again when it is finished.” Afterwards choose “Try again”. Restoring everything
+takes as long as downloading it over your internet connection takes.
+
+From OneDrive
+-------------
+
+1. At “Where are your backups?” choose “OneDrive”. With the emergency file you choose your
+   destination in OneDrive at “Which destination?”; the program then sets “OneDrive” itself.
+2. At “Folder in OneDrive” the folder is already there if it is in the emergency file.
+   Otherwise you type it, without “OneDrive/” in front, for example “Unraid-Backup”.
+3. At “Backup password or emergency key” type your backup password or the emergency key.
+4. Choose “Sign in with Microsoft” and then “Open sign-in page”. Sign in with Microsoft in
+   the new tab, with the account whose OneDrive holds your backups. If Microsoft asks whether
+   “rclone” may access your files, agree. That is a tool that is part of the program.
+5. The tab then shows “Microsoft has handed the sign-in over to the restore program. …”.
+   Close it. On the page of the program it says “Signed in with Microsoft.” If the tab shows
+   an error message of the browser instead, close it anyway: the page of the program says
+   whether the sign-in worked.
+6. Choose “Open”.
+
+The program only reads OneDrive. The emergency file holds no sign-in for OneDrive; that is
+why you sign in again here.
+
+From Google Drive
+-----------------
+
+1. At “Where are your backups?” choose “Google Drive”. With the emergency file you choose
+   your destination in Google Drive at “Which destination?” if the file names several
+   destinations; the program then sets “Google Drive” itself.
+2. With the emergency file “Folder in Google Drive”, “Client ID” and “Client secret” are
+   already there. Without it you type them yourself: client ID and client secret are in the
+   emergency file and in the two values that you kept when you created the Google access.
+3. At “Backup password or emergency key” type your backup password or the emergency key.
+4. Choose “Sign in with Google”. The program shows you the address of a page of Google and a
+   code. Open this page, on this PC or on your phone, and enter the code there. Sign in with
+   the Google account whose Google Drive holds your backups, and allow the access.
+5. As soon as “Signed in with Google.” is there, choose “Open”.
+
+The program only reads Google Drive.
+
+The way through the browser. If the program doesn’t see the folder, or you can’t get on with
+the sign-in, you download the folder in the browser and open it with the program as a
+folder. For that you need only the sign-in of your Google account. Google delivers a large
+folder as several ZIP parts (about 2 GB each). With very large folders, Google’s download as
+a ZIP can fail; then try again.
+
+1. Open https://drive.google.com with the Google account of the backups.
+2. Right-click the folder of your backups. It is the folder that the program shows at
+   “Folder in Google Drive” (“Unraid-Backup” is filled in). Choose the download (at Google
+   “Download”).
+3. Wait until the browser has downloaded all the ZIP parts. For a large backup this takes as
+   long as downloading it over your internet connection takes.
+4. Unzip all the ZIP parts into the same folder, so that a single folder results in which
+   “config”, “data”, “index”, “keys” and “snapshots” are. With “Extract All …” you enter the
+   same folder for each part, for example “Downloads\Google-Backup”.
+5. Start the program and don’t open an emergency file. If you have already opened one, choose
+   “Quit” at the top and start the program again. With the file, the program would take the
+   destination for a folder from the file and say “There is a different destination there
+   than expected. …”.
+6. At “Where are your backups?” choose “In a folder this PC can see (USB drive, network
+   share)”. At “Folder on this PC” type the path of the unzipped folder or choose it with
+   “Choose …”. It is the folder in which “config”, “data”, “index”, “keys” and “snapshots”
+   are directly.
+7. At “Backup password or emergency key” type your backup password or the emergency key and
+   choose “Open”.
+
+Two folders with the same name. If the program says that this Google Drive has “two folders
+with this name”, look into both in the browser at https://drive.google.com. The folder in
+which “config”, “data”, “index”, “keys” and “snapshots” are is the backup. Rename and delete
+nothing there. Download exactly this folder and open it, as in the way through the browser
+above.
+
+From an S3 storage
+------------------
+
+An S3 storage is space on the internet at a provider such as Hetzner (Object Storage),
+Backblaze B2 or Wasabi. The backups are there in a bucket, in a folder in it. You need:
+
+- the address of the storage, the name of the bucket, the folder in it and the region, if
+  your provider gives one. They are in the emergency file, which you can open and read in
+  the editor. Only read it and save nothing. The address is at “host”, the region at
+  “region”, the folder at “path”. The name of the bucket is in the line under the address, at
+  “bucket”. The name is also in the console of your provider.
+- the ID and the secret part of the access key. They aren’t in the emergency file: you kept
+  them with your emergency key. If you no longer have them, you create a new access key at
+  the provider that may read this bucket. The backups stay there as they are.
+- your backup password or the emergency key.
+
+With the program:
+
+1. At “Where are your backups?” choose “S3 storage”. With the emergency file you choose your
+   destination in an S3 storage at “Which destination?”; the program then sets “S3 storage”
+   itself.
+2. With the emergency file “Address of the storage”, “Bucket” and “Folder in the bucket” are
+   already there. Without it you type them yourself. You write the address without “https”
+   in front, as your provider gives it, for example fsn1.your-objectstorage.com at Hetzner in
+   Falkenstein. Under “Advanced” there is “Region”; it may stay empty, the program then takes
+   it from the address.
+3. Type “Access key: ID” and “Access key: secret part”, copied completely and without spaces,
+   and your backup password or the emergency key.
+4. Choose “Open”. The first time this can take a few minutes.
+
+After every “Open” the ID and the secret part are empty again; type them again if you try
+again. The program only reads the S3 storage and never creates anything there.
+
+By hand, with restic alone. This is the way if the program doesn’t start. You need only
+restic (0.20.0 or newer); it is also in the folder “programm” in the folder
+“Wiederherstellen”, and how you get it otherwise is under “If the program doesn’t start”.
+You call the restic in the folder “programm” like this: On Windows you open PowerShell in
+this folder (in Explorer type powershell into the address bar and press Enter) and write
+.\restic instead of restic; on the Mac and on Linux you open the Terminal in this folder and
+write ./restic instead of restic. You don’t need rclone here. Replace the placeholders
+including the angle brackets with your values. You write the address without “https” in
+front; restic uses an encrypted connection.
+
+1. Enter the access key in the window in which you call restic in a moment. It is valid only
+   in this window; if you close it, it is gone. On Windows in PowerShell:
+
+    $env:AWS_ACCESS_KEY_ID = '<ID>'
+    $env:AWS_SECRET_ACCESS_KEY = '<secret part>'
+    $env:AWS_DEFAULT_REGION = '<region>'
+
+   On the Mac and on Linux in the Terminal:
+
+    export AWS_ACCESS_KEY_ID='<ID>'
+    export AWS_SECRET_ACCESS_KEY='<secret part>'
+    export AWS_DEFAULT_REGION='<region>'
+
+   The single quotation marks stay in place. The region is in the emergency file at
+   “region”. If you don’t have it: at Hetzner it is the location in the address (fsn1 for
+   Falkenstein, nbg1 for Nuremberg, hel1 for Helsinki), at Backblaze the part of the address
+   between “s3.” and “.backblazeb2.com”, at Wasabi the part between “s3.” and
+   “.wasabisys.com”. If there is none in the address and your provider gives none, use
+   us-east-1.
+2. List the versions. Instead of <folder> use the folder in the bucket; the filled-in one was
+   unraid-backup:
+
+    restic -r s3:<address>/<bucket>/<folder> snapshots --no-lock
+
+   restic asks for the password of the backup. Enter your backup password or the emergency
+   key, exactly as it is on the printout. While you type, the window shows nothing. Then a
+   table appears: each line is a version, in the column Time it says when it was backed up,
+   in the column Paths which folder it is. The output is in English. If restic says instead,
+   for example, “Access Denied”, the ID or the secret part is wrong, or the access key may
+   not read this bucket. If it says that it can’t find the bucket or the folder, check the
+   spelling of address, bucket and folder.
+3. Restore a version, into a new folder on this PC:
+
+    restic -r s3:<address>/<bucket>/<folder> restore <version> -t "<new folder>" --no-lock
+
+   <version> is the ID from the column ID, <new folder> a folder that doesn’t exist yet.
+   restic creates it. With “--no-lock” restic writes nothing into the bucket, so an access
+   key that may only read is enough. Restoring everything takes as long as downloading it over
+   your internet connection takes, and a provider may charge for the download.
+
+Only at Hetzner: Add the option from this example to every restic command, right after the
+location. This is how the app addresses Hetzner too, because there the name of the bucket is
+in the name of the address. If “bucketLookup” in the emergency file has the value “dns”,
+that is your sign:
+
+    restic -r s3:<address>/<bucket>/<folder> -o s3.bucket-lookup=dns snapshots --no-lock
+
+Never delete, move or open anything by hand in the bucket.
+
+A folder this PC can see
+------------------------
+
+This is how you open a USB drive, a NAS or a PC on your home network, the share of your
+server on the network while it is still running, or a copy of a destination.
+
+At “Where are your backups?” choose “In a folder this PC can see (USB drive, network
+share)”. Type the path at “Folder on this PC” or choose it with “Choose …”. The selection
+shows your user folder and the drives, so a share on the network only if you connected it as
+a network drive. Then “Backup password or emergency key” and “Open”.
+
+With the emergency file it says above where the destination was on the server, for example
+“On the server this destination was at /mnt/user/… Choose the folder where this PC sees it,
+for example the share on the network or the USB drive.” Without the file the destination in
+the program is named like the last part of the path.
+
+You type the share of your server on Windows as \\<server>\<share>, with the name of your
+server and the name of the share.
+
+From the USB drive
+------------------
+
+The backups on a USB drive are read by your PC directly, without access to any service. You
+need the drive, the program and your backup password or the emergency key.
+
+1. If the server is still running, unmount the drive in Unraid under “Unassigned Devices”
+   and only then unplug it.
+2. Plug it into the PC. Windows shows it in Explorer under “This PC” with a drive letter,
+   for example E:. If Windows offers to scan and repair the drive, better leave it unchecked.
+3. Start the program and open the emergency file. At “Which destination?” choose your USB
+   drive. The program sets “In a folder this PC can see (USB drive, network share)” itself
+   and says where the destination was on the server, for example
+   /mnt/disks/<name>/unraid-backup.
+4. At “Folder on this PC” type the folder on the drive, here E:\unraid-backup, or choose it
+   with “Choose …”. Then “Backup password or emergency key” and “Open”. Without an emergency
+   file you choose the kind yourself and proceed in the same way.
+5. Restore what you need and choose “Quit”. The program writes nothing to the drive.
+6. Eject the drive in Windows (“Eject”) before you unplug it.
+
+Never delete, move or open anything by hand in the folder of the destination on the drive.
+
+From the NAS or PC
+------------------
+
+The backups on a NAS or PC on your home network are in a folder of its share. The program
+doesn’t connect to it itself: you connect it on your PC as a network drive and open the
+folder in it. You need the name or the address of the device, the share, the user for the
+app and its password, plus your backup password or the emergency key. Device, share and user
+are in the emergency file; you can open it in the editor and read them there. The password
+isn’t in it.
+
+With the emergency file the program says where the destination was, for example “On the
+server this destination was in the share “backup” on the device “…”, in the folder
+“unraid-backup”. Connect this share on this PC (in Explorer “Map network drive”) and then
+choose the folder.”
+
+1. If the destination is on exactly this PC, you don’t need a network drive: in step 3 take
+   the folder on its disk, for example D:\Backups\unraid-backup.
+2. The network drive: in Explorer, on the left, right-click “This PC”, “Map network drive …”.
+   At “Drive” choose a free letter, for example Z:, and at “Folder” enter \\<device>\<share>,
+   with the device and the share that the program names. Clear the checkbox “Reconnect at
+   sign-in”, select “Connect using different credentials” and choose “Finish”. Windows asks
+   for user name and password: enter the user and the password that the app has at the
+   device. If it doesn’t work with the user alone, write <device>\<user>. Don’t select
+   “Remember my credentials” unless you want to. The words of Windows may differ a little on
+   your PC.
+3. Start the program and open the emergency file. At “Which destination?” choose your NAS.
+   At “Folder on this PC” type the folder on the network drive, for example Z:\unraid-backup,
+   or choose it with “Choose …”. Then “Backup password or emergency key” and “Open”.
+4. Restore what you need and choose “Quit”. Then disconnect the network drive: right-click Z:
+   under “This PC”, “Disconnect”.
+
+As long as the network drive is connected, your PC has the same write access to the
+destination as the app. A mistake here can damage your backups.
+Never delete, move or open anything by hand in the folder of the destination. If Windows says
+when connecting that several connections to the same device with different user names aren’t
+allowed, you are already connected to the device as another user: disconnect that
+connection, or sign out of Windows and back in, and try again. On a Mac or on Linux you
+connect the share with the means of your system and then choose the folder.
+
+
+Restoring files
+===============
+
+In the program you choose at the top at “What” a folder, a container or a VM of your server,
+at “From” the destination and at “Version” the time of the backup. You can click through the
+folders and search. At “What” are all the folders, containers and VMs of which the app has
+written a version to the destination, also one that you removed in the app. How it goes on
+for a container and for a VM is under “Containers and VMs”.
+
+If the open destination holds no version of a folder, a container or a VM, it says “This
+destination holds no version of a folder, a container or a VM. The program shows what the app
+has backed up there; a first upload that never finished leaves no version. With “Open another
+destination” you open a different destination.”
+
+This is how you restore:
+
+1. Select what you need and choose “To another folder …”.
+2. The window says “Choose a folder on this PC, for example Downloads in your user folder.
+   The program creates a new folder in it, named after the folder and the version, such as
+   “Documents (version 2026-11-28 03-12)”, and restores everything into it. Its exact name is
+   shown here afterwards.”
+3. Click your way from “This PC” to it, for example via your user folder (the first entry
+   there) to “Downloads”, and choose “Restore”.
+4. While it runs, it says for example “Restore is running: “Documents” from Storage Box,
+   43%” with “Cancel”. Afterwards it says for example “Done: 3 files restored to
+   C:\Users\…\Downloads\Documents (version 2026-11-28 03-12).”
+
+Under “This PC” you see on Windows your user folder and the drives, on the Mac your user
+folder, the disks under /Volumes and /, on Linux your user folder, what is mounted under
+/media/<you>, /run/media/<you> and /mnt, and /. If a drive doesn’t answer in time, for
+example a sleeping USB drive or a disconnected network drive, it is missing there; close the
+window and open it again.
+
+- The new folder is called “<folder> (version YYYY-MM-DD HH-MM)”, with the time of the
+  version in the clock time of the PC. If the name exists already, the program adds “ 2”,
+  then “ 3” and so on. Characters that Windows doesn’t accept in a name it replaces with “_” in
+  the name of the new folder.
+- The program never overwrites anything on your PC. It always restores into a new folder
+  that it has just created itself.
+- The program doesn’t restore into a folder that is the open destination, lies in it or is
+  marked as a destination, and says so. Nor into a folder that is built like a destination
+  (it contains “config”, “keys”, “snapshots” and “data”), or into one inside it.
+- If the program may not create a new folder in the chosen folder, for example on a
+  write-protected USB stick, on a full drive or in C:\Program Files, it says for example
+  “The program can’t create a folder in E:\: it isn’t allowed to write there, or the drive is
+  read-only or full. Nothing was restored. Choose another folder.”
+- What couldn’t be written or was left out is listed under the result. If more than 20 files
+  couldn’t be written, the first 20 are listed and how many more there were.
+- The program has no log, and when you quit it forgets everything. Write down beforehand what
+  you need of it. If you reload the page, it shows the restore started last in the open
+  destination again; after “Open another destination” not any more.
+- If you cancel, what was already restored stays; the file the program was writing at that
+  moment may be incomplete. If the new folder had already been created, the page names it.
+  Restore it again then.
+- Only one restore runs at a time. While it runs, “Quit” and “Open another destination”
+  don’t work. If you close the text window anyway, the program stops the restore and ends;
+  for what was already restored the same applies as after “Cancel”. If you close the window
+  of “Wiederherstellen.exe” with the part of Windows that shows the page (the cross or
+  Alt+F4), it asks first “The restore is still running. If you close the window, it stops;
+  the new folder may then be incomplete. Close anyway?” With “No” everything stays open.
+- On Linux and on the Mac only your user may open the new folder. If you want others to
+  be able to open it, change its permissions yourself. On Windows it gets the rights that
+  Windows gives a new folder at this place.
+- If you select very many items one by one or items with very long names, the window says
+  there are too many. Then select fewer or the folder above. On Windows the limit is already
+  at a few hundred items selected one by one.
+
+
+Containers and VMs
+==================
+
+At “What” after the folders come the containers, for example “Plex (container)”, and the
+VMs, for example “Windows 11 (VM)”. You restore their files into a new folder on the PC, just
+as with a folder. Nothing runs in Docker or as a VM on the PC because of that: the program
+restores only files. Restoring a whole container or a whole VM and “To the original place”
+don’t exist in the program; only the app on the server can do that.
+
+A container:
+
+- You see its folders, each with its path on the server, and “Description and template”. The
+  description says how the container was set up. The template is its entry for Unraid. It can
+  contain passwords; keep both safe.
+- You can view, search, download and restore each of these parts into a new folder.
+- After that it says “The files of the container are now in this folder. Nothing runs in
+  Docker because of that. To set it up again on an Unraid server, copy the folders back there
+  and create the container again with the template from “Description and template”.”
+
+A VM:
+
+- You see its disk files and “Description”, “Startup settings (NVRAM)” and “TPM state”. You
+  can download the three small parts and restore them into a new folder. They can contain
+  keys of your VM; keep them safe.
+- A disk file you restore only into a new folder. It is as large as the disk of the VM, often
+  100 GB and more, even if little is on it. At the disk file it says “This disk file is …, as
+  large as the disk of the VM. The program first checks whether there is enough free space.”
+  and “A disk file can’t be downloaded, only restored into a folder.”
+- If the space on the drive isn’t enough, it says “There isn’t enough space on this drive:
+  the file needs …, … is free. Choose another drive.” Nothing was created then. Choose a
+  drive with more space.
+- If a drive (such as a network drive) doesn’t tell its free space, the program restores
+  without the check; if it is full, the restore stops in the new folder.
+- The program restores the disk file in such a way that empty parts take up as little space
+  as possible. Whether your PC really saves it isn’t certain. Count on the full size.
+- After that it says “The files of the VM are now in this folder. Nothing runs as a VM
+  because of that. To set it up again on an Unraid server, copy the disk files there and
+  create the VM again with its description. You need NVRAM and TPM state only if the VM
+  started with UEFI or TPM.”
+
+
+Downloading
+===========
+
+With “Download” you download a file as it is, or a folder as a ZIP, into the folder for
+downloads of your browser. In the window of “Wiederherstellen.exe” (with the part of Windows
+that shows the page) the file lands without asking in the “Downloads” folder of Windows, and
+at the top right of the window the list “Downloads” opens, with the file and “Open file”.
+The list opens only while the window is in front: if a download starts while you are working
+in another program, it opens once as soon as you come back to the window. In the other two
+cases your browser or the Edge window downloads the file, as with any web page. Only a disk
+file of a VM can’t be downloaded (see “Containers and VMs”).
+
+On Windows a ZIP carries only names that Windows can create, and the file “Geänderte
+Namen.txt” in it names the changes. On the Mac and on Linux it keeps the names as they are in
+the version.
+
+If a folder is too large for such a ZIP, the download stops: the browser shows it as failed,
+and the text window says “Download failed: For a ZIP for Windows the folder has too many
+items or paths that are too long. Download subfolders one by one, or restore them one by
+one.” Then download subfolders one by one, or restore them one by one with “To another
+folder …”.
+
+If it stops for another reason, the text window says “Download failed:” with the name of the
+error. If it says “WindowsZipError (tar_order)”, read “A \ in the name” below.
+
+In the window of “Wiederherstellen.exe” there is no text window: if the download fails, a
+small window opens with the answer of the program. You see the line with the name of the
+error only if you start “Wiederherstellen.cmd”.
+
+
+Names your PC can’t create
+==========================
+
+The server allows names that Windows or a Mac can’t create. The program leaves them out
+before restoring, restores everything else and names every item it left out under the
+result.
+
+- Two names in the same folder that differ only in upper and lower case, for example
+  “Photo.jpg” and “photo.jpg”: Windows and the Mac treat them as the same name. The program
+  restores one of them and leaves out the other. You get the other one if you select it on
+  its own and choose “To another folder …” again: it then goes into a new folder of its own.
+  Or download the folder: in the ZIP on Windows both come, the later one with a number, for
+  example “photo (2).jpg”.
+- Names that Windows doesn’t accept, only on Windows. These are names with one of these
+  characters: < > : " | ? * \ and names that end in a period or space, names like CON, NUL,
+  COM1 or LPT1 (also with an extension, for example CON.txt) and names that look like a short
+  name of Windows, for example LETTER~1.TXT. You restore such a file on its own with
+  “Download”; the browser gives it a name that Windows accepts. Such a folder, or a folder in
+  which such a name is, you download with “Download” as a ZIP and unzip in Explorer with a
+  right-click, “Extract All …”. In the ZIP every such name carries one that Windows accepts,
+  and “Geänderte Namen.txt” right at the top names the changes.
+- A \ in the name, only on Windows: On Windows the program reads the character \ in a name as
+  the border between folders. So it can neither restore such a file on Windows nor load it
+  properly as a ZIP. In the ZIP it may land in a folder named like the part before the \, for
+  example “Holiday\note.txt” as “note.txt” in the folder “Holiday”, without “Geänderte
+  Namen.txt” naming it correctly; or the download of the folder stops (“Download failed:
+  WindowsZipError (tar_order)” in the text window). Such names come only from programs on
+  Linux or from the Mac. For them use the program on a Mac or on Linux, or download the
+  folder in the app in the browser as soon as your server is running again.
+- Very large folders, only on Windows and on the Mac: The program doesn’t check more than a
+  million items at once before restoring. Then it doesn’t restore the folder and says for
+  example “Photos wasn’t restored: that is more items than the restore program on this PC can
+  check before restoring. Restore less at once, or choose subfolders from it.” Then restore
+  fewer folders at once or their subfolders one by one.
+
+
+Quitting
+========
+
+In the window of “Wiederherstellen.exe”: close the window (the cross or Alt+F4), or choose
+“Quit” at the top. Then the program is quit completely: nothing keeps running, and the
+passwords it remembered for this session are deleted. If a restore is running, the window
+asks first (see “Restoring files”); that applies only to the window with the part of Windows
+that shows the page. In the small window (“Restore is running …”) you quit the program with
+“Quit” or by closing it; you close the tab in your browser yourself.
+
+With “Wiederherstellen.cmd”: choose “Quit” at the top. The page then says “The program has
+quit. You can close this window.” Close the tab. On Windows the text window closes by
+itself; on the Mac and on Linux the text window shows “The restore program has ended. You can
+close this window.”, and you close it. If you close the text window without “Quit”, the
+program ends just the same.
+
+Quit the program before you shut down, restart or sign out of your PC. If it is still open
+then, Windows ends it without cleaning up (see “What the program never does”). The window
+tries to clean up when Windows shuts down; it hasn’t been tested
+whether Windows gives it enough time for that.
+
+
+What the program never does
+===========================
+
+- It never writes to a destination. It only reads there and doesn’t create a lock either.
+- It never overwrites anything on your PC.
+- It doesn’t check whether there is a newer version, and doesn’t download anything. Its
+  version is at the top left of the page.
+- It keeps no password beyond its end. As long as it runs, the passwords and access data of
+  the open destination are in a folder of their own, “ub-wiederherstellen-…”, in the temp
+  folder of your user. When quitting it deletes it; what a crash left behind, it deletes at
+  the next start. If Windows ends the program at shutdown, the folder stays, with your backup
+  password or emergency key and the access to the Storage Box, to your whole OneDrive or to
+  the backups in your Google Drive. Usually the next start of the program deletes it. If it
+  is still there afterwards, delete it yourself when the program isn’t running. For this the
+  window of “Wiederherstellen.exe” creates a second folder, “ub-wiederherstellen-…-fenster”,
+  without passwords, and deletes it when closing.
+
+What stays is its cache: So that a destination opens faster the next time, the program keeps
+a copy of the directory of your backups, encrypted as in the destination and without a
+password. It is on Windows in %LOCALAPPDATA%\unraid-backup-programm, on the Mac in
+~/Library/Caches/unraid-backup-programm and on Linux in ~/.cache/unraid-backup-programm. For
+a large destination it can get large. You can delete the folder when the program isn’t
+running.
+
+Use the program only on a PC that only you use. As long as it runs, another program on the
+same PC (with “Wiederherstellen.cmd”: one you open in the same browser) can read your
+backups through the program, download them and restore them into a new folder on the PC. It
+can’t write to a destination even that way. So quit the program as soon as you are done. On a
+PC with several users, with “Wiederherstellen.cmd” another user can see the address of the
+program in the list of running programs at the start and use it before you; the window of
+“Wiederherstellen.exe” normally passes the address only to itself. In the other two cases
+(see “Starting the program”) your browser gets only an address with a secret part that is
+valid exactly once; whoever doesn’t know it, for example another user of the PC, gets only
+“not found” there.
+
+
+When the program says something you don’t understand
+====================================================
+
+Here are the sentences that are most likely in an emergency, and what you do then.
+
+- “The backup password or the emergency key doesn’t match this backup.” Check what you
+  typed. Take the emergency key from the printout if you aren’t sure about the backup
+  password (see “If you no longer know the backup password”).
+- “The sign-in was refused. Check the user name and password.” At the Storage Box: user or
+  password of the sub-account are wrong (see “From the Storage Box”).
+- “The server identifies itself with a different key than the one in the emergency file.
+  Check the address.” Check the address. Don’t open anything before you know why.
+- “The destination isn’t reachable right now. Check the connection and try again.” Check the
+  internet connection of the PC, the cable of the drive or the network drive and try again.
+- “This folder doesn’t exist, or the program can’t open it.” Check the path. It must be the
+  folder in which “config”, “data”, “index”, “keys” and “snapshots” are directly.
+- “There is a different destination there than expected. …” or “This folder holds a
+  different destination from the one the emergency file names for a folder. …” If the folder
+  is a copy, for example downloaded from Google Drive, choose “Quit” at the top, restart the
+  program and open the folder without the emergency file.
+- “This file isn’t an emergency file of the app.” Take the file “backup-notfall.json”.
+- “This emergency file holds no destination that the program can open.” Take a newer version
+  of the program, or open the destination without the emergency file.
+- “This folder doesn’t exist in this OneDrive. …” Check the folder and whether you signed in
+  with the Microsoft account whose OneDrive holds your backups.
+- “Another program on this PC is using port 53682, which signing in with Microsoft needs,
+  often another rclone. …” Quit the other program or restart the PC.
+- “The program can’t see this folder in this Google Drive. …” or “This Google Drive has two
+  folders with this name that the program can see, …” Read “From Google Drive”, above all the
+  way through the browser.
+- “Google refuses the access. …” Check client ID and client secret and, in the Google Cloud
+  Console, whether the client still exists and the “Google Drive API” is turned on.
+  Otherwise take the way through the browser under “From Google Drive”.
+- “The provider doesn’t know this access key, or the secret part is wrong. Copy both again in
+  full.” or “The provider refuses the access. Check the ID and the secret part (complete,
+  without spaces) and whether the access key may read this bucket.” Type the ID and the
+  secret part again, complete and without spaces. If they are right, the access key may not
+  have the right to read the bucket: create a new one at the provider (see “From an S3
+  storage”).
+- “The storage isn’t answering. Check the address and the internet connection.” Check
+  whether the address is written as your provider gives it, without “https” in front, and
+  whether the PC is online.
+- “There is no backup there.” or “This bucket doesn’t exist at this address. Check its name
+  and whether it is in this location.” At an S3 storage: check the name of the bucket and
+  the folder in it.
+- “This page isn’t connected to the running program. …” or “The program isn’t answering. …”
+  If the text window is still open, choose “Try again”. Otherwise restart the program via
+  “Wiederherstellen” in its folder. In the window of “Wiederherstellen.exe” you choose “Try
+  again”, and if that doesn’t help, you close the window and start “Wiederherstellen.exe”
+  again.
+- “The restore program cannot find its tool for reading backups. …” or “The restore program
+  cannot find its page. …” Unzip the ZIP completely again and start the program from there.
+- A sentence with “The text window of the program shows which error it was.” Look into the
+  text window and copy down the last line with the name of the error. Try again; if that
+  doesn’t help, restart the program.
+- In the window of “Wiederherstellen.exe” a sentence with “This window doesn’t show which
+  error it was” or “This window doesn’t show what went wrong”. Try again. If it fails again,
+  start “Wiederherstellen.cmd” in the same folder and try there: its text window then shows
+  the line with the name of the error. Copy it down.
+
+
+If you no longer know the backup password
+=========================================
+
+Your backups are opened by your backup password or the printed emergency key. If you no
+longer know the backup password, you type the emergency key into the same field “Backup
+password or emergency key”. In the program you may also type it in lowercase and with spaces
+instead of the hyphens.
+
+If you have lost both, nobody can read the backups, not even you and not even this
+program. On the server both were files, and with the server they are gone.
+
+The password with which you sign in to the app on the server is something else. You don’t
+need it here.
+
+
+In an emergency with the app: a new server
+==========================================
+
+Your server is broken, and you have a new one. Then you don’t have to set everything up again
+by hand: the app on the new server reads its settings from your backup when you tell it where
+it is. You don’t need this program for that. Use the program only if you just want to restore
+single files (see “Restoring files”). The same steps are in the app under “Settings” on the page
+“Help” and on a second sheet with the printout of the emergency key.
+
+This is how it goes:
+
+1. You install the app from the “Apps” tab in Unraid, as you did the first time. If you can,
+   give the new server in Unraid the same name as the old one.
+
+2. You create the account: user name and password. The account is new; the app doesn’t need
+   the old password.
+
+3. The app asks: “Set up new” or “Connect an existing backup”. You choose “Connect an
+   existing backup”.
+
+4. You tell it where a backup is, just as when you create a destination: for example the
+   local disk (the folder), the Storage Box (address, user name, password) or OneDrive (you
+   sign in with Microsoft). Plus your backup password or the emergency key from the printout.
+
+5. The app reads the destination and shows you what it found: when the settings are from and
+   which server they come from, and how many folders, containers, VMs and destinations there
+   are. Below that, each destination and whether it can be reached from here.
+
+6. If you typed the backup password, it asks for the emergency key from the printout. If you
+   no longer have it, it makes a new one and shows it to you so you can print it. If you
+   typed the emergency key, it uses it as the backup password too; your old password keeps
+   opening the backups.
+
+7. “Take over”. The app is set up as before, and all items are turned off. Only the
+   notifications stay on, so you hear when something goes wrong. At the top it says what
+   comes next.
+
+8. Under “Restore” you bring back what you need: folders, whole containers, whole VMs.
+
+9. After that you turn the items back on, one after the other. Only then does the app back up
+   again.
+
+If you need your backup password and no longer have it, take the emergency key from the
+printout. If you have lost both, nobody can read the backups.
+
+The app checks your destinations once a month. If it finds damage, it shows it in red and no
+longer cleans up there. Nothing is repaired: add a new destination and back up to it.
+
+
+If the program doesn’t start
+============================
+
+If the program doesn’t start on any PC, you can reach your backups with two tools and a few
+commands. This is the last way; take it only if the program doesn’t work.
+
+The tools are restic (restic 0.20.0 or newer, from
+https://github.com/restic/restic/releases) and, for Storage Box and OneDrive, also rclone
+(from https://rclone.org/downloads/). Both are also already in the folder “programm” in the
+folder “Wiederherstellen”. On Windows you open PowerShell in this folder (in Explorer type
+powershell into the address bar and press Enter) and write .\restic instead of restic and
+.\rclone instead of rclone.
+
+If the app on the server is still running, first set the schedule of this destination there
+under “Settings”, “Destinations” to “Manually only”, and back afterwards. While a run of the
+app to this destination is going, don’t run anything by hand.
+
+Replace the placeholders in the commands including the angle brackets with your values. The
+straight quotation marks stay.
+
+- <folder of the destination>: the folder in which “config”, “data”, “index”, “keys” and
+  “snapshots” are, for example E:\unraid-backup.
+- <version>: the ID of a version from the list that the first command shows. It is at the
+  front in the column ID, for example 4f1c2a9b.
+- <new folder>: a folder that doesn’t exist yet. restic creates it.
+
+restic asks for the password in English. While you type, the window shows nothing. Enter your
+backup password or the emergency key, here exactly as it is on the printout, with capital
+letters and hyphens. The output of restic is in English.
+
+Commands for a folder
+---------------------
+
+This is how you read a folder that the PC sees: a USB drive, a network drive or a folder
+downloaded from Google Drive.
+
+List the versions:
+
+    restic -r "<folder of the destination>" snapshots --no-lock
+
+Each line is a version of a folder. In the column Time it says when it was backed up, in the
+column Paths which folder it is.
+
+Restore a version:
+
+    restic -r "<folder of the destination>" restore <version> --target "<new folder>"
+
+The files are in the new folder with their whole path from the server, so
+/mnt/user/Documents/letter.pdf becomes <new folder>/mnt/user/Documents/letter.pdf. If you
+need only a subfolder, add --include and its whole path from the server, in straight
+quotation marks, for example --include "/mnt/user/Documents/Taxes".
+
+Commands for the Storage Box
+----------------------------
+
+1. Create the access for rclone. On Windows you enter these commands in PowerShell, not in
+   the Command Prompt. The password is in single quotation marks, so that special characters
+   in it trigger nothing:
+
+    rclone config create destination sftp host="<address>" port=23 user="<user>" shell_type=unix
+    rclone config update destination pass='<password of the sub-account>' --obscure
+
+   <address> and <user> are those of the sub-account, as they are in the emergency file.
+   rclone saves the password in its own file, obscured, not encrypted. Where the file is,
+   rclone config file shows. Whoever has this file can get into your box.
+
+2. List the versions. unraid-backup is the folder on the box; if you chose another one, use
+   yours:
+
+    restic -r rclone:destination:unraid-backup snapshots --no-lock
+
+3. Restore a version, into a new folder on this PC:
+
+    restic -r rclone:destination:unraid-backup restore "<version>" --target "<new folder>"
+
+4. Delete the access when you are done:
+
+    rclone config delete destination
+
+Commands for OneDrive
+---------------------
+
+Set up rclone on a PC with a browser: type rclone config, create a new access, choose
+onedrive as the type and sign in with Microsoft in the browser. You choose the name of the
+access yourself. Then:
+
+    restic -r rclone:<name>:<folder in OneDrive> snapshots --no-lock
+
+<name> is the name that you gave in rclone config, <folder in OneDrive> the folder without
+“OneDrive/” in front, for example Unraid-Backup. You restore a version as with the Storage
+Box in step 3, with rclone:<name>:<folder in OneDrive> instead of
+rclone:destination:unraid-backup. Delete the access afterwards with rclone config delete and
+the name: Whoever has the rclone file can get into your whole OneDrive.
+
+Commands for Google Drive
+-------------------------
+
+Download the folder in the browser and unzip it, as under “From Google Drive” at the way
+through the browser. Then it is a folder on this PC, and you use the commands for a folder
+above.
+
+Commands for an S3 storage
+--------------------------
+
+For this you don’t need rclone, only restic. The commands and what they output are under
+“From an S3 storage”, in the part “By hand, with restic alone”.

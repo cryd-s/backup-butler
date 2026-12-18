@@ -1,0 +1,22 @@
+name: Wish
+description: Something is missing or could be easier. / Etwas fehlt oder ginge einfacher.
+title: "Wish: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for trying the beta of Backup Butler. Write in English or in German (Deutsch ist willkommen).
+
+        Never post your backup password or your emergency key. Everything you write here is public.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What do you want to do?
+      description: Say what you want to reach, not how the app should be built. An example from your own server helps.
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today, and what is hard about it?
