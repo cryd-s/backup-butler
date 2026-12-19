@@ -1,5 +1,6 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
+import { PROGRAM_RELEASES_ADDRESS, programDownloadUrl } from '../program-downloads.ts';
 import { t } from '../strings.ts';
 import { Help } from './Help.tsx';
 
@@ -24,7 +25,7 @@ describe('Help', () => {
     // Each paragraph of a section is a paragraph of its own, under its heading.
     for (const [key, section] of Object.entries(t.help.sections)) {
       const box = document.querySelector(`[data-section="${key}"]`)!;
-      expect([...box.querySelectorAll('p')].map((p) => p.textContent)).toEqual(section.paragraphs);
+      expect([...box.querySelectorAll('p.hp-text')].map((p) => p.textContent)).toEqual(section.paragraphs);
     }
     // The nine steps of the emergency are numbered as the design has them.
     const steps = t.help.sections.emergencyServer.paragraphs.filter((p) => /^\d\. /.test(p));
@@ -143,12 +144,25 @@ describe('Help', () => {
     expect(box).not.toHaveTextContent(/öffentlich/);
   });
 
-  it('the section on the PC program says where the program comes from (Etappe 14)', () => {
+  it('the section on the PC program says where the program comes from and offers its downloads (Etappe 19)', () => {
     render(<Help />);
-    const box = document.querySelector('[data-section="emergencyPc"]')!;
-    expect(box).toHaveTextContent('Das Programm bekommst du auf der Projektseite der App bei GitHub unter „Releases“');
-    // No address: the texts are the same in every image, and an address would name whoever publishes it.
-    expect(box).not.toHaveTextContent(/https?:|github\.com/);
+    const box = document.querySelector<HTMLElement>('[data-section="emergencyPc"]')!;
+    expect(box).toHaveTextContent(
+      'über die Downloads am Ende dieses Abschnitts oder auf der Projektseite der App bei GitHub unter „Releases“',
+    );
+    // No address in the texts, which name nobody: the page writes it, once, as the link to all versions.
+    for (const paragraph of box.querySelectorAll('p.hp-text')) expect(paragraph).not.toHaveTextContent(/https?:|github\.com/);
+    const group = within(box).getByRole('group', { name: 'Das Programm für den PC herunterladen' });
+    expect(group).toHaveTextContent(`Alle Versionen: ${PROGRAM_RELEASES_ADDRESS}`);
+    expect(within(group).getByRole('link', { name: 'Windows (öffnet einen neuen Tab)' })).toHaveAttribute(
+      'href',
+      programDownloadUrl('windows'),
+    );
+    // After the paragraphs of the section, and in no other section.
+    const paragraphs = box.querySelectorAll('p.hp-text');
+    const last = paragraphs[paragraphs.length - 1]!;
+    expect(last.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByRole('group', { name: 'Das Programm für den PC herunterladen' })).toHaveLength(1);
   });
 
   it('the last thing on the page is the line on the trademark, outside every section (Etappe 14, R23)', () => {

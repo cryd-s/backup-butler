@@ -1,0 +1,35 @@
+/* The downloads of the restore program for the PC (Etappe 19): a title, one line on what comes, the four systems as
+   quiet buttons side by side (they wrap on a phone), and under them the link to all versions. Colours only through
+   tokens.css. */
+
+.pd {
+  margin-top: var(--s16);
+}
+
+.pd-title {
+  margin: 0;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.pd-text {
+  margin: var(--s4) 0 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+.pd-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s8);
+  margin: var(--s10) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pd-all {
+  margin: var(--s10) 0 0;
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}

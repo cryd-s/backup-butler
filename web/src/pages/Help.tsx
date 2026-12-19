@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { ProgramDownloads } from '../components/ProgramDownloads.tsx';
 import { t } from '../strings.ts';
 import '../styles/shell.css';
 import '../styles/help.css';
@@ -49,6 +50,8 @@ export function Help(): React.JSX.Element {
                 {paragraph}
               </p>
             ))}
+            {/* Etappe 19: the section on the program for the PC ends with its downloads. */}
+            {key === 'emergencyPc' && <ProgramDownloads />}
           </section>
         );
       })}

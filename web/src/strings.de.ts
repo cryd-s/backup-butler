@@ -3241,6 +3241,18 @@ export const de = {
      * The last line of the page (Etappe 14, R23): Lime Technology's naming policy for third-party apps wants this
      * statement in the app as well. The English text is the policy's long form, word for word; this is its translation.
      */
+    /**
+     * Etappe 19: the downloads of the restore program for the PC, one link for each system; at the end of the section
+     * emergencyPc and in „Einstellungen" after the emergency file. `text` takes the released version the links lead to;
+     * after `all` the page writes the address of the project's releases, which is a link (the texts name nobody).
+     */
+    downloads: {
+      title: 'Das Programm für den PC herunterladen',
+      text: (version: string): string =>
+        `Version ${version}, als ZIP von der Projektseite der App, je etwa 90 MB. Entpack das ZIP und lies die Anleitung darin.`,
+      systems: { windows: 'Windows', 'mac-apple': 'Mac mit Apple-Chip', 'mac-intel': 'Mac mit Intel-Chip', linux: 'Linux' },
+      all: 'Alle Versionen:',
+    },
     trademark:
       'Unraid® ist eine eingetragene Marke von Lime Technology, Inc. Diese App steht in keiner Verbindung zu Lime Technology, Inc. und wird von ihr weder empfohlen noch gefördert.',
     sections: {
@@ -3258,8 +3270,9 @@ export const de = {
         title: 'Im Notfall ohne Server: das Programm für den PC',
         paragraphs: [
           'Geht die App selbst nicht mehr, oder willst du nur schnell eine Datei: Das Programm „Wiederherstellen“ für den PC und die Anleitung in seinem ZIP gelten weiter, wie bisher. Es holt Dateien und Ordner auf einen PC mit Windows, Mac oder Linux zurück, ohne die App und ohne den Server.',
-          // Etappe 14: where the program comes from. No address: the texts are the same in every image.
-          'Das Programm bekommst du auf der Projektseite der App bei GitHub unter „Releases“, als ZIP für Windows, Mac oder Linux. Lade es herunter, solange alles läuft, nicht erst im Notfall.',
+          // Etappe 19: where the program comes from. No address here: the texts name nobody; the links and the address
+          // of the project stand under the section (ProgramDownloads, from program-downloads.ts).
+          'Das Programm bekommst du als ZIP für Windows, Mac oder Linux: über die Downloads am Ende dieses Abschnitts oder auf der Projektseite der App bei GitHub unter „Releases“. Lade es herunter, solange alles läuft, nicht erst im Notfall.',
           'Du brauchst dafür das Programm mit seiner Anleitung, dein Backup-Passwort oder den ausgedruckten Notfallschlüssel und am besten die Notfalldatei. Die Notfalldatei sagt dem Programm, wo deine Ziele liegen; du lädst sie unter „Einstellungen“ mit „Notfallschlüssel anzeigen“ herunter. Heb alles zusammen auf, etwa auf einem Stick, und genauso sicher wie den Notfallschlüssel.',
           'Wie du das Programm startest und ein Ziel öffnest, steht in der Anleitung im ZIP. Nutze es auf deinem eigenen PC: Solange es läuft, kann ein anderes Programm auf diesem PC deine Backups lesen.',
         ],

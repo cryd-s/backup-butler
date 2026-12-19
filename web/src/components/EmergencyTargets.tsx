@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { t } from '../strings.ts';
 import '../styles/settings.css';
 import '../styles/setup-backup.css';
+import { ProgramDownloads } from './ProgramDownloads.tsx';
 
 const FILE_NAME = 'backup-notfall.json';
 
@@ -105,6 +106,8 @@ export function EmergencyTargets(props: { targets: EmergencyTarget[]; emergencyF
           <p className="st-emergency-note">{texts.emergencyFileText}</p>
         </div>
       )}
+      {/* Etappe 19: where the targets are, and next to it the program that reads them, also when no file can be made. */}
+      <ProgramDownloads />
     </section>
   );
 }

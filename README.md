@@ -27,7 +27,7 @@ Under the hood it uses [restic](https://restic.net/) for the backups and [rclone
 ## What makes it different
 
 - **Plain language.** Every screen says what it does and what will happen before you click.
-- **Restore without the server.** A restore program for Windows, macOS and Linux reads your backups even when the server is dead. No commands needed. You download it from the [Releases](https://github.com/cryd-s/backup-butler/releases) page of this repository.
+- **Restore without the server.** A restore program for Windows, macOS and Linux reads your backups even when the server is dead. No commands needed. You download it [here](#download-the-restore-program).
 - **Emergency key.** The app creates a second key for your backups and asks you to print it or keep it away from the server. With your backups and either the backup password or this key, you get your data back.
 - **Monthly check.** Once a month the app reads the structure of every backup and a sample of the stored data back from the destination, and tells you if something is damaged.
 - **Notifications** by email (through your own mailbox) and to Home Assistant, for example on your phone: on errors, on warnings, after each backup and as a weekly summary.
@@ -81,7 +81,18 @@ On the page **Restore** you pick a folder, a container or a VM, pick a version a
 If the server is lost, the page **Help** (under **Settings**) and the sheet **In an emergency** list the steps. In short:
 
 - **With a new server:** install the app again and connect one of your destinations with the backup password or the emergency key. After each backup the app stores its own settings, encrypted, in every destination, so the new server gets them back from there. Then restore.
-- **Without a server:** use the restore program on a PC. Download the ZIP for your system from the [Releases](https://github.com/cryd-s/backup-butler/releases) page (`Wiederherstellen-<version>-windows.zip`, `-mac-apple`, `-mac-intel` or `-linux`; the name is German for “restore”), unpack it and read `Guide.txt` inside. It is best to do this once now and keep the program next to your emergency key, for example on a USB stick.
+- **Without a server:** use the restore program on a PC. Download the ZIP for your system (see [Download the restore program](#download-the-restore-program) below), unpack it and read `Guide.txt` inside. It is best to do this once now and keep the program next to your emergency key, for example on a USB stick.
+
+## Download the restore program
+
+The restore program for the PC reads your backups without the app and without the server. Version 1.4.0, one ZIP of about 90 MB for each system:
+
+- [Windows](https://github.com/cryd-s/backup-butler/releases/download/programm-v1.4.0/Wiederherstellen-1.4.0-windows.zip)
+- [Mac with Apple chip](https://github.com/cryd-s/backup-butler/releases/download/programm-v1.4.0/Wiederherstellen-1.4.0-mac-apple.zip)
+- [Mac with Intel chip](https://github.com/cryd-s/backup-butler/releases/download/programm-v1.4.0/Wiederherstellen-1.4.0-mac-intel.zip)
+- [Linux](https://github.com/cryd-s/backup-butler/releases/download/programm-v1.4.0/Wiederherstellen-1.4.0-linux.zip)
+
+Unpack the ZIP and read `Guide.txt` inside. The files are called “Wiederherstellen”, which is German for “restore”. Every version is on the [Releases](https://github.com/cryd-s/backup-butler/releases) page. The app offers the same downloads on its page **Help**, and in **Settings** where you download the emergency file.
 
 ## What the container may reach, and why
 
@@ -220,5 +231,7 @@ This app was written with the help of an AI coding assistant (Claude, made by An
 Die App spricht auch Deutsch: Sie sichert Ordner, Docker-Container und virtuelle Maschinen deines Servers und holt sie wieder zurück. Beim Anlegen des Kontos wählst du die Sprache, später unter „Einstellungen“.
 
 **Beta:** Die App ist neu und bisher nur auf einem Server zu Hause erprobt. Probier eine Wiederherstellung aus, bevor du dich auf sie verlässt. Probleme und Wünsche meldest du als Issue in diesem Repository (https://github.com/cryd-s/backup-butler/issues), gern auf Deutsch. Schreib dort nie dein Backup-Passwort oder deinen Notfallschlüssel hinein.
+
+**Programm zum Wiederherstellen:** Das Programm für den PC liest deine Backups ohne die App und ohne den Server. Die Downloads für Windows, Mac und Linux stehen oben im Abschnitt „Download the restore program“.
 
 **Backups ohne die App lesen:** Die Befehle dafür stehen oben im Abschnitt „Reading backups without the app“. Sie sind in jeder Sprache dieselben.

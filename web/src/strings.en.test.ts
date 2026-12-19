@@ -172,10 +172,26 @@ describe('the Help page in English (Etappe 14)', () => {
     );
   });
 
-  it('says where the program for the PC comes from, without an address', () => {
+  it('says where the program for the PC comes from, without an address (Etappe 19: the downloads are the page’s)', () => {
     const text = help.sections.emergencyPc.paragraphs.join(' ');
-    expect(text).toContain('You get the program on the app’s project page on GitHub, under “Releases”');
+    expect(text).toContain(
+      'from the downloads at the end of this section, or on the app’s project page on GitHub under “Releases”',
+    );
     expect(text).not.toMatch(/https?:|github\.com/);
+  });
+
+  it('names the downloads of the program for the PC (Etappe 19)', () => {
+    expect(help.downloads.title).toBe('Download the restore program for the PC');
+    expect(help.downloads.text('1.2.3')).toBe(
+      'Version 1.2.3, as a ZIP from the app’s project page, about 90 MB each. Unpack the ZIP and read the guide in it.',
+    );
+    expect(help.downloads.systems).toEqual({
+      windows: 'Windows',
+      'mac-apple': 'Mac with Apple chip',
+      'mac-intel': 'Mac with Intel chip',
+      linux: 'Linux',
+    });
+    expect(help.downloads.all).toBe('All versions:');
   });
 });
 

@@ -293,6 +293,19 @@ describe('EmergencyTargets', () => {
     expect(screen.queryByText(STORAGE_BOX_SENTENCE)).not.toBeInTheDocument();
   });
 
+  it('offers the program for the PC after the emergency file, also when no file can be made (Etappe 19)', () => {
+    const targets: EmergencyTarget[] = [{ name: 'Lokale Platte', kind: 'local', path: '/mnt/user/backup' }];
+    const { rerender } = render(<EmergencyTargets targets={targets} emergencyFile={EMERGENCY_FILE} />);
+    const group = screen.getByRole('group', { name: 'Das Programm für den PC herunterladen' });
+    // The four systems and the page of all versions.
+    expect(within(group).getAllByRole('link')).toHaveLength(5);
+    // First where the targets are, then the program that reads them.
+    const button = screen.getByRole('button', { name: 'Notfalldatei herunterladen' });
+    expect(button.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    rerender(<EmergencyTargets targets={targets} emergencyFileUnavailable />);
+    expect(screen.getByRole('group', { name: 'Das Programm für den PC herunterladen' })).toBeInTheDocument();
+  });
+
   it('shows nothing without targets', () => {
     const { container } = render(<EmergencyTargets targets={[]} />);
     expect(container).toBeEmptyDOMElement();

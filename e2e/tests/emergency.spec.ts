@@ -7,6 +7,7 @@ import { expect, test } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
 import type { ConnectFound, Overview, TargetView } from '@api';
 import { formatDate } from '../../web/src/format.ts';
+import { PROGRAM_RELEASES_ADDRESS, PROGRAM_RELEASES_URL, PROGRAM_SYSTEMS, programDownloadUrl } from '../../web/src/program-downloads.ts';
 import { t } from '../../web/src/strings.ts';
 import { keepSettingsOpen } from './settings-open.ts';
 
@@ -315,10 +316,31 @@ test.describe('emergency', () => {
 
     // 5. „Einstellungen" › „Hilfe" opens the page.
     await b.getByRole('navigation').getByRole('link', { name: 'Einstellungen' }).click();
+    // Etappe 19: from here on every request of the page is noted, to see that the help page asks no other site.
+    const asked: string[] = [];
+    const note = (request: { url(): string }): void => {
+      asked.push(request.url());
+    };
+    b.on('request', note);
     await b.getByRole('link', { name: t.settings.bands.helpAll, exact: true }).click();
     await expect(b.getByRole('heading', { name: t.help.title, level: 1 })).toBeVisible();
     expect(new URL(b.url()).pathname).toBe('/hilfe');
     await expect(b.locator('[data-section]')).toHaveCount(Object.keys(t.help.sections).length);
+
+    // Etappe 19: the section on the program for the PC ends with its downloads, one link for each system, to the ZIP of
+    // the released version at the public project. They are links only: nothing is fetched until someone clicks.
+    const downloads = b.locator('[data-section="emergencyPc"]').getByRole('group', { name: t.help.downloads.title });
+    await expect(downloads).toBeVisible();
+    for (const system of PROGRAM_SYSTEMS) {
+      const link = downloads.getByRole('link', { name: t.help.downloads.systems[system], exact: false });
+      await expect(link).toHaveAttribute('href', programDownloadUrl(system));
+      await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+      await expect(link).toHaveAttribute('target', '_blank');
+    }
+    await expect(downloads.getByRole('link', { name: PROGRAM_RELEASES_ADDRESS, exact: false })).toHaveAttribute('href', PROGRAM_RELEASES_URL);
+    b.off('request', note);
+    const home = new URL(b.url()).host;
+    expect(asked.filter((url) => /^https?:/.test(url) && new URL(url).host !== home)).toEqual([]);
 
     // Reading the target for „Wiederherstellen" wrote nothing there either.
     expect(await inTarget()).toEqual(before);

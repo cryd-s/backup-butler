@@ -112,6 +112,13 @@ export const programPart: Pick<Texts, 'program' | 'help' | 'vms'> = {
   },
   help: {
     title: 'Help',
+    downloads: {
+      title: 'Download the restore program for the PC',
+      text: (version: string): string =>
+        `Version ${version}, as a ZIP from the app’s project page, about 90 MB each. Unpack the ZIP and read the guide in it.`,
+      systems: { windows: 'Windows', 'mac-apple': 'Mac with Apple chip', 'mac-intel': 'Mac with Intel chip', linux: 'Linux' },
+      all: 'All versions:',
+    },
     // The long form of Lime Technology's naming policy for third-party apps, word for word (Etappe 14, R23).
     trademark:
       'Unraid® is a registered trademark of Lime Technology, Inc. This application is not affiliated with, endorsed, or sponsored by Lime Technology, Inc.',
@@ -130,7 +137,7 @@ export const programPart: Pick<Texts, 'program' | 'help' | 'vms'> = {
         title: 'In an emergency without a server: the program for the PC',
         paragraphs: [
           'If the app itself no longer works, or you just want a file quickly: the “Wiederherstellen” program for the PC and the guide in its ZIP still work, as before. It restores files and folders to a PC with Windows, Mac or Linux, without the app and without the server.',
-          'You get the program on the app’s project page on GitHub, under “Releases”, as a ZIP for Windows, Mac or Linux. Download it while everything works, not only in an emergency.',
+          'You get the program as a ZIP for Windows, Mac or Linux: from the downloads at the end of this section, or on the app’s project page on GitHub under “Releases”. Download it while everything works, not only in an emergency.',
           'You need the program with its guide, your backup password or the printed emergency key, and ideally the emergency file. The emergency file tells the program where your destinations are; you download it under “Settings” with “Show emergency key”. Keep everything together, for example on a USB stick, and as safe as the emergency key.',
           'How to start the program and open a destination is in the guide in the ZIP. Use it on your own PC: as long as it runs, another program on this PC can read your backups.',
         ],
