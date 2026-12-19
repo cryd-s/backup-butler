@@ -34,6 +34,10 @@ const PUBLIC_ROUTES = new Set([
   'POST /api/setup/account',
   'POST /api/login',
   'POST /api/logout',
+  // Home Assistant asks with its own key (the route checks it), and the integration's download needs nothing.
+  'GET /api/ha/status',
+  'GET /api/ha/integration.zip',
+  'GET /api/ha/integration.tar.gz',
 ]);
 
 /** The session token from the cookie, or null when it is missing or malformed. */

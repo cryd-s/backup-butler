@@ -352,6 +352,62 @@ export const settingsPart: Pick<Texts, 'settings'> = {
       catchUpText:
         'If the server was off at the scheduled time, the app catches up the backup two minutes after it starts. This happens once, even if several times were missed.',
     },
+    /** The part "Home Assistant" (Etappe 20): three numbered steps, from the code to the card. */
+    ha: {
+      title: 'Home Assistant',
+      line: 'Show the backup status in Home Assistant',
+      intro:
+        'See in Home Assistant what is backed up where, when the last backup ran and whether everything is fine. There is an integration for this, with a ready-made card for your dashboard. It only reads: Home Assistant can’t start, change or delete anything here.',
+      newTab: '(opens a new tab)',
+      copy: 'Copy',
+      copied: 'Copied',
+      install: {
+        title: 'Install the integration in Home Assistant',
+        marketplace: {
+          title: 'From the Marketplace',
+          text: 'From Home Assistant 2026.11: open the integration in the Marketplace of Home Assistant and install it. Home Assistant then asks for the connection code: paste it there.',
+          button: 'Open in the Marketplace',
+          missing: 'If the Marketplace can’t find it, add it there with this address:',
+          addressLabel: 'Address of the integration',
+        },
+        command: {
+          title: 'With a command',
+          text: 'For older versions: paste this command into the terminal of Home Assistant (the “Terminal & SSH” app). It fetches the integration from this app.',
+          label: 'Command',
+        },
+        manual: {
+          title: 'By hand',
+          text: 'Or download it as a ZIP and unpack the folder “backup_butler” into “config/custom_components” in Home Assistant.',
+          button: 'Download ZIP',
+        },
+        /** Under the two older ways: they need a restart and the setup by hand. */
+        older: {
+          text: 'After the command or unpacking: restart Home Assistant (“Settings” › “System” › “Restart”), then open the setup and paste the connection code there.',
+          setUp: 'Set up in Home Assistant',
+        },
+        version: (version: string) => `This app delivers version ${version} of the integration.`,
+      },
+      connect: {
+        title: 'Create connection code',
+        text: 'The code connects Home Assistant with this app. It is shown only once: copy it right away.',
+        create: 'Create connection code',
+        codeLabel: 'Connection code',
+        otherAddress: (origin: string) =>
+          `The code contains the address ${origin}. If Home Assistant can’t reach the app there, you can enter a different one, for example the IP address of your server.`,
+        createdAt: (date: string) => `Connection code created on ${date}.`,
+        lastUsed: (date: string, time: string) => `Home Assistant last asked on ${date} at ${time}.`,
+        neverUsed: 'Home Assistant hasn’t asked yet.',
+        renew: 'Create new code',
+        renewAsk: 'The previous code will stop working. Home Assistant will ask you for the new one.',
+        disconnect: 'Disconnect',
+        disconnectAsk: 'Home Assistant will then receive no more data from this app.',
+        cancel: 'Cancel',
+      },
+      card: {
+        title: 'Card in the dashboard',
+        text: 'Open your dashboard in Home Assistant, choose “Add card” and search for “Backup Butler”. If the card is missing there, reload the page of Home Assistant once.',
+      },
+    },
     /** The part "Notifications" with its two cards and dialogs (Etappe 6, Design 10.3, 11 and 17). */
     notify: {
       title: 'Notifications',

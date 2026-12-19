@@ -1,0 +1,120 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Backup Butler",
+        "description": "In the Backup Butler app, open \"Settings\", go to \"Home Assistant\" and choose \"Create connection code\". Paste the code here.",
+        "data": {
+          "code": "Connection code"
+        }
+      },
+      "address": {
+        "title": "Other address",
+        "description": "Home Assistant could not reach the app at {url}. Enter the address under which Home Assistant can reach it, for example with the IP address of the server.",
+        "data": {
+          "url": "Address"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Connect again",
+        "description": "The app no longer accepts the connection code. In the settings of the app, under \"Home Assistant\", choose \"Create new code\" and paste the new code here.",
+        "data": {
+          "code": "Connection code"
+        }
+      },
+      "reconfigure": {
+        "title": "Change the address",
+        "description": "The address under which Home Assistant reaches the app.",
+        "data": {
+          "url": "Address"
+        }
+      }
+    },
+    "error": {
+      "invalid_code": "This is not a connection code. Copy it again from the settings of the app.",
+      "invalid_url": "This is not an address. It starts with http:// or https://.",
+      "invalid_auth": "The app does not accept this connection code. Create a new one in the app.",
+      "cannot_connect": "The app cannot be reached at this address.",
+      "unsupported": "The answer does not come from Backup Butler, or the app is too old or too new for this integration."
+    },
+    "abort": {
+      "already_configured": "This app is already connected.",
+      "wrong_app": "This is another Backup Butler than the one connected here.",
+      "reauth_successful": "The new connection code works.",
+      "reconfigure_successful": "The address is changed."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Status",
+        "state": {
+          "ok": "Everything backed up",
+          "warning": "Attention",
+          "problem": "Error",
+          "waiting": "Not everything backed up yet",
+          "idle": "Nothing backed up yet"
+        }
+      },
+      "last_backup": {
+        "name": "Last backup"
+      },
+      "next_backup": {
+        "name": "Next backup"
+      },
+      "protected": {
+        "name": "Protected data"
+      },
+      "destination_status": {
+        "name": "Status",
+        "state": {
+          "ok": "OK",
+          "warning": "Attention",
+          "problem": "Error",
+          "waiting": "Waiting for the first backup"
+        }
+      },
+      "destination_free": {
+        "name": "Free space"
+      },
+      "destination_used": {
+        "name": "Used space"
+      },
+      "destination_last_backup": {
+        "name": "Last backup"
+      },
+      "entry_status": {
+        "name": "{name} status",
+        "state": {
+          "ok": "Backed up",
+          "warning": "Attention",
+          "problem": "Error",
+          "waiting": "Waiting for the first backup",
+          "off": "Off"
+        }
+      },
+      "entry_last_backup": {
+        "name": "{name} last backup"
+      }
+    },
+    "binary_sensor": {
+      "problem": {
+        "name": "Problem"
+      },
+      "running": {
+        "name": "Running"
+      }
+    }
+  },
+  "exceptions": {
+    "invalid_auth": {
+      "message": "The app no longer accepts the connection code."
+    },
+    "cannot_connect": {
+      "message": "The app cannot be reached."
+    },
+    "unsupported": {
+      "message": "The answer does not come from a supported Backup Butler."
+    }
+  }
+}

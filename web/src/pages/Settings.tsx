@@ -54,6 +54,7 @@ import { GoogleSignIn } from '../components/GoogleSignIn.tsx';
 import { KeyPutBackForm } from '../components/KeyPutBackForm.tsx';
 import { KeyRevealForm } from '../components/KeyRevealForm.tsx';
 import { MicrosoftSignIn, oneDriveErrorText } from '../components/MicrosoftSignIn.tsx';
+import { HomeAssistantPart } from '../components/HomeAssistantPart.tsx';
 import { NotifyPart } from '../components/NotifyPart.tsx';
 import { OneDriveTargetForm } from '../components/OneDriveTargetForm.tsx';
 import { RemoteTargetForm } from '../components/RemoteTargetForm.tsx';
@@ -80,7 +81,7 @@ const failureOf = (caught: unknown) => (caught instanceof ApiFailure ? caught : 
 
 /** The six bands of the page in their order (T5.2); each id is the anchor that opens it. */
 const LANG_CHOICES: readonly Lang[] = ['de', 'en'];
-const BANDS = ['ziele', 'zeitplan', 'benachrichtigungen', 'sicherheit', 'konto', 'hilfe'] as const;
+const BANDS = ['ziele', 'zeitplan', 'benachrichtigungen', 'home-assistant', 'sicherheit', 'konto', 'hilfe'] as const;
 type BandId = (typeof BANDS)[number];
 const isBand = (id: string): id is BandId => (BANDS as readonly string[]).includes(id);
 
@@ -2426,6 +2427,19 @@ export function Settings(props: { reloadPage?: () => void } = {}) {
           onToggle={(open) => parts.set(['benachrichtigungen'], open)}
         >
           <NotifyPart />
+        </Fold>
+        <Fold
+          id="home-assistant"
+          variant="band"
+          level={2}
+          icon="server"
+          title={t.settings.ha.title}
+          line={t.settings.ha.line}
+          attention={null}
+          open={parts.isOpen('home-assistant')}
+          onToggle={(open) => parts.set(['home-assistant'], open)}
+        >
+          <HomeAssistantPart />
         </Fold>
         <Fold
           id="sicherheit"

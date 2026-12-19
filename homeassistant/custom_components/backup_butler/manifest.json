@@ -1,0 +1,13 @@
+{
+  "domain": "backup_butler",
+  "name": "Backup Butler",
+  "codeowners": ["@cryd-s"],
+  "config_flow": true,
+  "dependencies": ["http", "frontend"],
+  "documentation": "https://github.com/cryd-s/backup-butler-homeassistant",
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/cryd-s/backup-butler/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

@@ -1,0 +1,55 @@
+{
+  "api": 1,
+  "app": { "id": "5f2b6c0e9d3a47b18c4e7a1f0b2d6e93", "name": "Backup Butler", "version": "0.1.0+abc1234", "server": "Tower", "language": "de" },
+  "health": "warning",
+  "reasons": [
+    { "level": "warning", "text": "Fotos ist seit 3 Tagen nicht in OneDrive gesichert." }
+  ],
+  "lastBackupAt": "2026-12-19T02:12:40.000Z",
+  "nextBackupAt": "2026-12-19T20:00:00.000Z",
+  "nextBackupDestination": "OneDrive",
+  "protectedBytes": 1320000000000,
+  "running": { "entry": "Plex", "destination": "USB-Platte", "percent": 42 },
+  "entries": [
+    {
+      "id": "item-dokumente", "kind": "folders", "name": "Dokumente", "enabled": true, "level": "ok",
+      "sizeBytes": 48200000000, "lastBackupAt": "2026-12-19T02:12:40.000Z",
+      "copies": [
+        { "destinationId": "dest-storagebox", "destination": "Storage Box", "state": "ok", "level": "ok", "lastSuccessAt": "2026-12-19T02:12:40.000Z", "nextDueAt": "2026-12-20T02:00:00.000Z" },
+        { "destinationId": "dest-onedrive", "destination": "OneDrive", "state": "ok", "level": "ok", "lastSuccessAt": "2026-12-18T20:05:10.000Z", "nextDueAt": "2026-12-19T20:00:00.000Z" }
+      ]
+    },
+    {
+      "id": "item-fotos", "kind": "folders", "name": "Fotos", "enabled": true, "level": "warning",
+      "sizeBytes": 910000000000, "lastBackupAt": "2026-12-19T02:10:03.000Z",
+      "copies": [
+        { "destinationId": "dest-storagebox", "destination": "Storage Box", "state": "ok", "level": "ok", "lastSuccessAt": "2026-12-19T02:10:03.000Z", "nextDueAt": "2026-12-20T02:00:00.000Z" },
+        { "destinationId": "dest-onedrive", "destination": "OneDrive", "state": "overdue", "level": "warning", "lastSuccessAt": "2026-12-16T20:04:00.000Z", "nextDueAt": "2026-12-19T20:00:00.000Z" }
+      ]
+    },
+    {
+      "id": "item-plex", "kind": "docker", "name": "Plex", "enabled": true, "level": "ok",
+      "sizeBytes": 21500000000, "lastBackupAt": "2026-12-18T03:30:00.000Z",
+      "copies": [
+        { "destinationId": "dest-usb", "destination": "USB-Platte", "state": "ok", "level": "ok", "lastSuccessAt": "2026-12-18T03:30:00.000Z", "nextDueAt": "2026-12-19T03:30:00.000Z" }
+      ]
+    },
+    {
+      "id": "item-kometa", "kind": "docker", "name": "Kometa", "enabled": true, "level": "waiting",
+      "sizeBytes": null, "lastBackupAt": null,
+      "copies": [
+        { "destinationId": "dest-usb", "destination": "USB-Platte", "state": "waiting", "level": "waiting", "lastSuccessAt": null, "nextDueAt": "2026-12-19T03:30:00.000Z" }
+      ]
+    },
+    {
+      "id": "item-vm", "kind": "vms", "name": "Linux-VM", "enabled": false, "level": "off",
+      "sizeBytes": 64000000000, "lastBackupAt": "2026-11-30T01:00:00.000Z",
+      "copies": []
+    }
+  ],
+  "destinations": [
+    { "id": "dest-storagebox", "name": "Storage Box", "kind": "storagebox", "level": "ok", "usedBytes": 612000000000, "freeBytes": 388000000000, "totalBytes": 1000000000000, "lastSuccessAt": "2026-12-19T02:12:40.000Z", "nextDueAt": "2026-12-20T02:00:00.000Z", "entryCount": 2 },
+    { "id": "dest-onedrive", "name": "OneDrive", "kind": "onedrive", "level": "warning", "usedBytes": 210000000000, "freeBytes": 814000000000, "totalBytes": 1024000000000, "lastSuccessAt": "2026-12-18T20:05:10.000Z", "nextDueAt": "2026-12-19T20:00:00.000Z", "entryCount": 2 },
+    { "id": "dest-usb", "name": "USB-Platte", "kind": "usb", "level": "ok", "usedBytes": 21500000000, "freeBytes": null, "totalBytes": null, "lastSuccessAt": "2026-12-18T03:30:00.000Z", "nextDueAt": "2026-12-19T03:30:00.000Z", "entryCount": 2 }
+  ]
+}

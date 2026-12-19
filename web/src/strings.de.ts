@@ -270,6 +270,8 @@ const errorCodeTexts: Record<ApiErrorCode, string> = {
   bulk_confirm: 'Bitte bestätige zuerst, was sich ändert.',
   // Without the sizes, for an answer that names none; with them t.program.restore.spaceShort.
   program_space_short: 'Auf diesem Laufwerk ist nicht genug Platz. Wähle ein anderes Laufwerk.',
+  // Only Home Assistant sees it; here for completeness (the settings never ask with the key).
+  ha_key_invalid: 'Der Verbindungscode stimmt nicht. Erzeuge unter „Home Assistant“ einen neuen.',
 };
 
 /** Why a path of a container is not backed up (Design 1): in the row, and in the step `path_not_saved`. */
@@ -3047,6 +3049,62 @@ export const de = {
       catchUp: 'Verpasste Backups nachholen',
       catchUpText:
         'War der Server zur geplanten Zeit aus, holt die App das Backup zwei Minuten nach dem Start nach. Das geschieht einmal, auch wenn mehrere Zeiten verpasst wurden.',
+    },
+    /** The part „Home Assistant" (Etappe 20): three numbered steps, from the code to the card. */
+    ha: {
+      title: 'Home Assistant',
+      line: 'Backup-Stand in Home Assistant zeigen',
+      intro:
+        'Zeig in Home Assistant, was wohin gesichert wird, wann zuletzt gesichert wurde und ob alles in Ordnung ist. Dafür gibt es eine Integration mit einer fertigen Karte für dein Dashboard. Sie liest nur mit: Starten, ändern oder löschen kann Home Assistant hier nichts.',
+      newTab: '(öffnet einen neuen Tab)',
+      copy: 'Kopieren',
+      copied: 'Kopiert',
+      install: {
+        title: 'Integration in Home Assistant installieren',
+        marketplace: {
+          title: 'Aus dem Marketplace',
+          text: 'Ab Home Assistant 2026.11: Öffne die Integration im Marketplace von Home Assistant und installiere sie. Home Assistant fragt danach nach dem Verbindungscode: Füge ihn dort ein.',
+          button: 'Im Marketplace öffnen',
+          missing: 'Findet der Marketplace sie nicht, füge sie dort über diese Adresse hinzu:',
+          addressLabel: 'Adresse der Integration',
+        },
+        command: {
+          title: 'Mit einem Befehl',
+          text: 'Für ältere Versionen: Füge diesen Befehl im Terminal von Home Assistant ein (App »Terminal & SSH«). Er holt die Integration von dieser App.',
+          label: 'Befehl',
+        },
+        manual: {
+          title: 'Von Hand',
+          text: 'Oder lade sie als ZIP und entpacke den Ordner »backup_butler« in Home Assistant nach »config/custom_components«.',
+          button: 'ZIP herunterladen',
+        },
+        /** Under the two older ways: they need a restart and the setup by hand. */
+        older: {
+          text: 'Nach dem Befehl oder dem Entpacken: Starte Home Assistant neu (»Einstellungen« › »System« › »Neu starten«), öffne dann die Einrichtung und füge dort den Verbindungscode ein.',
+          setUp: 'In Home Assistant einrichten',
+        },
+        version: (version: string) => `Diese App liefert Version ${version} der Integration.`,
+      },
+      connect: {
+        title: 'Verbindungscode erzeugen',
+        text: 'Mit dem Code verbindest du Home Assistant mit dieser App. Er wird nur einmal angezeigt: Kopiere ihn gleich.',
+        create: 'Verbindungscode erzeugen',
+        codeLabel: 'Verbindungscode',
+        otherAddress: (origin: string) =>
+          `Im Code steckt die Adresse ${origin}. Erreicht Home Assistant die App darunter nicht, kannst du dort eine andere eintragen, zum Beispiel die IP-Adresse deines Servers.`,
+        createdAt: (date: string) => `Verbindungscode erzeugt am ${date}.`,
+        lastUsed: (date: string, time: string) => `Home Assistant hat zuletzt am ${date} um ${time} abgefragt.`,
+        neverUsed: 'Home Assistant hat noch nicht abgefragt.',
+        renew: 'Neuen Code erzeugen',
+        renewAsk: 'Der bisherige Code gilt dann nicht mehr. Home Assistant fragt dich nach dem neuen.',
+        disconnect: 'Verbindung trennen',
+        disconnectAsk: 'Home Assistant bekommt dann keine Daten mehr von dieser App.',
+        cancel: 'Abbrechen',
+      },
+      card: {
+        title: 'Karte ins Dashboard',
+        text: 'Öffne dein Dashboard in Home Assistant, wähle »Karte hinzufügen« und such nach »Backup Butler«. Fehlt die Karte dort, lade die Seite von Home Assistant einmal neu.',
+      },
     },
     /** The part „Benachrichtigungen" with its two cards and dialogs (Etappe 6, Design 10.3, 11 and 17). */
     notify: {

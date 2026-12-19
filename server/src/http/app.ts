@@ -39,6 +39,7 @@ import { registerBulkRoutes } from './bulk-routes.ts';
 import { isApiRequest, registerGuards, SECURITY_HEADERS } from './guards.ts';
 import { registerHostCheck } from './host-check.ts';
 import { registerLangRoute } from './lang-route.ts';
+import { registerHaRoutes } from './ha-routes.ts';
 import { registerDockerRoutes } from './docker-routes.ts';
 import { registerItemRoutes } from './item-routes.ts';
 import { registerNotifyRoutes, type NotifyRouteDeps } from './notify-routes.ts';
@@ -166,6 +167,8 @@ export interface AppDeps {
   emergencyKeyPutBack?: EmergencyKeyPutBack;
   /** „Ordner auslassen" (Etappe 16): how big each folder was in the newest stored backup; without it GET /api/sizes is 404. */
   sizes?: Pick<FolderSizes, 'has' | 'ask'>;
+  /** Home Assistant (Etappe 20): the integration's folder; undefined: where the repository or the image keeps it, null: none. */
+  haIntegrationDir?: string | null;
 }
 
 /**
@@ -272,6 +275,7 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   registerBulkRoutes(app, deps, log);
   registerSettingsRoutes(app, deps);
   registerOverviewRoutes(app, deps);
+  registerHaRoutes(app, deps);
   registerRunRoutes(app, deps, log);
   registerSizeRoutes(app, deps);
   // The same check of the password: a wrong one when deleting states counts in the throttle of the login.

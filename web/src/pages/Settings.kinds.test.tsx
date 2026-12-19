@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiFailure, getDefaultSchedule, getGeneralSettings, getGoogleClient, getNotify, getTargets, pruneTarget } from '../api.ts';
+import { ApiFailure, getDefaultSchedule, getGeneralSettings, getGoogleClient, getHaKey, getNotify, getTargets, pruneTarget } from '../api.ts';
 import type { KindFormProps } from '../components/TargetForm.tsx';
 import { offeredKinds } from '../components/TargetForm.tsx';
 import type { TimelineProps } from '../components/Timeline.tsx';
@@ -55,6 +55,7 @@ vi.mock('../api.ts', async (importOriginal) => ({
   getTargets: vi.fn(),
   getGeneralSettings: vi.fn(),
   getNotify: vi.fn(),
+  getHaKey: vi.fn(),
   getDefaultSchedule: vi.fn(),
   getGoogleClient: vi.fn(),
   pruneTarget: vi.fn(),
@@ -106,6 +107,7 @@ beforeEach(() => {
   vi.mocked(getTargets).mockResolvedValue([]);
   vi.mocked(getGeneralSettings).mockResolvedValue({ catchUpMissed: true, language: 'de' });
   vi.mocked(getNotify).mockResolvedValue({ email: null, ha: null, demo: false });
+  vi.mocked(getHaKey).mockResolvedValue({ exists: false, createdAt: null, lastUsedAt: null, integrationVersion: null });
   vi.mocked(getDefaultSchedule).mockResolvedValue({ schedule: { kind: 'daily', time: '03:00' } });
   vi.mocked(getGoogleClient).mockResolvedValue({ clientId: null });
 });

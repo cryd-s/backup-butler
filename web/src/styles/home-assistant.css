@@ -1,0 +1,73 @@
+/* The part „Home Assistant" of the settings (Etappe 20): three numbered steps. The number comes from a counter, so the
+   headings stay plain words. Long lines (the command, the code) wrap inside their field and never widen the page.
+   Colours only through tokens.css. */
+
+.ha-steps {
+  display: grid;
+  gap: var(--s16);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: ha-step;
+  min-width: 0;
+}
+
+.ha-step {
+  display: grid;
+  gap: var(--s8);
+  min-width: 0;
+  counter-increment: ha-step;
+}
+
+.ha-step > .st-name::before {
+  content: counter(ha-step) '. ';
+}
+
+.ha-way {
+  display: grid;
+  gap: var(--s6);
+  min-width: 0;
+  padding-left: var(--s12);
+  border-left: 3px solid var(--field-line);
+}
+
+.ha-way-title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+.ha-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--s8);
+  min-width: 0;
+}
+
+.ha-field {
+  flex: 1 1 14em;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--s6) var(--s10);
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-bottom-color: var(--field-line);
+  border-radius: var(--r-s);
+  font-family: var(--font-mono);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  overflow-wrap: anywhere;
+  resize: none;
+  /* As tall as its text, so a phone shows the whole code and one line stays one line. A browser that does not know
+     this keeps the three rows of the element and scrolls inside. */
+  field-sizing: content;
+}
+
+.ha-code {
+  display: grid;
+  gap: var(--s8);
+  min-width: 0;
+}

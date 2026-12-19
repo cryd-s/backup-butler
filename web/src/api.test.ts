@@ -59,6 +59,9 @@ import {
   startRun,
   testConnection,
   updateItem,
+  createHaKey,
+  deleteHaKey,
+  getHaKey,
   getNotify,
   loadHaServices,
   removeNotifyChannel,
@@ -766,6 +769,23 @@ describe('the calls of Google', () => {
   it('has one poll interval for the page and the program', () => {
     expect(SIGN_IN_POLL_MS).toBe(2000);
     expect(SIGN_IN_POLL_MS).toBe(PROGRAM_SIGN_IN_POLL_MS);
+  });
+});
+
+describe('the calls of the Home Assistant key', () => {
+  it('reads, makes and deletes the key; the two that change something carry the request header', async () => {
+    fetchMock.mockImplementation(async () => json({}));
+    await getHaKey();
+    expect(sent()).toMatchObject({ url: '/api/ha/key', method: 'GET', body: undefined });
+    expect(sent().headers['x-ub-request']).toBeUndefined();
+    fetchMock.mockClear();
+    await createHaKey();
+    expect(sent()).toMatchObject({ url: '/api/ha/key', method: 'POST' });
+    expect(sent().headers['x-ub-request']).toBe('1');
+    fetchMock.mockClear();
+    await deleteHaKey();
+    expect(sent()).toMatchObject({ url: '/api/ha/key', method: 'DELETE', body: undefined });
+    expect(sent().headers['x-ub-request']).toBe('1');
   });
 });
 

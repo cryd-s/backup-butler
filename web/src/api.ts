@@ -25,6 +25,8 @@ import type {
   GoogleSignInStartResponse,
   GoogleSignInState,
   HaChannelView,
+  HaKeyCreated,
+  HaKeyView,
   HaInput,
   HaServicesResult,
   KindTargetInput,
@@ -594,6 +596,21 @@ export function getRuns(before?: string): Promise<RunSummary[]> {
 
 export function getRun(id: string): Promise<RunDetail> {
   return request('GET', `/api/runs/${segment(id)}`);
+}
+
+// Home Assistant (Etappe 20): the key Home Assistant reads the status with. Only the answer of the POST carries the key
+// itself, and only once; the other two say only whether one exists and when it was made and last used.
+
+export function getHaKey(): Promise<HaKeyView> {
+  return request('GET', '/api/ha/key');
+}
+
+export function createHaKey(): Promise<HaKeyCreated> {
+  return request('POST', '/api/ha/key', undefined);
+}
+
+export function deleteHaKey(): Promise<HaKeyView> {
+  return request('DELETE', '/api/ha/key');
 }
 
 // Benachrichtigungen (Etappe 6, Design 14): two channels, e-mail and Home Assistant. A password or an access key goes

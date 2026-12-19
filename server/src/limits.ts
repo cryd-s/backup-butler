@@ -620,3 +620,8 @@ export function limitStruck(signal: AbortSignal | undefined): number | null {
   if (signal === undefined || !signal.aborted) return null;
   return signal.reason instanceof TimeLimitError ? signal.reason.limitMs : null;
 }
+
+/** Home Assistant (Etappe 20): at most this many reasons in the status it is told, so the answer stays small. */
+export const HA_REASONS_MAX = 20;
+/** The key's "last used" is written at most once per this time, so a question per minute does not write every minute. */
+export const HA_KEY_USED_STEP_MS = 15 * 60_000;

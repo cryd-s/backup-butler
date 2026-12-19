@@ -94,6 +94,18 @@ The restore program for the PC reads your backups without the app and without th
 
 Unpack the ZIP and read `Guide.txt` inside. The files are called “Wiederherstellen”, which is German for “restore”. Every version is on the [Releases](https://github.com/cryd-s/backup-butler/releases) page. The app offers the same downloads on its page **Help**, and in **Settings** where you download the emergency file.
 
+## Home Assistant
+
+If you run Home Assistant, it can show what the app backs up, where it goes, when it last ran and whether everything is fine: as sensors, and as a ready-made card for your dashboard. Home Assistant only reads; it cannot start, change or delete anything in the app.
+
+Everything starts in the app, under **Settings**, **Home Assistant**:
+
+1. **Create connection code.** The code carries the address of the app and a key that only allows reading the status. It is shown once.
+2. **Install the integration.** From Home Assistant 2026.11 the button **Open in the Marketplace** takes you there. For older versions the app hands out the integration itself: as one command for the terminal of Home Assistant, or as a ZIP file.
+3. **Paste the connection code** when Home Assistant asks for it, then add the card “Backup Butler” to your dashboard.
+
+**Disconnect** in the same place ends the connection at once. The integration and its own guide are in the folder [`homeassistant`](https://github.com/cryd-s/backup-butler/tree/main/homeassistant) of this repository. The notifications the app can send to Home Assistant (under **Settings**, **Notifications**) are separate from this and work without the integration.
+
 ## What the container may reach, and why
 
 The app can start and stop your containers and VMs and can read and write all your shares. Anyone who can sign in to the app therefore controls your server. Choose a strong password. Do not expose the app to the internet without HTTPS and a reverse proxy; the app’s Help page says how, under “The app on the internet”.
@@ -233,5 +245,7 @@ Die App spricht auch Deutsch: Sie sichert Ordner, Docker-Container und virtuelle
 **Beta:** Die App ist neu und bisher nur auf einem Server zu Hause erprobt. Probier eine Wiederherstellung aus, bevor du dich auf sie verlässt. Probleme und Wünsche meldest du als Issue in diesem Repository (https://github.com/cryd-s/backup-butler/issues), gern auf Deutsch. Schreib dort nie dein Backup-Passwort oder deinen Notfallschlüssel hinein.
 
 **Programm zum Wiederherstellen:** Das Programm für den PC liest deine Backups ohne die App und ohne den Server. Die Downloads für Windows, Mac und Linux stehen oben im Abschnitt „Download the restore program“.
+
+**Home Assistant:** Home Assistant kann zeigen, was wohin gesichert wird, wann zuletzt gesichert wurde und ob alles in Ordnung ist, als Sensoren und als fertige Karte fürs Dashboard. Es liest nur mit. Alles Nötige steht in der App unter „Einstellungen“, „Home Assistant“: Verbindungscode erzeugen, Integration installieren, Code in Home Assistant einfügen. Die deutsche Anleitung der Integration liegt im Ordner [`homeassistant`](https://github.com/cryd-s/backup-butler/tree/main/homeassistant).
 
 **Backups ohne die App lesen:** Die Befehle dafür stehen oben im Abschnitt „Reading backups without the app“. Sie sind in jeder Sprache dieselben.

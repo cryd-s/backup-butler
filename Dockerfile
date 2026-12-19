@@ -125,6 +125,8 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY --from=build /app/server/package.json ./server/package.json
 COPY --from=build /app/server/dist ./server/dist
 COPY --from=build /app/web/dist ./web/dist
+# The integration for Home Assistant: the app hands it out as a download (server/src/http/ha-routes.ts).
+COPY homeassistant/custom_components/backup_butler /app/homeassistant/custom_components/backup_butler
 # The licence of the fonts the page ships (SIL OFL 1.1). npm ci puts the packages of the workspace web into the root's node_modules.
 COPY --from=build /app/node_modules/@fontsource/red-hat-text/LICENSE /app/LIZENZEN/red-hat-text-OFL.txt
 COPY --from=build /app/node_modules/@fontsource/sora/LICENSE /app/LIZENZEN/sora-OFL.txt

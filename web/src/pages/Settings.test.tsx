@@ -23,6 +23,7 @@ import {
   finishSignIn,
   getDefaultSchedule,
   getGeneralSettings,
+  getHaKey,
   getNotify,
   getOverview,
   getGoogleClient,
@@ -70,6 +71,7 @@ vi.mock('../api.ts', async (importOriginal) => ({
   browse: vi.fn(),
   getGeneralSettings: vi.fn(),
   getNotify: vi.fn(),
+  getHaKey: vi.fn(),
   saveGeneralSettings: vi.fn(),
   getDefaultSchedule: vi.fn(),
   getPublicKey: vi.fn(),
@@ -254,6 +256,7 @@ beforeEach(() => {
   vi.mocked(getTargets).mockResolvedValue([]);
   vi.mocked(getGeneralSettings).mockResolvedValue({ catchUpMissed: true, language: 'de' });
   vi.mocked(getNotify).mockResolvedValue({ email: null, ha: null, demo: false });
+  vi.mocked(getHaKey).mockResolvedValue({ exists: false, createdAt: null, lastUsedAt: null, integrationVersion: null });
   vi.mocked(getDefaultSchedule).mockResolvedValue({ schedule: { kind: 'daily', time: '03:00' } });
   vi.mocked(dropSignIn).mockResolvedValue(undefined);
   vi.mocked(getGoogleClient).mockResolvedValue({ clientId: null });
@@ -282,7 +285,7 @@ describe('Settings', () => {
   it('the bands are Ziele, Zeitplan, Benachrichtigungen, Sicherheit, Konto, Hilfe; key.text stays', () => {
     render(<Settings />);
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent))
-      .toEqual(['Ziele', 'Zeitplan', 'Benachrichtigungen', 'Sicherheit', 'Konto', 'Hilfe']);
+      .toEqual(['Ziele', 'Zeitplan', 'Benachrichtigungen', 'Home Assistant', 'Sicherheit', 'Konto', 'Hilfe']);
     // „Backup-Passwort“ is the h3 of „Sicherheit“ now.
     expect(within(bodyOf('sicherheit')).getByRole('heading', { level: 3, name: 'Backup-Passwort' })).toBeInTheDocument();
     expect(
@@ -3237,7 +3240,7 @@ describe('Settings: the care of a target (Etappe 7)', () => {
 describe('Settings: six bands that open and close (Etappe 11)', () => {
   const STORED = 'ub.settings.open';
   const stored = () => localStorage.getItem(STORED);
-  const BAND_IDS = ['ziele', 'zeitplan', 'benachrichtigungen', 'sicherheit', 'konto', 'hilfe'];
+  const BAND_IDS = ['ziele', 'zeitplan', 'benachrichtigungen', 'home-assistant', 'sicherheit', 'konto', 'hilfe'];
   /** Never answers: the query stays loading. */
   const never = <T,>() => new Promise<T>(() => undefined);
 
@@ -3323,7 +3326,7 @@ describe('Settings: six bands that open and close (Etappe 11)', () => {
     render(<Settings />);
     await rowOf('Erste Platte');
     await userEvent.click(summaryOf('hilfe'));
-    expect(JSON.parse(stored()!)).toEqual({ open: ['ziele', 'zeitplan', 'benachrichtigungen', 'sicherheit', 'konto', 'ziel-a'] });
+    expect(JSON.parse(stored()!)).toEqual({ open: ['ziele', 'zeitplan', 'benachrichtigungen', 'home-assistant', 'sicherheit', 'konto', 'ziel-a'] });
     // Only ids: no name, no path.
     expect(stored()).not.toMatch(/Platte|mnt/);
   });

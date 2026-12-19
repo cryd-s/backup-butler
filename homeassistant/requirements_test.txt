@@ -1,0 +1,2 @@
+# Pinned: this version brings Home Assistant 2026.10.4, the one the tests were written against. Raise it on purpose.
+pytest-homeassistant-custom-component==0.13.375

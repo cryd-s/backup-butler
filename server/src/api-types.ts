@@ -158,7 +158,9 @@ export type ApiErrorCode =
   | 'program_space_short'
   // Einfacher einrichten (Etappe 9).
   /** 409: der Sammelauftrag braucht das Ja; body: plan (Design 8.4). */
-  | 'bulk_confirm';
+  | 'bulk_confirm'
+  /** 401: Home Assistant asked without a key, with a wrong one, or no key is set (Etappe 20). */
+  | 'ha_key_invalid';
 
 export interface ApiErrorBody {
   /**
@@ -1415,3 +1417,88 @@ export interface ProgramOpenResponse {
   /** Fingerabdrücke, wenn ohne Notfalldatei verbunden. */
   firstHostKeys: string[] | null;
 }
+
+// Home Assistant (Etappe 20): what the app tells the integration, and the key that lets it ask.
+
+/** How an entry or a destination stands for Home Assistant. 'off': the entry is switched off. */
+export type HaLevel = 'ok' | 'waiting' | 'warning' | 'error' | 'off';
+
+/** One entry in one destination. */
+export interface HaCopy {
+  destinationId: string;
+  destination: string;
+  /** The state of the pair as the overview tells it. */
+  state: OverviewPair['state'];
+  level: Exclude<HaLevel, 'off'>;
+  lastSuccessAt: string | null;
+  nextDueAt: string | null;
+}
+
+/** A folder, a container or a VM the owner added. Its path never leaves the app. */
+export interface HaEntry {
+  id: string;
+  kind: AreaKind;
+  name: string;
+  enabled: boolean;
+  level: HaLevel;
+  sizeBytes: number | null;
+  lastBackupAt: string | null;
+  /** One per destination the entry ticks, in the order of the runs. */
+  copies: HaCopy[];
+}
+
+export interface HaDestination {
+  id: string;
+  name: string;
+  kind: TargetKind;
+  level: Exclude<HaLevel, 'off'>;
+  usedBytes: number | null;
+  freeBytes: number | null;
+  totalBytes: number | null;
+  /** The newest success of a switched-on entry in it; null without one. */
+  lastSuccessAt: string | null;
+  nextDueAt: string | null;
+  /** The switched-on entries that tick it. */
+  entryCount: number;
+}
+
+/**
+ * The answer of GET /api/ha/status (with the key). Within `api: 1` fields are only added, never renamed or removed:
+ * integrations that are already installed keep reading it.
+ */
+export interface HaStatus {
+  api: 1;
+  app: {
+    /** Stable for this installation and not its install id: a hash of it. */
+    id: string;
+    name: string;
+    version: string;
+    /** The server's name; '' when Unraid passed none. */
+    server: string;
+    language: Lang;
+  };
+  health: Health;
+  /** The open reasons, ranked, as sentences in the app's language; at most HA_REASONS_MAX. */
+  reasons: { level: ReasonLevel; text: string }[];
+  lastBackupAt: string | null;
+  nextBackupAt: string | null;
+  nextBackupDestination: string | null;
+  protectedBytes: number;
+  /** The backup that works right now; null when none does. */
+  running: { entry: string | null; destination: string | null; percent: number | null } | null;
+  entries: HaEntry[];
+  destinations: HaDestination[];
+}
+
+/** The key Home Assistant asks with, as the settings show it: never the key itself. */
+export interface HaKeyView {
+  exists: boolean;
+  createdAt: string | null;
+  /** When Home Assistant last asked with it (to a quarter of an hour); null: never. */
+  lastUsedAt: string | null;
+  /** The version of the integration the app hands out; null when it holds none. */
+  integrationVersion: string | null;
+}
+
+/** The answer of POST /api/ha/key: the only time the key leaves the app. */
+export interface HaKeyCreated { key: string; view: HaKeyView }

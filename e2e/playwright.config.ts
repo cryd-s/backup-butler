@@ -66,6 +66,8 @@ const servers: { name: string; port: number; spec?: string; grep?: RegExp; env?:
   // sprache.spec.ts (Etappe 14): the choice of language, German and English, on a server of its own: a fresh one answers
   // `auto` at /lang.js, so the spec's English browser gets English and the server then keeps the language it stored.
   { name: 'sprache', port: 8475 },
+  // home-assistant.spec.ts (Etappe 20): the connection code, the key against /api/ha/status, the ZIP of the integration.
+  { name: 'home-assistant', port: 8474 },
   // aussehen.spec.ts: the pictures of every page and dialog for a human eye, with the demo's second target folder. Only
   // with UB_SHOTS=1: it checks nothing the other specs do not, and it takes minutes.
   // Its demo folder lies below e2e/shots (not committed), not in the temp folder: the pages show the demo's paths, and

@@ -276,6 +276,8 @@ export const errorCodeTexts: Record<ApiErrorCode, string> = {
   bulk_confirm: 'Please confirm first what will change.',
   // Without the sizes, for an answer that names none; with them t.program.restore.spaceShort.
   program_space_short: 'There isn’t enough space on this drive. Choose another drive.',
+  // Only Home Assistant sees it; here for completeness (the settings never ask with the code).
+  ha_key_invalid: 'The connection code isn’t right. Create a new one under “Home Assistant”.',
 };
 
 /** Why a path of a container is not backed up (Design 1): in the row, and in the step `path_not_saved`. */

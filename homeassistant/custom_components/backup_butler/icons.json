@@ -1,0 +1,23 @@
+{
+  "entity": {
+    "sensor": {
+      "status": {
+        "default": "mdi:backup-restore",
+        "state": { "problem": "mdi:alert-circle", "warning": "mdi:alert", "waiting": "mdi:clock-outline", "idle": "mdi:sleep" }
+      },
+      "last_backup": { "default": "mdi:history" },
+      "next_backup": { "default": "mdi:calendar-clock" },
+      "protected": { "default": "mdi:shield-check" },
+      "destination_status": { "default": "mdi:harddisk" },
+      "destination_free": { "default": "mdi:database-outline" },
+      "destination_used": { "default": "mdi:database" },
+      "destination_last_backup": { "default": "mdi:history" },
+      "entry_status": { "default": "mdi:folder-check" },
+      "entry_last_backup": { "default": "mdi:history" }
+    },
+    "binary_sensor": {
+      "problem": { "default": "mdi:check-circle", "state": { "on": "mdi:alert" } },
+      "running": { "default": "mdi:sleep", "state": { "on": "mdi:cloud-upload" } }
+    }
+  }
+}

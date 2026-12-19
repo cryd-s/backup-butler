@@ -1,0 +1,115 @@
+<!doctype html>
+<!--
+  Preview of the Backup Butler card outside Home Assistant: a stand-in <ha-card> and the default theme variables of
+  Home Assistant, light and dark. Serve the folder `homeassistant/` over http (the page reads the example answer with
+  fetch, which a file:// address does not allow), e.g. `npx http-server homeassistant`, then open
+  /dev/card-preview.html?theme=dark&lang=en
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Backup Butler card preview</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --primary-text-color: #212121; --secondary-text-color: #727272; --disabled-text-color: #bdbdbd;
+    --divider-color: #e0e0e0; --card-background-color: #fff; --primary-background-color: #fafafa;
+    --primary-color: #03a9f4; --success-color: #43a047; --warning-color: #ffa600; --error-color: #db4437; --info-color: #039be5;
+    --ha-card-border-radius: 12px; --ha-card-border-color: var(--divider-color);
+  }
+  :root[data-theme="dark"] {
+    --primary-text-color: #e1e1e1; --secondary-text-color: #9b9b9b; --disabled-text-color: #6f6f6f;
+    --divider-color: rgba(225, 225, 225, .12); --card-background-color: #1c1c1c; --primary-background-color: #111111;
+    --primary-color: #03a9f4; --success-color: #43a047; --warning-color: #ffa600; --error-color: #db4437; --info-color: #039be5;
+    --ha-card-border-color: rgba(225, 225, 225, .12);
+  }
+  body { margin: 0; padding: 16px; background: var(--primary-background-color); color: var(--primary-text-color);
+    font-family: Roboto, "Segoe UI", system-ui, sans-serif; font-size: 14px; }
+  h1 { font-size: 14px; font-weight: 500; margin: 0 0 12px; color: var(--secondary-text-color); }
+  .row { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; margin-bottom: 24px; }
+  .slot { flex: none; }
+  .slot > small { display: block; margin-bottom: 4px; color: var(--secondary-text-color); font-size: 12px; }
+  /* The stand-in for Home Assistant's own element: background, radius and border of the theme. */
+  ha-card { display: block; background: var(--card-background-color); border-radius: var(--ha-card-border-radius);
+    border: 1px solid var(--ha-card-border-color); color: var(--primary-text-color); }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="module" src="../custom_components/backup_butler/frontend/backup-butler-card.js"></script>
+<script type="module">
+  const params = new URLSearchParams(location.search);
+  const theme = params.get('theme') === 'dark' ? 'dark' : 'light';
+  const lang = params.get('lang') === 'en' ? 'en' : 'de';
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.lang = lang;
+
+  const base = await (await fetch('../tests/fixtures/status.json')).json();
+  const tz = 'Europe/Berlin';
+
+  const allFine = {
+    ...base, health: 'ok', reasons: [], running: null,
+    entries: base.entries.map((e) => ({ ...e, level: e.enabled ? 'ok' : 'off', copies: e.copies.map((c) => ({ ...c, state: 'ok', level: 'ok', lastSuccessAt: base.lastBackupAt })) })),
+    destinations: base.destinations.map((d) => ({ ...d, level: 'ok' })),
+  };
+  const failed = {
+    ...base, health: 'error', running: null,
+    reasons: [
+      { level: 'error', text: 'Die Sicherung von Plex nach USB-Platte ist fehlgeschlagen.' },
+      { level: 'warning', text: 'Fotos ist seit 3 Tagen nicht mehr in OneDrive gesichert worden.' },
+      { level: 'warning', text: 'Die USB-Platte ist nicht angeschlossen.' },
+      { level: 'note', text: 'Ein Update der App ist verfügbar.' },
+      { level: 'note', text: 'Das Passwort läuft bald ab.' },
+    ],
+    entries: base.entries.map((e) => e.id === 'item-plex'
+      ? { ...e, level: 'error', copies: [{ ...e.copies[0], state: 'failed', level: 'error' }, { ...e.copies[0], destinationId: 'dest-usb2', destination: 'USB-Platte', state: 'usb_missing', level: 'warning' }] }
+      : e),
+    destinations: base.destinations.map((d) => (d.id === 'dest-usb' ? { ...d, level: 'error' } : d)),
+  };
+  const nothing = { ...base, health: 'idle', reasons: [], running: null, lastBackupAt: null, nextBackupAt: null, nextBackupDestination: null, protectedBytes: 0, entries: [], destinations: [] };
+  const longNames = {
+    ...base, running: null,
+    entries: [{ ...base.entries[0], name: 'Dokumente der ganzen Familie mit einem wirklich sehr langen Namen', copies: [
+      { ...base.entries[0].copies[0], destination: 'Storage Box in Falkenstein, Rechenzentrum 14' }, base.entries[0].copies[1], { ...base.entries[0].copies[1], destination: 'USB-Platte' }] }],
+    destinations: [{ ...base.destinations[0], name: 'Storage Box in Falkenstein, Rechenzentrum 14' }],
+  };
+
+  const attrsOf = ({ api, app, ...rest }) => ({ integration: 'backup_butler', ...rest, server: app.server, appVersion: app.version });
+  const stateOf = { ok: 'ok', warning: 'warning', error: 'problem', waiting: 'waiting', idle: 'idle' };
+  const sensor = (s, state) => ({ state: state ?? stateOf[s.health], attributes: attrsOf(s) });
+
+  const cases = [
+    ['Example answer (warning, running)', sensor(base), {}],
+    ['All fine', sensor(allFine), {}],
+    ['Error, five reasons', sensor(failed), {}],
+    ['Nothing set up yet', sensor(nothing), {}],
+    ['Sensor unavailable', sensor(base, 'unavailable'), {}],
+    ['Long names, only entries and destinations', sensor(longNames), { show: ['entries', 'destinations'] }],
+    ['Only problems, switched-off shown', sensor(base), { entries: 'problems', show_off: true, show: ['entries'] }],
+    ['Only status, with title', sensor(base), { show: ['status'], title: 'Sicherung' }],
+  ];
+
+  const root = document.getElementById('root');
+  for (const [label, state, config] of cases) {
+    const h1 = document.createElement('h1');
+    h1.textContent = label;
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.dataset.case = label;
+    for (const width of [300, 480]) {
+      const slot = document.createElement('div');
+      slot.className = 'slot';
+      slot.style.width = `${width}px`;
+      const small = document.createElement('small');
+      small.textContent = `${width} px`;
+      const card = document.createElement('backup-butler-card');
+      card.setConfig({ entity: 'sensor.tower_backup_butler', ...config });
+      card.hass = { language: lang, locale: { language: lang }, config: { time_zone: tz }, states: { 'sensor.tower_backup_butler': state } };
+      slot.append(small, card);
+      row.append(slot);
+    }
+    root.append(h1, row);
+  }
+</script>
+</body>
+</html>
