@@ -1,7 +1,7 @@
 import path from 'node:path';
-import { expect, test } from '@playwright/test';
+import { chromium, expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { HA_ZIP_PATH } from '../../web/src/ha-integration.ts';
+import { HA_ZIP_PATH, installCommand } from '../../web/src/ha-integration.ts';
 import { t } from '../../web/src/strings.ts';
 
 // Home Assistant (Etappe 20): the part „Home Assistant" of the settings with the real server. A connection code is made
@@ -131,4 +131,63 @@ test('home-assistant: after „Verbindung trennen" the key is refused', async ({
 
   const refused = await request.get('/api/ha/status', { headers: { Authorization: `Bearer ${key}` } });
   expect(refused.status()).toBe(401);
+});
+
+// Reported by the owner on 20.12.2026: „Kopieren" never put anything into the clipboard. The app is opened as
+// http://<server>:8484, and without HTTPS a browser has no `navigator.clipboard`; the page then only marked the text.
+// 127.0.0.1, where these tests run, counts as safe for a browser, so this test opens the page under a name instead
+// (PLAIN_HOST; the server of this project allows it, playwright.config.ts, and the browser is told where it lives).
+// That is the owner's situation. What „Kopieren" copied is pasted into a field and read there. A headless Chromium
+// keeps a clipboard of its own, so the one of the PC is not touched.
+const PLAIN_HOST = 'butler.home.arpa';
+
+test('home-assistant: „Kopieren" fills the clipboard without HTTPS too', async () => {
+  const port = new URL(test.info().project.use.baseURL!).port;
+  const origin = `http://${PLAIN_HOST}:${port}`;
+  const browser = await chromium.launch({ args: [`--host-resolver-rules=MAP ${PLAIN_HOST} 127.0.0.1`] });
+  try {
+    const context = await browser.newContext({
+      locale: 'de-DE',
+      viewport: { width: 1280, height: 800 },
+      storageState: { cookies: [], origins: [{ origin, localStorage: [{ name: 'ub.settings.open', value: '{"all":true}' }] }] },
+    });
+    const plain = await context.newPage();
+    await plain.goto(`${origin}/`);
+    await plain.getByLabel('Benutzername').fill('chef');
+    await plain.getByLabel('Passwort').fill(PASSWORD);
+    await plain.getByRole('button', { name: 'Anmelden' }).click();
+    await plain.getByRole('navigation').getByRole('link', { name: 'Einstellungen' }).click();
+    await expect(plain.getByRole('heading', { name: texts.title, level: 2 })).toBeVisible({ timeout: 30_000 });
+    // The owner's situation: no HTTPS, so the browser offers no clipboard to the page.
+    expect(await plain.evaluate(() => window.isSecureContext)).toBe(false);
+    expect(await plain.evaluate(() => navigator.clipboard === undefined)).toBe(true);
+
+    const way = plain.locator('#home-assistant').getByRole('heading', { level: 4, name: texts.install.command.title }).locator('..');
+    await way.getByRole('button', { name: texts.copy }).click();
+    await expect(way.getByRole('button', { name: texts.copied })).toBeVisible();
+
+    // What a person does next: paste it somewhere.
+    const pad = await context.newPage();
+    await pad.setContent('<textarea aria-label="pad"></textarea>');
+    const pasted = async (): Promise<string> => {
+      await pad.bringToFront();
+      await pad.getByLabel('pad').fill('');
+      await pad.keyboard.press('ControlOrMeta+V');
+      return pad.getByLabel('pad').inputValue();
+    };
+    expect(await pasted()).toBe(installCommand(origin));
+
+    // The other „Kopieren" of the app stands in the way to Google Drive, beside a value that is plain text, not a field.
+    await plain.bringToFront();
+    await plain.goto(`${origin}/einstellungen/google`);
+    await plain.getByRole('list', { name: t.googleWay.track }).getByRole('button', { name: /^2\. / }).click();
+    const value = plain.locator('code.gs-value').first();
+    const wanted = await value.innerText();
+    expect(wanted).not.toBe('');
+    await plain.getByRole('button', { name: t.googleAccess.copy }).first().click();
+    await expect(plain.getByRole('button', { name: t.googleAccess.copied })).toBeVisible();
+    expect(await pasted()).toBe(wanted);
+  } finally {
+    await browser.close();
+  }
 });

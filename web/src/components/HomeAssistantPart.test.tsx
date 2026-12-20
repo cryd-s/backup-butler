@@ -114,6 +114,54 @@ describe('HomeAssistantPart', () => {
     expect(await command.findByRole('button', { name: texts.copied })).toBeInTheDocument();
   });
 
+  describe('without HTTPS, where the browser has no clipboard', () => {
+    // The app is usually opened as http://<server>:8484; a browser offers `navigator.clipboard` only over HTTPS.
+    const clipboardBefore = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    const commandBefore = Object.getOwnPropertyDescriptor(document, 'execCommand');
+    afterEach(() => {
+      if (clipboardBefore === undefined) delete (navigator as { clipboard?: unknown }).clipboard;
+      else Object.defineProperty(navigator, 'clipboard', clipboardBefore);
+      if (commandBefore === undefined) delete (document as { execCommand?: unknown }).execCommand;
+      else Object.defineProperty(document, 'execCommand', commandBefore);
+    });
+    const noClipboard = () => Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    const withCommand = (value: unknown) => Object.defineProperty(document, 'execCommand', { value, configurable: true });
+
+    it('copies the marked command with the copy command of the browser and says „Kopiert"', async () => {
+      const user = userEvent.setup();
+      noClipboard();
+      /** What was marked at the moment the browser was told to copy. */
+      const marked: string[] = [];
+      const command = vi.fn((_name: string) => {
+        const active = document.activeElement as HTMLTextAreaElement;
+        marked.push(active.value.slice(active.selectionStart, active.selectionEnd));
+        return true;
+      });
+      withCommand(command);
+      render(<HomeAssistantPart />);
+      const way = within(await wayOf(texts.install.command.title));
+      await user.click(way.getByRole('button', { name: texts.copy }));
+      expect(await way.findByRole('button', { name: texts.copied })).toBeInTheDocument();
+      expect(command).toHaveBeenCalledExactlyOnceWith('copy');
+      expect(marked).toEqual([installCommand(ORIGIN)]);
+    });
+
+    it('keeps the text selected and says nothing else when the copy command copies nothing either', async () => {
+      const user = userEvent.setup();
+      noClipboard();
+      withCommand(vi.fn().mockReturnValue(false));
+      render(<HomeAssistantPart />);
+      const way = within(await wayOf(texts.install.command.title));
+      const field = way.getByLabelText(texts.install.command.label) as HTMLTextAreaElement;
+      await user.click(way.getByRole('button', { name: texts.copy }));
+      await waitFor(() => expect(field).toHaveFocus());
+      expect(field.selectionStart).toBe(0);
+      expect(field.selectionEnd).toBe(field.value.length);
+      expect(way.getByRole('button', { name: texts.copy })).toBeInTheDocument();
+      expect(way.queryByRole('button', { name: texts.copied })).toBeNull();
+    });
+  });
+
   it('keeps the text selected and says nothing else when the clipboard refuses', async () => {
     const user = userEvent.setup();
     vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('refused'));

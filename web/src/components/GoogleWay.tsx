@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent, JSX, ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { ApiFailure, getGoogleClient, removeGoogleClient, saveGoogleClient } from '../api.ts';
+import { copyText } from '../copy-text.ts';
 import { GOOGLE_FILE_MAX_BYTES, readGoogleClientFile } from '../lib/google-client-file.ts';
 import { useSession } from '../session.tsx';
 import { errorText, googleDriveErrorText, googleWay, t } from '../strings.ts';
@@ -185,17 +186,9 @@ export function GoogleWay(props: { layout: 'page' | 'compact'; onSaved?(clientId
   }
 
   async function copy(key: string, value: string, valueId: string): Promise<void> {
-    let refused = false;
-    try {
-      // Without HTTPS the browser has no clipboard at all.
-      if (navigator.clipboard === undefined) refused = true;
-      else await navigator.clipboard.writeText(value);
-    } catch {
-      refused = true;
-    }
-    if (!alive.current) return;
-    // Refused: the value is marked, so that Strg+C is all that is left to do.
-    if (refused) {
+    // Without HTTPS the browser has no clipboard; then the value is marked and the browser copies what is marked
+    // (copy-text.ts). When that fails too, the value stays marked, so that Strg+C is all that is left to do.
+    const done = await copyText(value, () => {
       const node = document.getElementById(valueId);
       const selection = window.getSelection();
       if (node !== null && selection !== null) {
@@ -204,8 +197,9 @@ export function GoogleWay(props: { layout: 'page' | 'compact'; onSaved?(clientId
         selection.removeAllRanges();
         selection.addRange(range);
       }
-    }
-    setCopied({ key, refused });
+    });
+    if (!alive.current) return;
+    setCopied({ key, refused: !done });
     if (copiedTimer.current !== null) clearTimeout(copiedTimer.current);
     copiedTimer.current = setTimeout(() => setCopied(null), COPIED_MS);
   }

@@ -2,6 +2,7 @@ import type { HaKeyView } from '@api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type JSX } from 'react';
 import { ApiFailure, createHaKey, deleteHaKey, getHaKey } from '../api.ts';
+import { copyText } from '../copy-text.ts';
 import { formatDate, formatTimeOfDay } from '../format.ts';
 import { connectionCode, HA_CONFIG_FLOW_URL, HA_MARKETPLACE_URL, HA_REPOSITORY_URL, HA_ZIP_PATH, installCommand } from '../ha-integration.ts';
 import { useSession } from '../session.tsx';
@@ -36,21 +37,14 @@ function CopyField(props: { label: string; value: string }): JSX.Element {
   }, []);
 
   async function copy(): Promise<void> {
-    let refused = false;
-    try {
-      // Without HTTPS the browser has no clipboard at all.
-      if (navigator.clipboard === undefined) refused = true;
-      else await navigator.clipboard.writeText(props.value);
-    } catch {
-      refused = true;
-    }
-    if (!alive.current) return;
-    // Refused: the text is marked, so that Strg+C is all that is left to do. Nothing else is said.
-    if (refused) {
+    // Without HTTPS the browser has no clipboard; then the field is marked and the browser copies what is marked
+    // (copy-text.ts). When that fails too, the text stays marked, so that Strg+C is all that is left to do, and
+    // nothing else is said.
+    const done = await copyText(props.value, () => {
       fieldRef.current?.focus();
       fieldRef.current?.select();
-      return;
-    }
+    });
+    if (!alive.current || !done) return;
     setCopied(true);
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = setTimeout(() => setCopied(false), COPIED_MS);

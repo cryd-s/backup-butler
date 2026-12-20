@@ -477,11 +477,39 @@ describe('GoogleAccess', () => {
       expect(window.getSelection()?.toString()).toBe('Backup Butler');
     });
 
-    it('no clipboard at all (no HTTPS) says the same', async () => {
-      withClipboard(undefined);
-      const copy = await firstCopy();
-      fireEvent.click(copy);
-      await waitFor(() => expect(copy).toHaveTextContent(texts.copyByHand));
+    describe('no clipboard at all (no HTTPS)', () => {
+      // The app is usually opened as http://<server>:8484; a browser offers `navigator.clipboard` only over HTTPS.
+      const commandBefore = Object.getOwnPropertyDescriptor(document, 'execCommand');
+      afterEach(() => {
+        if (commandBefore === undefined) delete (document as { execCommand?: unknown }).execCommand;
+        else Object.defineProperty(document, 'execCommand', commandBefore);
+      });
+      const withCommand = (value: unknown) => Object.defineProperty(document, 'execCommand', { value, configurable: true });
+
+      it('copies the marked value with the copy command of the browser and says Kopiert', async () => {
+        withClipboard(undefined);
+        /** What was marked at the moment the browser was told to copy. */
+        const marked: string[] = [];
+        const command = vi.fn((_name: string) => {
+          marked.push(window.getSelection()?.toString() ?? '');
+          return true;
+        });
+        withCommand(command);
+        const copy = await firstCopy();
+        fireEvent.click(copy);
+        await waitFor(() => expect(copy).toHaveTextContent(texts.copied));
+        expect(command).toHaveBeenCalledExactlyOnceWith('copy');
+        expect(marked).toEqual(['Backup Butler']);
+      });
+
+      it('says Markiere den Text und kopiere ihn mit Strg+C. when the copy command copies nothing either', async () => {
+        withClipboard(undefined);
+        withCommand(vi.fn().mockReturnValue(false));
+        const copy = await firstCopy();
+        fireEvent.click(copy);
+        await waitFor(() => expect(copy).toHaveTextContent(texts.copyByHand));
+        expect(window.getSelection()?.toString()).toBe('Backup Butler');
+      });
     });
   });
 
