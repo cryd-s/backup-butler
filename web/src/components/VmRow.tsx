@@ -8,7 +8,7 @@ import { formatBytes, formatDuration } from '../format.ts';
 import { t } from '../strings.ts';
 import { DurationFact, entryLook } from './ContainerRow.tsx';
 import { Item } from './Item.tsx';
-import type { ItemProps } from './Item.tsx';
+import type { ItemHints, ItemProps } from './Item.tsx';
 import { StateIcon } from './StateIcon.tsx';
 import { Switch } from './Switch.tsx';
 import { VmDisksList } from './VmDisksList.tsx';
@@ -170,33 +170,46 @@ function virtualTotal(vm: VmFacts): number | null {
   return sum;
 }
 
-/** What the entry says under its name, in words, one note per line: the state of the VM and what is odd about it. */
-function notesOf(item: OverviewItem, vm: VmFacts): ReactNode[] {
+/**
+ * What the signs behind the name say (beta, 20.12.2026: no lines under the names any more): the state of the VM and
+ * what is odd about it. Under the warning what keeps the VM, or its disks, out of the backup while it is switched on:
+ * it is paused or asleep, it has a saved memory or snapshots, or no disk file the app can read; and that it is gone.
+ * The rest explains.
+ */
+function hintsOf(item: OverviewItem, vm: VmFacts): ItemHints {
   const texts = t.vms.row;
-  const notes: ReactNode[] = [];
+  const warn: string[] = [];
+  const info: string[] = [];
   const gone = vm.state === 'gone';
-  if (gone) notes.push(<span key="gone" className="dk-note ov-missing">{texts.gone}</span>);
-  if (!vm.persistent) notes.push(<span key="temporary" className="dk-note">{texts.temporary}</span>);
-  if (vm.state === 'paused') notes.push(<span key="paused" className="dk-note">{texts.paused}</span>);
-  if (vm.state === 'suspended') notes.push(<span key="suspended" className="dk-note">{texts.suspended}</span>);
-  if (vm.managedSave) notes.push(<span key="managedSave" className="dk-note">{texts.managedSave}</span>);
-  if (item.enabled && vm.state === 'off') notes.push(<span key="off" className="dk-note">{texts.off}</span>);
-  if (vm.snapshots > 0) notes.push(<span key="snapshots" className="dk-note">{texts.snapshots}</span>);
+  const matters = item.enabled ? warn : info;
+  if (gone) warn.push(texts.gone);
+  if (!vm.persistent) info.push(texts.temporary);
+  if (vm.state === 'paused') matters.push(texts.paused);
+  if (vm.state === 'suspended') matters.push(texts.suspended);
+  if (vm.managedSave) matters.push(texts.managedSave);
+  if (item.enabled && vm.state === 'off') info.push(texts.off);
+  if (vm.snapshots > 0) matters.push(texts.snapshots);
   if (item.enabled && !gone && vm.persistent && !vm.disks.some((disk) => disk.status === 'readable')) {
-    notes.push(<span key="nodisk" className="dk-note">{texts.noDisk}</span>);
+    warn.push(texts.noDisk);
   }
-  return notes;
+  return { warn, info };
 }
 
 /**
- * What needs the owner under the head, visible while the entry is closed: a start that failed after the backup, and a
- * restore that was interrupted, as the box „was zu tun ist“ with „Ist erledigt …“ (design A6.12).
+ * What needs the owner under the head, visible while the entry is closed: a start that failed after the backup, a
+ * restore that was interrupted, as the box „was zu tun ist“ with „Ist erledigt …“ (design A6.12), and what the server
+ * said to the switch.
  */
-function alertsOf(vm: VmFacts, onRestoreDone: () => void): ReactNode {
+function alertsOf(vm: VmFacts, switchError: string | null, onRestoreDone: () => void): ReactNode {
   const texts = t.vms.row;
-  if (vm.startFailedAt === null && vm.restoreIncompleteAt === null) return undefined;
+  if (vm.startFailedAt === null && vm.restoreIncompleteAt === null && switchError === null) return undefined;
   return (
     <div className="dk-alerts">
+      {switchError !== null && (
+        <p className="ov-error dk-alert" role="alert">
+          <StateIcon kind="error" /> {switchError}
+        </p>
+      )}
       {vm.startFailedAt !== null && (
         <p className="ov-error dk-alert" role="alert">
           <StateIcon kind="error" /> {texts.startFailed}
@@ -226,8 +239,8 @@ function estimateText(item: OverviewItem, vm: VmFacts): string | null {
 }
 
 /**
- * A VM: an entry (Item) with its state, last backup and size in the head, and, when opened, its targets, the disks, the
- * waiting time, the hard switch-off, the switch and the buttons. Every change goes to the server by the UUID at once (a VM
+ * A VM: an entry (Item) with the switch before its name, its state, last backup and size in the head, and, when
+ * opened, its targets, the disks, the waiting time, the hard switch-off and the buttons. Every change goes to the server by the UUID at once (a VM
  * without a row gets one). Switching on is asked first: the refusal `vm_confirm` goes to `onAsk`. A VM that exists only
  * until the next restart has no switch. „Entfernen …“ is offered for a VM that is switched off or gone from Unraid.
  */
@@ -297,7 +310,6 @@ export function VmRow(props: {
   const virtual = virtualTotal(vm);
   const sizeTitle = vm.allocatedBytes === null ? t.vms.size.unknownTitle : virtual === null ? undefined : t.vms.size.ofTitle(formatBytes(virtual));
   const estimate = estimateText(item, vm);
-  const notes = notesOf(item, vm);
   // The word behind the name: whether the VM runs; nothing for one Unraid no longer has or does not tell the state of.
   const run = vm.state === 'gone' || vm.state === 'unknown' ? null : t.vms.row.run[vm.state];
   const { state, last, extra } = entryLook(item, enabled, props.now, props.hasRhythm);
@@ -320,20 +332,6 @@ export function VmRow(props: {
           </div>
         )}
         <div className="dk-more-side">
-          {vm.persistent && (
-            <Switch
-              checked={enabled}
-              onChange={(next) => void onSwitch(next)}
-              label={t.overview.switchLabel(item.name)}
-              disabled={switching !== null}
-              showLabel
-            />
-          )}
-          {switchError !== null && (
-            <p className="ov-error ov-row-error" role="alert">
-              {switchError}
-            </p>
-          )}
           <p className="ov-retention">
             {item.retention === null
               ? t.overview.retentionSame
@@ -385,7 +383,12 @@ export function VmRow(props: {
           </>
         ) : undefined
       }
-      detail={notes.length === 0 ? undefined : notes}
+      hints={hintsOf(item, vm)}
+      toggle={
+        vm.persistent
+          ? { label: t.overview.switchLabel(item.name), checked: enabled, disabled: switching !== null, onChange: (next) => void onSwitch(next) }
+          : 'gap'
+      }
       state={state}
       targets={targetMarks(item)}
       meta={{ last, size: vm.allocatedBytes === null ? t.overview.unknownSize : formatBytes(vm.allocatedBytes), sizeTitle }}
@@ -393,7 +396,7 @@ export function VmRow(props: {
       more={more}
       open={open}
       onToggle={() => setOpen(!open)}
-      alert={alertsOf(vm, props.onRestoreDone)}
+      alert={alertsOf(vm, switchError, props.onRestoreDone)}
       {...(props.pick === undefined ? {} : { pick: props.pick })}
     />
   );

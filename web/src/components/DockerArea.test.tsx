@@ -76,12 +76,13 @@ describe('DockerArea', () => {
     const order = ['unraid-backup', 'alpha', 'Mike', 'Zulu', 'Nicht mehr vorhanden', 'Alt'].map((name) => rows.findIndex((row) => row.startsWith(name)));
     expect(order.every((index) => index >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    // Each entry but „diese App“ opens and has its switch there.
+    // Each entry but „diese App“ has its switch before the name, without opening, and opens.
+    expect(screen.getAllByRole('switch')).toHaveLength(4);
     for (const name of ['alpha', 'Mike', 'Zulu', 'Alt']) await userEvent.click(screen.getByRole('button', { name }));
     expect(screen.getAllByRole('switch')).toHaveLength(4);
     const own = entries().find((entry) => entry.textContent?.startsWith('unraid-backup'))!;
     expect(within(own).queryByRole('switch')).not.toBeInTheDocument();
-    expect(within(own).queryByRole('button')).not.toBeInTheDocument();
+    expect(within(own).queryByRole('button', { name: 'unraid-backup' })).not.toBeInTheDocument();
   });
 
   it('the area is a section with its heading and the containers are list items', () => {

@@ -191,7 +191,7 @@ describe('VmArea', () => {
   });
 });
 
-describe('VmArea, the ticks to pick several', () => {
+describe('VmArea, Mehrere auswählen', () => {
   const items = () => [
     vmItem({ name: 'Windows 11' }),
     vmItem({ name: 'Ubuntu', enabled: false, vm: { state: 'off' } }),
@@ -200,15 +200,16 @@ describe('VmArea, the ticks to pick several', () => {
     vmItem({ name: 'Weg', vm: { state: 'gone' } }),
   ];
 
-  it('a box before the VMs that can be picked, at once, not before a transient one or one under Nicht mehr vorhanden', () => {
+  it('a box before the VMs that can be picked, not before a transient one or one under Nicht mehr vorhanden', async () => {
     renderArea(vmArea({ items: items() }));
-    expect(screen.queryByRole('button', { name: 'Mehrere auswählen' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Mehrere auswählen' }));
     expect(screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'))).toEqual([null, 'Ubuntu auswählen', 'Windows 11 auswählen']);
   });
 
-  it('there is one list item per VM and the tick stands inside it; transient and gone VMs have none', () => {
+  it('while selecting there is one list item per VM and the tick stands inside it; transient and gone VMs have none', async () => {
     renderArea(vmArea({ items: items() }));
     const total = screen.getAllByRole('listitem').length;
+    await userEvent.click(screen.getByRole('button', { name: 'Mehrere auswählen' }));
     expect(screen.getAllByRole('listitem')).toHaveLength(total);
     expect(total).toBe(4);
     const item = (name: string) => screen.getAllByRole('listitem').find((li) => li.querySelector('.it-name')?.textContent === name)!;
@@ -217,9 +218,9 @@ describe('VmArea, the ticks to pick several', () => {
     expect(within(item('Weg')).queryByRole('checkbox')).not.toBeInTheDocument();
   });
 
-  it('no tick while the VM service does not answer', () => {
+  it('no button while the VM service does not answer', () => {
     renderArea(vmArea({ items: [], vms: { access: 'no_socket' } }));
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Mehrere auswählen' })).not.toBeInTheDocument();
   });
 
   it('Einschalten of 2 VMs asks once with a line per VM; the yes sends the UUIDs with the fingerprint', async () => {
@@ -234,6 +235,7 @@ describe('VmArea, the ticks to pick several', () => {
     };
     vi.mocked(bulkEntries).mockRejectedValueOnce(question).mockResolvedValueOnce({ changed: 2, unchanged: 0, skipped: [], working: false });
     renderArea(vmArea({ items: items() }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mehrere auswählen' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Alle auswählen' }));
     await userEvent.click(screen.getByRole('button', { name: 'Einschalten' }));
     const dialog = await screen.findByRole('dialog', { name: '2 VMs einschalten' });

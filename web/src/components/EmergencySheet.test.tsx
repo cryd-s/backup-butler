@@ -89,10 +89,13 @@ describe('EmergencySheet', () => {
     expect(screen.queryByText(NO_LIST)).toBeNull();
   });
 
-  it('step 1 names the sign-in at ghcr.io and the name of the server', () => {
+  // Beta, 20.12.2026: the app comes from the store since 19.12.2026 and needs no sign-in at a registry; the sheet is
+  // printed and read in an emergency, so it must not send the reader looking for a sign-in that does not exist.
+  it('step 1 names the tab „Apps“ and the name of the server, and no sign-in at a registry', () => {
     expect(t.help.emergencySheet.steps[0]).toBe(
-      'Du installierst die App wie beim ersten Mal: die Vorlage, der Container und vorher die Anmeldung bei ghcr.io. Gib dem neuen Server in Unraid am besten denselben Namen wie dem alten.',
+      'Du installierst die App wie beim ersten Mal: in Unraid über den Reiter „Apps“. Gib dem neuen Server in Unraid am besten denselben Namen wie dem alten.',
     );
+    for (const step of t.help.emergencySheet.steps) expect(step).not.toMatch(/ghcr|Anmeldung bei/);
   });
 
   it('a bare view without a query client still has the steps and no list, and says so', () => {

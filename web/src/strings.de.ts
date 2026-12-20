@@ -336,7 +336,7 @@ function suggestionReason(view: Pick<SuggestionView, 'reason' | 'needs' | 'varia
  * server: on the sheet „Im Notfall" and on the page „Hilfe".
  */
 const EMERGENCY_STEPS: string[] = [
-  'Du installierst die App wie beim ersten Mal: die Vorlage, der Container und vorher die Anmeldung bei ghcr.io. Gib dem neuen Server in Unraid am besten denselben Namen wie dem alten.',
+  'Du installierst die App wie beim ersten Mal: in Unraid über den Reiter „Apps“. Gib dem neuen Server in Unraid am besten denselben Namen wie dem alten.',
   'Du legst das Konto an: Benutzername und Passwort. Das Konto ist neu; das alte Passwort braucht die App nicht.',
   'Die App fragt: „Neu einrichten“ oder „Vorhandenes Backup verbinden“. Du wählst „Vorhandenes Backup verbinden“.',
   'Du sagst ihr, wo ein Backup liegt, so wie beim Anlegen eines Ziels: etwa die lokale Platte (den Ordner), die Storage Box (Adresse, Benutzer, Passwort) oder OneDrive (du meldest dich bei Microsoft an). Dazu dein Backup-Passwort oder den Notfallschlüssel vom Ausdruck.',
@@ -953,15 +953,16 @@ export const de = {
   },
   /** Many entries at once (Etappe 9, Design 8 and 10). Lists of names: at most four in full (R13); one name has its own form. */
   bulk: {
+    select: 'Mehrere auswählen',
     selectAll: 'Alle auswählen',
     selected: (n: number) => `${n} ausgewählt`,
     pick: (name: string) => `${name} auswählen`,
     on: 'Einschalten',
     off: 'Ausschalten',
     targets: 'Ziele \u2026',
-    clear: 'Auswahl aufheben',
-    /** Closes the window „Was soll nach <Ziel>?“ (TargetEntriesDialog). */
     done: 'Fertig',
+    /** What the sign behind a name says before its notes, for screen readers: „Hinweis“ the (i), „Wichtig“ the warning. */
+    hint: { info: 'Hinweis', warn: 'Wichtig' },
     /** „3 Ordner“, „1 Container“, „2 VMs“, „1 VM“. */
     count: (n: number, kind: AreaKind) =>
       `${n} ${kind === 'vms' ? (n === 1 ? 'VM' : 'VMs') : kind === 'docker' ? 'Container' : 'Ordner'}`,
@@ -3518,7 +3519,7 @@ export const de = {
         title: 'Aktualisieren',
         paragraphs: [
           'Öffne in Unraid „Docker“ und wähle „Nach Updates suchen“. Meldet Unraid ein Update, aktualisiere den Container über sein Menü.',
-          'Die App liegt bei ghcr.io und braucht deine Anmeldung dort, so wie bei der Installation (Anleitung, „Installation“, Schritt 3). Meldet Unraid einen Fehler, prüf zuerst, ob diese Anmeldung einen Neustart des Servers überstanden hat.',
+          'Du aktualisierst die App wie jeden anderen Container in Unraid; anmelden musst du dich dafür nirgends. Meldet Unraid einen Fehler, prüf zuerst, ob der Server eine Verbindung ins Internet hat.',
           'Aktualisiere nicht, während ein Backup läuft. Ein Lauf, den ein Update unterbricht, steht im Protokoll als „Unterbrochen“; was bis dahin gesichert war, bleibt gesichert. Ist „Verpasste Backups nachholen“ an, holt die App einen geplanten Lauf nach dem Start nach.',
           'Deine Einstellungen bleiben bei einem Update erhalten; sie liegen im Datenordner der App. Baut ein Update die Datenbank um, legt die App vorher eine Kopie der alten daneben.',
         ],

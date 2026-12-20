@@ -96,7 +96,8 @@ test('vms: switch on, back up, log', async ({ page, baseURL }) => {
     await area.getByRole('button', { name, exact: true }).click();
     await expect(area.getByRole('button', { name, exact: true })).toHaveAttribute('aria-expanded', 'false');
   }
-  await expect(area.getByRole('switch')).toHaveCount(0);
+  // Closed again, each still shows its switch before the name (beta, 20.12.2026).
+  await expect(area.getByRole('switch', { name: 'Windows 11 sichern' })).toBeVisible();
   await expect(area.getByText('0 von 4 gesichert')).toBeVisible();
 
   // 2. Windows 11 on: the question names the time, „Einschalten“ answers it.

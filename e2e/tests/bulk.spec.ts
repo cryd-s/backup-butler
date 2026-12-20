@@ -109,13 +109,24 @@ test('bulk: many at once in all three areas, one question, Nicht geändert, and 
   await addFolder(page, LONG_SHARE);
   const folders = foldersOf(page);
 
-  // 2. Ordner: the ticks stand before every entry at once (Beta, 20.12.2026: no „Mehrere auswählen“ any more);
-  // „Alle auswählen“ ticks all three, the sentence says so.
-  await expect(folders.getByRole('button', { name: 'Mehrere auswählen' })).toHaveCount(0);
+  // 2. Ordner: each entry has its switch before the name, without opening it (beta, 20.12.2026). The pictures of the
+  // list as it stands, at 375 px and at 1280 px.
+  for (const name of ['Dokumente', 'Fotos', LONG_SHARE]) await expect(folders.getByRole('switch', { name: `${name} sichern` })).toHaveAttribute('aria-checked', 'true');
+  await page.setViewportSize({ width: 375, height: 800 });
+  await folders.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'shots/liste-schalter-375.png', fullPage: true, animations: 'disabled' });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.screenshot({ path: 'shots/liste-schalter-1280.png', fullPage: true, animations: 'disabled' });
+
+  // „Mehrere auswählen“ shows the ticks where the switches stood, „Alle auswählen“ ticks all three, the sentence says so.
+  await expect(folders.getByRole('checkbox')).toHaveCount(0);
+  await folders.getByRole('button', { name: 'Mehrere auswählen' }).click();
+  await expect(folders.getByRole('switch')).toHaveCount(0);
+  await expect(folders.getByText('0 ausgewählt')).toBeVisible();
   for (const name of ['Dokumente', 'Fotos', LONG_SHARE]) await expect(folders.getByRole('checkbox', { name: `${name} auswählen` })).not.toBeChecked();
-  // Without a tick there is nothing to do with a choice: no count and none of the buttons.
-  await expect(folders.getByText(/ausgewählt$/)).toHaveCount(0);
-  for (const name of ['Einschalten', 'Ausschalten', 'Ziele …', 'Auswahl aufheben']) await expect(folders.getByRole('button', { name })).toHaveCount(0);
+  // Without a tick the three buttons are locked, yet stay focusable.
+  for (const name of ['Einschalten', 'Ausschalten', 'Ziele …']) await expect(folders.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true');
   await folders.getByRole('checkbox', { name: 'Alle auswählen' }).check();
   await expect(folders.getByText('3 ausgewählt')).toBeVisible();
   for (const name of ['Dokumente', 'Fotos', LONG_SHARE]) await expect(folders.getByRole('checkbox', { name: `${name} auswählen` })).toBeChecked();
@@ -155,13 +166,13 @@ test('bulk: many at once in all three areas, one question, Nicht geändert, and 
   await targets.getByRole('button', { name: 'Abbrechen' }).click();
   await expect(targets).toHaveCount(0);
   await expect(folders.getByRole('region', { name: /^Ausgeschaltet/ })).toHaveCount(0);
-  // „Auswahl aufheben“ takes every tick away; the ticks themselves stay.
-  await folders.getByRole('button', { name: 'Auswahl aufheben' }).click();
-  for (const name of ['Dokumente', 'Fotos', LONG_SHARE]) await expect(folders.getByRole('checkbox', { name: `${name} auswählen` })).not.toBeChecked();
-  await expect(folders.getByRole('button', { name: 'Einschalten' })).toHaveCount(0);
+  await folders.getByRole('button', { name: 'Fertig' }).click();
+  await expect(folders.getByRole('checkbox')).toHaveCount(0);
+  await expect(folders.getByRole('switch')).toHaveCount(3);
 
   // 4. Docker: all four containers (not „diese App“) with ONE question; „Einschalten“ in it switches them on.
   const docker = dockerOf(page);
+  await docker.getByRole('button', { name: 'Mehrere auswählen' }).click();
   await expect(docker.getByRole('checkbox', { name: 'unraid-backup auswählen' })).toHaveCount(0);
   await docker.getByRole('checkbox', { name: 'Alle auswählen' }).check();
   await expect(docker.getByText('4 ausgewählt')).toBeVisible();
@@ -172,10 +183,19 @@ test('bulk: many at once in all three areas, one question, Nicht geändert, and 
   await expect(dockerAsk).toHaveCount(0);
   await expect(status(docker)).toContainText('4 Einträge geändert.');
   await expect(docker.getByText('wartet auf das erste Backup')).toHaveCount(4);
-  await docker.getByRole('button', { name: 'Auswahl aufheben' }).click();
+  await docker.getByRole('button', { name: 'Fertig' }).click();
+  // The notes stand behind the names as signs; the words of one show while the pointer is over it. The picture of it.
+  const sign = docker.getByRole('listitem').filter({ hasText: 'unraid-backup' }).getByRole('button', { name: /^Hinweis: Wird nie angehalten\./ });
+  await sign.scrollIntoViewIfNeeded();
+  await sign.hover();
+  await expect(page.locator('.hint-words')).toContainText('Wird nie angehalten.');
+  await page.screenshot({ path: 'shots/liste-hinweis-1280.png', animations: 'disabled' });
+  await page.mouse.move(0, 0);
+  await expect(page.locator('.hint-words')).toHaveCount(0);
 
   // 5. VMs: the same, with the sentence about shutting down.
   const vms = vmsOf(page);
+  await vms.getByRole('button', { name: 'Mehrere auswählen' }).click();
   await vms.getByRole('checkbox', { name: 'Alle auswählen' }).check();
   await expect(vms.getByText('4 ausgewählt')).toBeVisible();
   await vms.getByRole('button', { name: 'Einschalten' }).click();
@@ -185,7 +205,7 @@ test('bulk: many at once in all three areas, one question, Nicht geändert, and 
   await expect(vmAsk).toHaveCount(0);
   await expect(status(vms)).toContainText('4 Einträge geändert.');
   await expect(vms.getByText('wartet auf das erste Backup')).toHaveCount(4);
-  await vms.getByRole('button', { name: 'Auswahl aufheben' }).click();
+  await vms.getByRole('button', { name: 'Fertig' }).click();
 
   // 6. A second target: „Was soll nach Zweite Platte?“ opens; „Alle Ordner“ ticked, „Übernehmen“.
   await page.getByRole('link', { name: 'Einstellungen' }).click();

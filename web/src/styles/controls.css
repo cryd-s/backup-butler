@@ -351,12 +351,6 @@ a.sb-btn {
   margin-right: 6px;
 }
 
-.ov-row-error {
-  display: block;
-  margin-top: 2px;
-  font-size: var(--fs-small);
-}
-
 .ov-actions-error {
   flex-basis: 100%;
 }

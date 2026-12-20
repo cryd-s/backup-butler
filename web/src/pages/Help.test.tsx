@@ -52,7 +52,8 @@ describe('Help', () => {
     const google = 'Ist dein Ziel Google Drive, fragt die App zuerst nach deinem Google-Zugang, wie beim ersten Anlegen.';
     // Right after the nine steps.
     expect(paragraphs.indexOf(google)).toBe(10);
-    expect(paragraphs[1]).toMatch(/^1\. Du installierst die App wie beim ersten Mal: .* Anmeldung bei ghcr\.io\./);
+    expect(paragraphs[1]).toMatch(/^1\. Du installierst die App wie beim ersten Mal: in Unraid über den Reiter „Apps“\./);
+    expect(box).not.toHaveTextContent('ghcr');
   });
 
   it('the section on damage: the monthly check of a target by hand, where the finding shows, where the chapter stands', () => {
@@ -136,11 +137,15 @@ describe('Help', () => {
     }
   });
 
-  it('the section on updating names the sign-in at ghcr.io', () => {
+  // Beta, 20.12.2026: the image is pulled without a sign-in; the old sentence sent a reader with a failed update to
+  // look for a sign-in at a registry that the app from the store never needed.
+  it('the section on updating says that no sign-in is needed, and what to check when Unraid reports an error', () => {
     render(<Help />);
     const box = document.querySelector('[data-section="update"]')!;
-    expect(box).toHaveTextContent('ghcr.io');
-    expect(box).toHaveTextContent('Anmeldung');
+    expect(box).toHaveTextContent(
+      'Du aktualisierst die App wie jeden anderen Container in Unraid; anmelden musst du dich dafür nirgends. Meldet Unraid einen Fehler, prüf zuerst, ob der Server eine Verbindung ins Internet hat.',
+    );
+    expect(box).not.toHaveTextContent('ghcr');
     expect(box).not.toHaveTextContent(/öffentlich/);
   });
 

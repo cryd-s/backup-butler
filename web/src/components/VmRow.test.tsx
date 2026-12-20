@@ -225,13 +225,14 @@ describe('VmRow', () => {
     expect(onAsk).not.toHaveBeenCalled();
   });
 
-  it('the switch is found after opening the entry', async () => {
+  // Beta, 20.12.2026: the switch stands in the row, as in Docker and the folders.
+  it('the switch stands before the name, in the head, without opening the entry; the opened part has none of it', async () => {
     renderRow(vmItem({ enabled: false, vm: { state: 'off' } }));
-    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    const head = screen.getByRole('listitem').querySelector<HTMLElement>('.it-head')!;
+    expect(within(head).getByRole('switch', { name: 'Windows 11 sichern' })).toHaveAttribute('aria-checked', 'false');
     await openRow();
     const part = document.getElementById(screen.getByRole('button', { name: 'Windows 11' }).getAttribute('aria-controls')!)!;
-    expect(within(part).getByRole('switch', { name: 'Windows 11 sichern' })).toHaveAttribute('aria-checked', 'false');
-    expect(within(part).getByText('Windows 11 sichern')).toBeVisible();
+    expect(within(part).queryByRole('switch', { name: 'Windows 11 sichern' })).not.toBeInTheDocument();
   });
 
   it('is an entry whose head says the state in words, the last backup and the size; a restore cut short stays visible closed', () => {

@@ -1383,10 +1383,29 @@
   display: none;
 }
 
+/* „Mehrere auswählen": a button with a ticked box before its words, so it is found (beta, 20.12.2026). */
+.bulk-start {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s8);
+}
+
+.bulk-start-sign {
+  flex: none;
+  font-size: 15px;
+}
+
+/* While several are picked: one strip above the list, set off as a panel, so it is seen that the list is in another
+   state. „Alle auswählen" stands over the ticks of the entries (slot of 40 px, see items.css), the buttons to its right. */
 .bulk-controls {
   display: flex;
-  flex-direction: column;
-  gap: var(--s8);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8) var(--s18);
+  padding: var(--s8) var(--s12);
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
 }
 
 .bulk-line {
@@ -1399,7 +1418,7 @@
 .bulk-all {
   display: inline-flex;
   align-items: center;
-  gap: var(--s8);
+  gap: var(--s12);
   cursor: pointer;
 }
 
@@ -1417,8 +1436,13 @@
   font-variant-numeric: tabular-nums;
 }
 
+.bulk-box-all {
+  margin: 0 11px;
+}
+
 .bulk-actions {
   display: flex;
+  flex: 1;
   flex-wrap: wrap;
   gap: var(--s8);
 }

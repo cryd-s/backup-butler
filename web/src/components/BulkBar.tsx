@@ -14,29 +14,31 @@ import { reloadOverview } from './overviewParts.tsx';
 import '../styles/setup-backup.css';
 import '../styles/overview.css';
 
-/** What an area holds of the selection: the keys picked (only those it still lists count). */
+/** What an area holds of the selection: whether it is on, and the keys picked (only those it still lists count). */
 export interface BulkSelection {
-  /** The area lists something to pick: only then its entries carry a tick, or keep the room of one. */
-  canPick: boolean;
+  selecting: boolean;
+  setSelecting(next: boolean): void;
   /** The entries picked, as the area lists them now: a key that has left the list no longer counts. */
   picked: BulkEntry[];
   isPicked(key: string): boolean;
   toggle(key: string, on: boolean): void;
   setAll(on: boolean): void;
-  /** „Auswahl aufheben“: nothing is picked any more. */
-  clear(): void;
 }
 
 /**
  * The selection of one area. It lives in the area, which the reload of the overview does not draw anew, so it survives
- * the reload; it is held by key (id of a folder, name of a container, UUID of a VM), never by position. There is no
- * mode to enter: the ticks stand in the list at all times (beta, 20.12.2026: testers did not find „Mehrere auswählen“).
+ * the reload; it is held by key (id of a folder, name of a container, UUID of a VM), never by position.
  */
 export function useBulkSelection(entries: BulkEntry[]): BulkSelection {
+  const [selecting, setSelecting] = useState(false);
   const [keys, setKeys] = useState<ReadonlySet<string>>(() => new Set());
   const picked = useMemo(() => entries.filter((entry) => keys.has(entry.key)), [entries, keys]);
   return {
-    canPick: entries.length > 0,
+    selecting,
+    setSelecting(next) {
+      setSelecting(next);
+      if (!next) setKeys(new Set());
+    },
     picked,
     isPicked: (key) => keys.has(key),
     toggle(key, on) {
@@ -50,29 +52,25 @@ export function useBulkSelection(entries: BulkEntry[]): BulkSelection {
     setAll(on) {
       setKeys(on ? new Set(entries.map((entry) => entry.key)) : new Set());
     },
-    clear() {
-      setKeys(new Set());
-    },
   };
 }
 
 /**
- * What an entry of the list gets for the selection (Design 8.1): the tick „<Name> auswählen“ (it stands inside the
- * entry's own list item, see `Item`), or `'gap'` for an entry that cannot be picked („diese App“, „Nicht mehr
- * vorhanden“, a VM made only for a while), which keeps the room of the tick free. Nothing in an area without any entry
- * to pick.
+ * What an entry of the list gets for the selection (Design 8.1): nothing outside the selection; inside it the tick „<Name>
+ * auswählen“ (it stands inside the entry's own list item, see `Item`), or `'gap'` for an entry that cannot be picked
+ * („diese App“, „Nicht mehr vorhanden“, a VM made only for a while), which keeps the room of the tick free.
  */
 export function pickOf(selection: BulkSelection, entry: BulkEntry | null): ItemProps['pick'] {
-  if (!selection.canPick) return undefined;
+  if (!selection.selecting) return undefined;
   if (entry === null) return 'gap';
   return { name: entry.name, checked: selection.isPicked(entry.key), onChange: (on) => selection.toggle(entry.key, on) };
 }
 
 /**
- * Above the list of an area: „Alle auswählen“; and, while something is picked, the count, „Einschalten“, „Ausschalten“,
- * „Ziele …“ and „Auswahl aufheben“. Switching on and off send at once; the one question of the server (BulkConfirm)
- * comes before anything is stopped or shut down, and „Abbrechen“ there changes nothing. The sentence of the outcome
- * stands above the list (`role="status"`). Without an entry to pick there is nothing.
+ * Above the list of an area: „Mehrere auswählen“; then „Alle auswählen“, the count, „Einschalten“, „Ausschalten“,
+ * „Ziele …“ and „Fertig“. Switching on and off send at once; the one question of the server (BulkConfirm) comes before
+ * anything is stopped or shut down, and „Abbrechen“ there changes nothing. The sentence of the outcome stands above the
+ * list (`role="status"`). Without an entry to pick there is nothing.
  */
 export function BulkBar(props: { kind: AreaKind; entries: BulkEntry[]; selection: BulkSelection }) {
   const { kind, entries, selection } = props;
@@ -146,15 +144,31 @@ export function BulkBar(props: { kind: AreaKind; entries: BulkEntry[]; selection
     }
   }
 
-  /** Locked while it sends, yet focusable (aria-disabled); without a selection the buttons are not there. */
-  const locked = busy ? true : undefined;
+  /** Locked while nothing is picked or it sends, yet focusable (aria-disabled). */
+  const locked = none || busy ? true : undefined;
 
   return (
     <div className="bulk-bar">
       <p className="bulk-status" role="status">
         {status}
       </p>
-      {empty ? null : (
+      {empty ? null : !selection.selecting ? (
+        <button
+          type="button"
+          className="sb-btn sb-btn-quiet bulk-start"
+          onClick={() => {
+            setStatus(null);
+            setError(null);
+            selection.setSelecting(true);
+          }}
+        >
+          <svg className="bulk-start-sign" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true" focusable="false">
+            <rect x="1.75" y="1.75" width="12.5" height="12.5" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
+            <path d="M4.6 8.2l2.3 2.3 4.5-4.7" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          {texts.select}
+        </button>
+      ) : (
         <div className="bulk-controls">
           <div className="bulk-line">
             <label className="bulk-all">
@@ -168,43 +182,41 @@ export function BulkBar(props: { kind: AreaKind; entries: BulkEntry[]; selection
               <span>{texts.selectAll}</span>
             </label>
             <span className="bulk-count" aria-live="polite">
-              {none ? '' : texts.selected(picked.length)}
+              {texts.selected(picked.length)}
             </span>
           </div>
-          {none ? null : (
-            <div className="bulk-actions">
-              <button type="button" className="sb-btn sb-btn-quiet" aria-disabled={locked} onClick={() => void run(true)}>
-                {texts.on}
-              </button>
-              <button type="button" className="sb-btn sb-btn-quiet" aria-disabled={locked} onClick={() => void run(false)}>
-                {texts.off}
-              </button>
-              <button
-                type="button"
-                className="sb-btn sb-btn-quiet"
-                aria-disabled={locked}
-                onClick={() => {
-                  if (busy || none) return;
-                  setError(null);
-                  setStatus(null);
-                  setChoosing(true);
-                }}
-              >
-                {texts.targets}
-              </button>
-              <button
-                type="button"
-                className="sb-btn sb-btn-quiet bulk-finish"
-                onClick={() => {
-                  setStatus(null);
-                  setError(null);
-                  selection.clear();
-                }}
-              >
-                {texts.clear}
-              </button>
-            </div>
-          )}
+          <div className="bulk-actions">
+            <button type="button" className="sb-btn sb-btn-quiet" aria-disabled={locked} onClick={() => void run(true)}>
+              {texts.on}
+            </button>
+            <button type="button" className="sb-btn sb-btn-quiet" aria-disabled={locked} onClick={() => void run(false)}>
+              {texts.off}
+            </button>
+            <button
+              type="button"
+              className="sb-btn sb-btn-quiet"
+              aria-disabled={locked}
+              onClick={() => {
+                if (busy || none) return;
+                setError(null);
+                setStatus(null);
+                setChoosing(true);
+              }}
+            >
+              {texts.targets}
+            </button>
+            <button
+              type="button"
+              className="sb-btn sb-btn-quiet bulk-finish"
+              onClick={() => {
+                setStatus(null);
+                setError(null);
+                selection.setSelecting(false);
+              }}
+            >
+              {texts.done}
+            </button>
+          </div>
         </div>
       )}
       {error !== null && (

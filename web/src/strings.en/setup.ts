@@ -548,15 +548,16 @@ export const setupPart: Pick<
   },
   /** Many items at once (Etappe 9, Design 8 and 10). Lists of names: at most four in full (R13); one name has its own form. */
   bulk: {
+    select: 'Select several',
     selectAll: 'Select all',
     selected: (n: number) => `${n} selected`,
     pick: (name: string) => `Select ${name}`,
     on: 'Turn on',
     off: 'Turn off',
     targets: 'Destinations …',
-    clear: 'Clear selection',
-    /** Closes the window "What goes to <destination>?" (TargetEntriesDialog). */
     done: 'Done',
+    /** What the sign behind a name says before its notes, for screen readers: "Note" the (i), "Important" the warning. */
+    hint: { info: 'Note', warn: 'Important' },
     /** "3 folders", "1 container", "2 VMs", "1 VM". */
     count: (n: number, kind: AreaKind) =>
       `${n} ${kind === 'vms' ? (n === 1 ? 'VM' : 'VMs') : kind === 'docker' ? (n === 1 ? 'container' : 'containers') : n === 1 ? 'folder' : 'folders'}`,

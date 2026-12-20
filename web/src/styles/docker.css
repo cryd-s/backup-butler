@@ -80,21 +80,17 @@
   color: var(--text);
 }
 
-/* The quiet line under the name: one note per line. */
-.dk-note {
-  display: block;
-}
-
-.dk-note + .dk-note {
-  margin-top: 2px;
-}
-
 /* What needs the owner under the head of an entry, also while it is closed: indented to the name. */
 .dk-alerts {
   display: flex;
   flex-direction: column;
   gap: var(--s6);
   padding: 0 var(--s12) var(--s10) 34px;
+}
+
+/* With the slot before the name the alerts start where the name starts, as the opened part does (items.css). */
+.it-led > .dk-alerts {
+  padding-left: 86px;
 }
 
 .dk-alert {
@@ -150,10 +146,6 @@ p.dk-alert > .si {
   min-width: 0;
 }
 
-.dk-more-side > .sw-row {
-  margin-top: -6px;
-}
-
 .dk-more-side > .ov-retention {
   margin-top: var(--s4);
   color: var(--muted);
@@ -164,7 +156,8 @@ p.dk-alert > .si {
 }
 
 @container it-list (max-width: 639.98px) {
-  .dk-alerts {
+  .dk-alerts,
+  .it-led > .dk-alerts {
     padding-left: var(--s16);
     padding-right: var(--s16);
   }

@@ -209,7 +209,7 @@ function FolderEntry(props: {
   /** Its error sentences, kept by the area: a move to another group draws the entry anew, and they stay. */
   errors: EntryErrors;
   onError(kind: keyof EntryErrors, text: string | null): void;
-  /** The tick to pick several in front of the name (Etappe 9). */
+  /** The tick of „Mehrere auswählen“ in front of the name (Etappe 9). */
   pick?: ItemProps['pick'];
 }) {
   const { item, look } = props;
@@ -258,13 +258,24 @@ function FolderEntry(props: {
     }
   }
 
-  // „Ordner nicht gefunden" is said once: by the state when it says so, else by the quiet line.
-  let detail: ReactNode;
+  // „Ordner nicht gefunden" is said once: by the state when it says so, else by the warning sign behind the name.
+  // How many subfolders are ticked stands behind the name, quiet (beta, 20.12.2026: no lines under the names).
+  const warn: string[] = [];
+  let tags: ReactNode;
   if (item.sourceMissing) {
-    if (look.say !== texts.sourceMissing) detail = texts.sourceMissing;
+    if (look.say !== texts.sourceMissing) warn.push(texts.sourceMissing);
   } else if (item.subfolders !== null && item.subfolders.total > 0) {
-    detail = subfolderText(item.subfolders);
+    tags = subfolderText(item.subfolders);
   }
+  // Under the head, also while the entry is closed: what the server said to the switch.
+  const alert =
+    switchError === null ? undefined : (
+      <div className="dk-alerts">
+        <p className="ov-error dk-alert" role="alert" id={switchErrorId}>
+          <StateIcon kind="error" /> {switchError}
+        </p>
+      </div>
+    );
 
   // A first upload under way or paused: its sentence and bar under the head.
   const uploading = look.group === 'running' && look.pair !== null && unfinished(look.pair) ? look.pair : null;
@@ -298,15 +309,6 @@ function FolderEntry(props: {
           <FolderLeaveOut item={item} />
         </div>
         <div className="ov-more-side">
-          <Switch
-            checked={enabled}
-            onChange={(next) => void onSwitch(next)}
-            label={texts.switchLabel(item.name)}
-            disabled={switching !== null}
-            describedBy={switchError === null ? undefined : switchErrorId}
-            showLabel
-          />
-          <FieldError id={switchErrorId} text={switchError ?? undefined} />
           <p className="ov-retention">
             {item.retention === null
               ? texts.retentionSame
@@ -348,7 +350,16 @@ function FolderEntry(props: {
     <Item
       id={item.id}
       name={item.name}
-      {...(detail === undefined ? {} : { detail })}
+      {...(tags === undefined ? {} : { tags })}
+      hints={{ warn, info: [] }}
+      toggle={{
+        label: texts.switchLabel(item.name),
+        checked: enabled,
+        disabled: switching !== null,
+        ...(switchError === null ? {} : { describedBy: switchErrorId }),
+        onChange: (next) => void onSwitch(next),
+      }}
+      {...(alert === undefined ? {} : { alert })}
       state={{ icon: look.icon, say: look.say, sayClass: look.sayClass }}
       targets={targetMarks(item)}
       meta={{ last: lastText(item, look, props.now), size: sizeText(item) }}

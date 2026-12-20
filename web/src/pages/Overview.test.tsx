@@ -154,9 +154,13 @@ async function openItem(name: string): Promise<HTMLElement> {
   return detailsOf(toggle);
 }
 
-/** The switch of an entry: it stands in the opened part, so the entry is opened first. */
+/**
+ * The switch of an entry: it stands before its name, in the head (beta, 20.12.2026). The entry is opened as well: the
+ * tests of the switching want to see that it stays open.
+ */
 async function switchOf(name: string): Promise<HTMLElement> {
-  return within(await openItem(name)).getByRole('switch', { name: `${name} sichern` });
+  await openItem(name);
+  return within(headOf(name)).getByRole('switch', { name: `${name} sichern` });
 }
 
 /** The heading of the group an entry stands in, without its count. */
@@ -293,7 +297,8 @@ describe('Overview', () => {
     // Only the folders have a plan of targets; the examples of docker and VMs have none.
     expect(screen.getByText('Lokale Platte nur von Hand')).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'ändern' })).toHaveLength(1);
-    expect(screen.getByText('3 von 4 Unterordnern')).toHaveClass('it-detail');
+    // Behind the name, quiet: no line under the name (beta, 20.12.2026).
+    expect(screen.getByText('3 von 4 Unterordnern')).toHaveClass('it-tags');
     expect(screen.getByText('alle 6 Unterordner')).toBeInTheDocument();
     // A folder without subfolders says nothing about them.
     expect(within(rowOf('Medien')).queryByText(/Unterordner/)).not.toBeInTheDocument();
@@ -518,10 +523,10 @@ describe('Overview', () => {
     );
     renderOverview();
     await screen.findByText('Medien');
-    // The state says „nicht gesichert"; the quiet line says the folder is gone, once.
+    // The state says „nicht gesichert"; the warning sign behind the name says the folder is gone, once.
     const said = within(rowOf('Medien')).getAllByText('Ordner nicht gefunden');
     expect(said).toHaveLength(1);
-    expect(said[0]).toHaveClass('it-detail');
+    expect(said[0]!.closest('button')).toHaveAttribute('data-hint', 'warn');
   });
 
   it('shows the demo examples for docker and vms with their state, without a switch and without a button', async () => {
@@ -575,7 +580,7 @@ describe('Overview', () => {
       // Still open, and the focus stands on its switch.
       const toggle = screen.getByRole('button', { name: 'Dokumente' });
       expect(toggle).toHaveAttribute('aria-expanded', 'true');
-      const after = within(detailsOf(toggle)).getByRole('switch', { name: 'Dokumente sichern' });
+      const after = within(headOf('Dokumente')).getByRole('switch', { name: 'Dokumente sichern' });
       expect(after).toHaveAttribute('aria-checked', 'false');
       await waitFor(() => expect(after).toHaveFocus());
       // The other entries kept their state: Fotos is still closed.
@@ -592,7 +597,7 @@ describe('Overview', () => {
       renderOverview();
       await userEvent.click(await switchOf('Dokumente'));
       await waitFor(() => expect(groupOf('Dokumente')).toBe('Ausgeschaltet'));
-      const after = within(detailsOf(screen.getByRole('button', { name: 'Dokumente' }))).getByRole('switch', { name: 'Dokumente sichern' });
+      const after = within(headOf('Dokumente')).getByRole('switch', { name: 'Dokumente sichern' });
       await waitFor(() => expect(after).toHaveFocus());
       // On with Tab, inside the same entry, while the overview is still loaded again.
       await userEvent.tab();
@@ -614,7 +619,7 @@ describe('Overview', () => {
       renderOverview();
       await userEvent.click(await switchOf('Dokumente'));
       await waitFor(() => expect(groupOf('Dokumente')).toBe('Ausgeschaltet'));
-      // Closed before the reload ends: the switch is not there, and the wish ends with the reload.
+      // Closed before the reload ends: the focus went to the name, and the wish ends with the reload.
       const entryButton = screen.getByRole('button', { name: 'Dokumente' });
       await userEvent.click(entryButton);
       expect(entryButton).toHaveAttribute('aria-expanded', 'false');
@@ -2543,14 +2548,14 @@ describe('Overview, the box after connecting (Etappe 7)', () => {
   });
 });
 
-describe('Overview, the ticks to pick several folders', () => {
-  it('stand in the folders at once, and there only; Alle auswählen picks the entries of every group, a second click none', async () => {
+describe('Overview, Mehrere auswählen in the folders', () => {
+  it('stands above the folders only; Alle auswählen picks the entries of every group, a second click none', async () => {
     renderOverview();
     await screen.findByText('Dokumente');
-    // The examples of Docker and VMs have no entry to pick; nowhere is there a button to begin with.
-    expect(screen.getAllByRole('checkbox', { name: 'Alle auswählen' })).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: 'Mehrere auswählen' })).not.toBeInTheDocument();
+    // The examples of Docker and VMs have no entry to pick.
+    expect(screen.getAllByRole('button', { name: 'Mehrere auswählen' })).toHaveLength(1);
     const entriesBefore = within(folderArea()).getAllByRole('listitem').length;
+    await userEvent.click(screen.getByRole('button', { name: 'Mehrere auswählen' }));
     expect(screen.getAllByRole('checkbox', { name: /^(?!Alle).* auswählen$/ })).toHaveLength(3);
     // Still one list item per entry, and each tick stands inside the item of its entry.
     expect(entriesBefore).toBe(3);
@@ -2564,9 +2569,13 @@ describe('Overview, the ticks to pick several folders', () => {
     expect(screen.getByText('3 ausgewählt')).toBeInTheDocument();
     for (const name of ['Dokumente', 'Fotos', 'Medien']) expect(screen.getByRole('checkbox', { name: `${name} auswählen` })).toBeChecked();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Alle auswählen' }));
-    expect(screen.queryByText(/ausgewählt$/)).not.toBeInTheDocument();
+    expect(screen.getByText('0 ausgewählt')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Dokumente' }));
-    expect(screen.getByRole('switch')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Dokumente' })).toHaveAttribute('aria-expanded', 'true');
+    // While several are picked the tick stands where the switch stood: no entry shows a switch.
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Fertig' }));
+    expect(screen.getByRole('switch', { name: 'Dokumente sichern' })).toBeInTheDocument();
   });
 
   it('Ausschalten of the picked folders sends them at once with their ids, and the status says so', async () => {
@@ -2576,6 +2585,7 @@ describe('Overview, the ticks to pick several folders', () => {
     vi.mocked(getOverview).mockResolvedValue(overview);
     renderOverview();
     await screen.findByText('Dokumente');
+    await userEvent.click(screen.getByRole('button', { name: 'Mehrere auswählen' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Dokumente auswählen' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Fotos auswählen' }));
     await userEvent.click(screen.getByRole('button', { name: 'Ausschalten' }));

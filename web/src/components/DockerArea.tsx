@@ -92,8 +92,9 @@ export function DockerArea(props: { area: OverviewArea; now: Date }) {
   const targets = useTargetsIf(listShown && items.some(maybeStandsForUpload));
   const standing = items.filter((item) => uploadSource(item, targets) !== undefined);
 
-  /** Picks just those containers: „Ziele …“ is then one press away. */
+  /** Opens the selection of several with just those containers picked: „Ziele …“ is then one press away. */
   function pickStanding(): void {
+    selection.setSelecting(true);
     selection.setAll(false);
     for (const item of standing) {
       const entry = bulkEntryOf('docker', item);

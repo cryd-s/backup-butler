@@ -71,13 +71,24 @@
   padding: var(--s6) var(--s12);
 }
 
-/* While entries are picked (Etappe 9): the tick stands in the flow before the name; an entry that cannot be picked keeps
-   the same room empty. The body keeps what .it-title does without a tick. */
-.it-title-pick {
+/* Before the name (beta, 20.12.2026): the switch „sichern", or the tick while several are picked (Etappe 9). Both
+   stand in a slot as wide as the switch; an entry with neither keeps the slot empty, so the names stand in one line
+   down the list and do not move when the selection is switched on. The body keeps what .it-title does. */
+.it-title.it-title-lead {
   display: flex;
+  flex-wrap: nowrap;
   align-items: flex-start;
-  gap: var(--s10);
+  gap: var(--s12);
   padding-left: 0;
+}
+
+.it-lead {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  min-height: 22px;
 }
 
 .it-title-body {
@@ -91,10 +102,9 @@
 }
 
 .it-pick {
-  flex: none;
   width: 18px;
   height: 18px;
-  margin: 3px 0 0;
+  margin: 0;
 }
 
 /* Name, the tags behind it and the quiet line under it all start where the name starts (arrow 12 px, gap 10 px):
@@ -159,6 +169,82 @@
 .it-tags {
   color: var(--muted);
   font-size: var(--fs-small);
+}
+
+/* The signs of the notes behind the name (Hint.tsx): an „i" for what explains, the warning triangle for what matters.
+   Round, 22 px, with a click area of 36 px; quiet until the pointer or the focus is on it. */
+.it-hints {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 2px;
+}
+
+.hint {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  background: none;
+  color: var(--muted);
+  border: 0;
+  border-radius: 50%;
+  font-size: 16px;
+  cursor: help;
+}
+
+.hint::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+}
+
+.hint:hover,
+.hint:focus-visible {
+  color: var(--text);
+}
+
+.hint-warn,
+.hint-warn:hover,
+.hint-warn:focus-visible {
+  color: var(--warn);
+}
+
+.hint-sign {
+  display: block;
+}
+
+/* The words of a sign: fixed to the window where Hint.tsx puts them, over the page and under a dialog. A frame sets
+   them off from the list; they take no click. */
+.hint-words {
+  position: fixed;
+  z-index: 50;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 16px));
+  padding: var(--s8) var(--s12);
+  background: var(--panel-2);
+  color: var(--text);
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-l);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  pointer-events: none;
+}
+
+.hint-words-warn {
+  border-color: var(--warn);
+}
+
+.hint-words > p {
+  margin: 0;
+}
+
+.hint-words > p + p {
+  margin-top: var(--s6);
 }
 
 /* The quiet line under the name, a line of its own. */
@@ -268,6 +354,13 @@
   padding: 0 var(--s12) var(--s12) 34px;
 }
 
+/* With the slot before the name, the strip and the opened part still start where the name starts (slot 40 px, gap
+   12 px, arrow 22 px). */
+.it-led > .it-extra,
+.it-led > .it-more {
+  padding-left: 86px;
+}
+
 @container it-list (max-width: 639.98px) {
   .it-head {
     grid-template-columns: minmax(0, 1fr);
@@ -278,6 +371,12 @@
   .it-targets,
   .it-meta {
     margin-left: 22px;
+  }
+
+  .it-led .it-say,
+  .it-led .it-targets,
+  .it-led .it-meta {
+    margin-left: 74px;
   }
 
   .it-head:has(> .it-targets) {
@@ -308,7 +407,9 @@
   }
 
   .it-extra,
-  .it-more {
+  .it-more,
+  .it-led > .it-extra,
+  .it-led > .it-more {
     padding-left: var(--s16);
     padding-right: var(--s16);
   }

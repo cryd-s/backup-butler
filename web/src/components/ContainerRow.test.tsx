@@ -1,7 +1,7 @@
 import type { ContainerFacts, OverviewItem, TargetView } from '@api';
 import type { OtherFacts } from './ContainerRow.tsx';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -88,14 +88,40 @@ describe('ContainerRow', () => {
     expect(screen.getByRole('button', { name: 'Nextcloud' })).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('the switch is found after opening the entry', async () => {
+  // Beta, 20.12.2026: „ich will dort anklicken können ob sichern oder nicht“.
+  it('the switch stands before the name, in the head, without opening the entry; the opened part has none', async () => {
     renderRow(containerItem('Plex', { enabled: false }));
-    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
-    await open('Plex');
-    const toggle = within(openedPart('Plex')).getByRole('switch', { name: 'Plex sichern' });
+    const head = screen.getByRole('listitem').querySelector<HTMLElement>('.it-head')!;
+    const toggle = within(head).getByRole('switch', { name: 'Plex sichern' });
     expect(toggle).toHaveAttribute('aria-checked', 'false');
-    // Its label stands beside it, visible.
-    expect(within(openedPart('Plex')).getByText('Plex sichern')).toBeVisible();
+    // Before the name in the keyboard order.
+    expect(toggle.compareDocumentPosition(screen.getByRole('button', { name: 'Plex' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await open('Plex');
+    expect(within(openedPart('Plex')).queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('switch')).toHaveLength(1);
+  });
+
+  it('a click on the switch in the head sends the change by the name of the container', async () => {
+    vi.mocked(patchContainer).mockResolvedValue(containerItem('Plex', { enabled: true }));
+    renderRow(containerItem('Plex', { enabled: false }));
+    await userEvent.click(screen.getByRole('switch', { name: 'Plex sichern' }));
+    expect(patchContainer).toHaveBeenCalledWith('Plex', { enabled: true });
+  });
+
+  it('the notes stand behind the name as signs, not as lines under it: the warning for what matters, the „i“ for the rest', () => {
+    renderRow(containerItem('Plex', {}, { state: 'stopped', paths: [] }));
+    const entry = screen.getByRole('listitem');
+    expect(entry.querySelector('.it-detail')).toBeNull();
+    const warn = entry.querySelector<HTMLElement>('.it-hints [data-hint="warn"]')!;
+    const info = entry.querySelector<HTMLElement>('.it-hints [data-hint="info"]')!;
+    expect(warn).toHaveTextContent('Wichtig: Kein Pfad angehakt: Gesichert werden nur Vorlage und Beschreibung, ohne Anhalten.');
+    expect(info).toHaveTextContent('Hinweis: ist aus; wird ohne Anhalten gesichert und bleibt aus');
+    // The words show while the sign has the focus, and go with it.
+    expect(document.querySelector('.hint-words')).toBeNull();
+    act(() => warn.focus());
+    expect(document.querySelector('.hint-words')).toHaveTextContent('Kein Pfad angehakt');
+    act(() => warn.blur());
+    expect(document.querySelector('.hint-words')).toBeNull();
   });
 
   it('is an entry: name, state in words, last backup and size in its head', () => {
@@ -129,7 +155,10 @@ describe('ContainerRow', () => {
     expect(screen.getByText('diese App')).toBeInTheDocument();
     expect(screen.getByText('Wird nie angehalten. Ihre eigenen Einstellungen legt die App nach jedem Backup selbst in die Ziele.')).toBeInTheDocument();
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    // Its one button is the sign of the note; the name opens nothing.
+    expect(screen.queryByRole('button', { name: 'unraid-backup' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.getByRole('button')).toHaveAttribute('data-hint', 'info');
   });
 
   it('says that a switched-on container that is off is backed up without stopping and stays off', () => {

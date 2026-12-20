@@ -8,13 +8,12 @@ import { formatAgo, formatBytes, formatDate, formatDuration } from '../format.ts
 import { t } from '../strings.ts';
 import { ContainerPathsList } from './ContainerPathsList.tsx';
 import { Item } from './Item.tsx';
-import type { ItemProps, ItemState } from './Item.tsx';
+import type { ItemHints, ItemProps, ItemState } from './Item.tsx';
 import { itemState } from './itemState.ts';
 import { Link } from 'react-router';
 import { ShrunkNote } from './ShrunkNote.tsx';
 import { hasHouseTarget, maybeStandsForUpload, uploadSource, useTargetsIf } from './uploadStop.ts';
 import { StateIcon } from './StateIcon.tsx';
-import { Switch } from './Switch.tsx';
 import {
   PairLine,
   UploadStrip,
@@ -207,26 +206,31 @@ function runWord(state: ContainerFacts['state']): string | null {
   return state === 'gone' || state === 'unknown' ? null : t.docker.row.run[state];
 }
 
-/** What the entry says under its name, in words, one note per line: the state of the container and what is odd about its setting. */
-function notesOf(item: OverviewItem, container: ContainerFacts): ReactNode[] {
+/**
+ * What the signs behind the name say (beta, 20.12.2026: no lines under the names any more): the state of the container
+ * and what is odd about its setting. Under the warning what keeps the container, or its data, out of the backup: it is
+ * gone, it is paused while it is to be backed up, or it is backed up without a single path. The rest explains.
+ */
+function hintsOf(item: OverviewItem, container: ContainerFacts): ItemHints {
   const texts = t.docker.row;
-  const notes: ReactNode[] = [];
-  if (container.own) notes.push(<span key="own" className="dk-note">{texts.ownText}</span>);
-  if (container.state === 'gone') notes.push(<span key="gone" className="dk-note ov-missing">{texts.gone}</span>);
-  if (container.state === 'paused') notes.push(<span key="paused" className="dk-note">{texts.paused}</span>);
-  if (item.enabled && container.state === 'stopped') notes.push(<span key="off" className="dk-note">{texts.off}</span>);
+  const warn: string[] = [];
+  const info: string[] = [];
+  if (container.own) info.push(texts.ownText);
+  if (container.state === 'gone') warn.push(texts.gone);
+  if (container.state === 'paused') (item.enabled ? warn : info).push(texts.paused);
+  if (item.enabled && container.state === 'stopped') info.push(texts.off);
   if (item.enabled && !container.own && container.state !== 'gone' && !container.paths.some((path) => path.ticked)) {
-    notes.push(<span key="nopath" className="dk-note">{texts.noPathTicked}</span>);
+    warn.push(texts.noPathTicked);
   }
-  return notes;
+  return { warn, info };
 }
 
 /**
- * A container: an entry (Item) with its state, last backup and size in the head, and, when opened, its targets, what is
- * backed up, the waiting time, the switch and the buttons. Every change goes to the server by the container's name at
- * once (a container without a row gets one). „diese App“ has no switch and does not open; „Entfernen“ is offered for a
- * container that is switched off or gone from Docker. A refusal that asks for the first upload to be confirmed goes to
- * `onAsk`.
+ * A container: an entry (Item) with the switch before its name, its state, last backup and size in the head, and, when
+ * opened, its targets, what is backed up, the waiting time and the buttons. Every change goes to the server by the
+ * container's name at once (a container without a row gets one). „diese App“ has no switch and does not open;
+ * „Entfernen“ is offered for a container that is switched off or gone from Docker. A refusal that asks for the first
+ * upload to be confirmed goes to `onAsk`.
  */
 export function ContainerRow(props: {
   item: OverviewItem;
@@ -297,7 +301,6 @@ export function ContainerRow(props: {
   const targets = useTargetsIf(open && maybeStandsForUpload(item));
   const source = uploadSource(item, targets);
   const hasRow = container.configured && !item.id.startsWith('docker:');
-  const notes = notesOf(item, container);
   const canRemove = hasRow && !container.own && (!item.enabled || gone);
   const { state, last, extra } = entryLook(item, enabled, props.now, props.hasRhythm);
   const run = runWord(container.state);
@@ -309,12 +312,20 @@ export function ContainerRow(props: {
         {container.isNew && <span className="dk-tag dk-tag-new">{t.docker.row.isNew}</span>}
       </>
     ) : undefined;
+  // Under the head, also while the entry is closed: a start that failed, and what the server said to the switch.
   const alert =
-    container.startFailedAt === null ? undefined : (
+    container.startFailedAt === null && switchError === null ? undefined : (
       <div className="dk-alerts">
-        <p className="ov-error dk-alert" role="alert">
-          <StateIcon kind="error" /> {t.docker.row.startFailed}
-        </p>
+        {container.startFailedAt !== null && (
+          <p className="ov-error dk-alert" role="alert">
+            <StateIcon kind="error" /> {t.docker.row.startFailed}
+          </p>
+        )}
+        {switchError !== null && (
+          <p className="ov-error dk-alert" role="alert">
+            <StateIcon kind="error" /> {switchError}
+          </p>
+        )}
       </div>
     );
 
@@ -364,18 +375,6 @@ export function ContainerRow(props: {
           </div>
         )}
         <div className="dk-more-side">
-          <Switch
-            checked={enabled}
-            onChange={(next) => void onSwitch(next)}
-            label={t.overview.switchLabel(item.name)}
-            disabled={switching !== null}
-            showLabel
-          />
-          {switchError !== null && (
-            <p className="ov-error ov-row-error" role="alert">
-              {switchError}
-            </p>
-          )}
           <p className="ov-retention">
             {item.retention === null
               ? t.overview.retentionSame
@@ -422,7 +421,12 @@ export function ContainerRow(props: {
       id={item.id}
       name={item.name}
       tags={tags}
-      detail={notes.length === 0 ? undefined : notes}
+      hints={hintsOf(item, container)}
+      toggle={
+        container.own
+          ? 'gap'
+          : { label: t.overview.switchLabel(item.name), checked: enabled, disabled: switching !== null, onChange: (next) => void onSwitch(next) }
+      }
       state={state}
       targets={targetMarks(item)}
       meta={{

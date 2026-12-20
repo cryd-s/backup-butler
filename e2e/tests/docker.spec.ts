@@ -77,7 +77,8 @@ test('docker: switch on, back up, restore with stop', async ({ page, baseURL }) 
   await expect(own).toContainText('diese App');
   await expect(own).toContainText('Wird nie angehalten.');
   await expect(own.getByRole('switch')).toHaveCount(0);
-  await expect(own.getByRole('button')).toHaveCount(0);
+  // Its only button is the sign of its note; nothing opens it.
+  await expect(own.locator('button[aria-expanded]')).toHaveCount(0);
   await expect(area.getByText('0 von 4 gesichert')).toBeVisible();
 
   // 3. Nextcloud on (the entry stays open when it gets its row): its demo path is ticked beforehand.
