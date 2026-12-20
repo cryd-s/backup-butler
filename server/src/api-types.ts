@@ -15,6 +15,12 @@ export interface StateResponse {
   backupPasswordSet: boolean;
   emergencyKeyConfirmed: boolean;
   firstTargetAdded: boolean;
+  /**
+   * The assistant of the first start is open (destinations, what goes where, the schedule of each destination): from the
+   * confirmed emergency key of a new installation until „Fertig“. False without a session, after connecting a backup
+   * that is there already, and for every installation that was set up before the assistant existed.
+   */
+  assistantOpen: boolean;
   // Notfall und Pflege (Etappe 7); both false without a session.
   /** Design 3.1: Sitzung, kein Backup-Passwort, kein Ziel, kein Eintrag. */
   connectAllowed: boolean;
@@ -145,6 +151,8 @@ export type ApiErrorCode =
   | 'notify_host_missing' | 'notify_port_invalid' | 'notify_address_invalid' | 'notify_password_in_clear'
   | 'notify_password_missing' | 'notify_ha_address_invalid' | 'notify_service_missing' | 'notify_line_break'
   | 'notify_demo_local_only' | 'notify_test_running'
+  // Telegram: the bot token or the chat ID has not the form Telegram gives them; in the demo nothing goes to Telegram.
+  | 'notify_telegram_token_invalid' | 'notify_telegram_chat_invalid' | 'notify_demo_no_telegram'
   // Notfall und Pflege (Etappe 7): Verbinden (Design 3.6), Prüfen (4.5), zwei Server (2.9), Aufräumen nach einem Schaden (4.11).
   | 'connect_wrong_secret' | 'connect_no_backup' | 'connect_no_settings' | 'connect_settings_newer'
   | 'connect_settings_damaged' | 'connect_key_wrong' | 'connect_expired' | 'connect_not_allowed'
@@ -505,7 +513,7 @@ export type StatusReason = ReasonBase & (
   | { code: 'run_warning'; runId: string; at: string }
   | { code: 'container_paused'; itemId: string; name: string }
   | { code: 'vm_paused'; itemId: string; name: string }
-  | { code: 'notify_failing'; channel: 'email' | 'ha'; days: number }
+  | { code: 'notify_failing'; channel: NotifyChannelKind; days: number }
   | { code: 'no_target'; itemId: string; item: string }
   | { code: 'nothing_on' }
   | { code: 'setup_no_target'; areas: AreaKind[] }
@@ -1143,7 +1151,7 @@ export type StepCode =
    * unreachable? (1: in the run of the first copies the source did not answer; it may well hold a state) }.
    */
   | 'copy_waiting_source'
-  /** Warnung: data { channel: 'email' | 'ha', reason: NotifyFailureCode, subject } */
+  /** Warnung: data { channel: NotifyChannelKind, reason: NotifyFailureCode, subject } */
   | 'notify_not_delivered'
   // Notfall und Pflege (Etappe 7, Design 4.4 to 4.11, 2.3, 2.7, 3.4); none names an entry (itemName null).
   /** Info: a round of the check is complete; data { targetName, percent, seconds }. */
@@ -1271,7 +1279,7 @@ export type ServerEvent =
 
 // Benachrichtigungen (Etappe 6, Design 14)
 
-export type NotifyChannelKind = 'email' | 'ha';
+export type NotifyChannelKind = 'email' | 'ha' | 'telegram';
 export interface NotifyChoices { enabled: boolean; onErrors: boolean; onWarnings: boolean; afterRuns: boolean; weekly: boolean }
 export type EmailProvider = 'gmail' | 'gmx' | 'webde' | 'tonline' | 'icloud' | 'outlook' | 'other';
 export type EmailSecurity = 'tls' | 'starttls' | 'none';
@@ -1279,6 +1287,11 @@ export type EmailSecurity = 'tls' | 'starttls' | 'none';
 export interface EmailSettings { provider: EmailProvider; host: string; port: number; security: EmailSecurity; user: string; from: string; to: string }
 /** notify_channels.settings von 'ha'; ohne Zugangsschlüssel. */
 export interface HaSettings { address: string; service: string; serviceLabel: string }
+/**
+ * notify_channels.settings von 'telegram'; ohne Bot-Token. `chatId`: the number of the chat (negative for a group) or
+ * `@name` of a public channel; `chatLabel`: the name Telegram gave for it, '' when the ID was typed by hand.
+ */
+export interface TelegramSettings { chatId: string; chatLabel: string }
 /** Design 9.3, Reihenfolge der Tabelle; 'expired' zuletzt. */
 export type NotifyFailureCode =
   | 'mail_address_unknown' | 'mail_unreachable' | 'mail_timeout' | 'mail_tls_failed' | 'mail_cert_untrusted' | 'mail_cert_name'
@@ -1287,6 +1300,10 @@ export type NotifyFailureCode =
   | 'ha_address_unknown' | 'ha_unreachable' | 'ha_timeout' | 'ha_tls_failed' | 'ha_cert_untrusted' | 'ha_cert_name'
   | 'ha_cert_expired' | 'ha_cert_changed' | 'ha_not_ha' | 'ha_token_refused' | 'ha_forbidden' | 'ha_service_missing'
   | 'ha_no_services' | 'ha_error'
+  // Telegram: telegram_no_chats and telegram_in_use only from „Chat finden", never from a send.
+  | 'telegram_address_unknown' | 'telegram_unreachable' | 'telegram_timeout' | 'telegram_tls_failed'
+  | 'telegram_token_refused' | 'telegram_chat_not_found' | 'telegram_blocked' | 'telegram_busy' | 'telegram_in_use'
+  | 'telegram_no_chats' | 'telegram_error'
   | 'expired';
 interface ChannelState extends NotifyChoices {
   lastOkAt: string | null; failingSince: string | null; lastFailure: NotifyFailureCode | null;
@@ -1297,7 +1314,9 @@ interface ChannelState extends NotifyChoices {
 }
 export interface EmailChannelView extends ChannelState, EmailSettings { passwordSet: boolean }
 export interface HaChannelView extends ChannelState, HaSettings { tokenSet: boolean }
-export interface NotifyView { email: EmailChannelView | null; ha: HaChannelView | null; demo: boolean }
+/** `pinnedCert` is always null: Telegram's certificate is checked against the known authorities, nothing is pinned. */
+export interface TelegramChannelView extends ChannelState, TelegramSettings { tokenSet: boolean }
+export interface NotifyView { email: EmailChannelView | null; ha: HaChannelView | null; telegram: TelegramChannelView | null; demo: boolean }
 export interface EmailInput extends EmailSettings {
   /** fehlt: behalten; '': entfernen; sonst neu. */
   password?: string;
@@ -1309,6 +1328,14 @@ export type NotifyTestResult = { ok: true } | { ok: false; failure: { code: Noti
 export type HaServicesResult =
   | { ok: true; services: { service: string; label: string }[] }
   | { ok: false; failure: { code: NotifyFailureCode; certificate?: { sha256: string } } };
+/** fehlt `token`: der gespeicherte bleibt. */
+export interface TelegramInput extends TelegramSettings { token?: string }
+/** A chat that wrote to the bot; `label`: its name as Telegram gives it, cleaned of control characters and cut. */
+export interface TelegramChat { id: string; label: string }
+/** „Chat finden": the chats that wrote to the bot, the one that wrote last first. */
+export type TelegramChatsResult =
+  | { ok: true; chats: TelegramChat[] }
+  | { ok: false; failure: { code: NotifyFailureCode } };
 
 // Wiederherstellen (Etappe 3a)
 

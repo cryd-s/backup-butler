@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NotifyFailureCode } from '../api-types.ts';
-import { PERMANENT_FAILURES, realChannels, type EmailConfig, type HaConfig } from './channel.ts';
+import { PERMANENT_FAILURES, realChannels, type EmailConfig, type HaConfig, type TelegramConfig } from './channel.ts';
 
 const behaviour = vi.hoisted(() => ({ mode: 'reject' as 'reject' | 'throw' | 'answer' }));
 
@@ -24,6 +24,25 @@ vi.mock('./ha.ts', () => ({
   }),
 }));
 
+// A made-up token, and an error as a careless HTTP client would word it: with the whole address, token included.
+const TELEGRAM_TOKEN = '000000:TEST-kein-echter-Schluessel';
+const withAddress = (): Error =>
+  Object.assign(new Error(`request to https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage failed`), {
+    cause: new Error(`connect ECONNRESET https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage`),
+  });
+vi.mock('./telegram.ts', () => ({
+  sendTelegram: vi.fn(() => {
+    if (behaviour.mode === 'throw') throw withAddress();
+    if (behaviour.mode === 'reject') return Promise.reject(withAddress());
+    return Promise.resolve({ ok: true });
+  }),
+  findTelegramChats: vi.fn(() => {
+    if (behaviour.mode === 'throw') throw withAddress();
+    if (behaviour.mode === 'reject') return Promise.reject(withAddress());
+    return Promise.resolve({ ok: true, chats: [{ id: '4711', label: 'Testchat' }] });
+  }),
+}));
+
 const EMAIL: EmailConfig = {
   kind: 'email', password: 'test-passwort-123', pinnedCert: null, serverName: 'unraid',
   settings: {
@@ -34,6 +53,7 @@ const HA: HaConfig = {
   kind: 'ha', token: 'test-schluessel-abc', pinnedCert: null,
   settings: { address: 'http://127.0.0.1:8123', service: 'persistent_notification', serviceLabel: 'Hinweis in Home Assistant' },
 };
+const TELEGRAM: TelegramConfig = { kind: 'telegram', token: TELEGRAM_TOKEN, settings: { chatId: '4711', chatLabel: 'Testchat' } };
 const MESSAGE = { subject: 'Betreff', body: 'Inhalt', shortBody: 'Kurz' };
 
 afterEach(() => { behaviour.mode = 'reject'; });
@@ -46,10 +66,13 @@ describe('channel', () => {
       'mail_refused',
       'ha_tls_failed', 'ha_cert_untrusted', 'ha_cert_name', 'ha_cert_expired', 'ha_cert_changed', 'ha_not_ha',
       'ha_token_refused', 'ha_forbidden', 'ha_service_missing', 'ha_no_services',
+      'telegram_token_refused', 'telegram_chat_not_found', 'telegram_blocked',
     ];
     expect([...PERMANENT_FAILURES].sort()).toEqual([...permanent].sort());
     for (const passing of ['mail_address_unknown', 'mail_unreachable', 'mail_timeout', 'mail_busy', 'mail_protocol',
-      'ha_address_unknown', 'ha_unreachable', 'ha_timeout', 'ha_error', 'expired'] as const) {
+      'ha_address_unknown', 'ha_unreachable', 'ha_timeout', 'ha_error',
+      'telegram_address_unknown', 'telegram_unreachable', 'telegram_timeout', 'telegram_tls_failed', 'telegram_busy', 'telegram_error',
+      'expired'] as const) {
       expect(PERMANENT_FAILURES.has(passing)).toBe(false);
     }
   });
@@ -68,5 +91,23 @@ describe('channel', () => {
     await expect(channels.send(HA, MESSAGE)).resolves.toEqual({ ok: true });
     await expect(channels.haServices({ address: HA.settings.address, token: HA.token, pinnedCert: null }))
       .resolves.toMatchObject({ ok: true });
+  });
+
+  it('a throwing Telegram sender becomes telegram_error, and nothing of the error (its text holds the address with the token) is kept', async () => {
+    const channels = realChannels();
+    for (const mode of ['reject', 'throw'] as const) {
+      behaviour.mode = mode;
+      const sent = await channels.send(TELEGRAM, MESSAGE);
+      const found = await channels.telegramChats(TELEGRAM_TOKEN);
+      expect(sent).toEqual({ ok: false, failure: { code: 'telegram_error' } });
+      expect(found).toEqual({ ok: false, failure: { code: 'telegram_error' } });
+      for (const result of [sent, found]) {
+        expect(JSON.stringify(result)).toBe('{"ok":false,"failure":{"code":"telegram_error"}}');
+        expect(Object.keys((result as { failure: object }).failure)).toEqual(['code']);
+      }
+    }
+    behaviour.mode = 'answer';
+    await expect(channels.send(TELEGRAM, MESSAGE)).resolves.toEqual({ ok: true });
+    await expect(channels.telegramChats(TELEGRAM_TOKEN)).resolves.toEqual({ ok: true, chats: [{ id: '4711', label: 'Testchat' }] });
   });
 });

@@ -1,10 +1,12 @@
-import type { EmailChannelView, HaChannelView, NotifyView } from '@api';
+import type { EmailChannelView, HaChannelView, NotifyView, TelegramChannelView } from '@api';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render as renderDom, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ApiFailure, getNotify, removeNotifyChannel, saveEmailChannel, setNotifyChoices, testEmailChannel, testHaChannel } from '../api.ts';
+import {
+  ApiFailure, getNotify, removeNotifyChannel, saveEmailChannel, setNotifyChoices, testEmailChannel, testHaChannel, testTelegramChannel,
+} from '../api.ts';
 import { ServerEventsProvider } from '../events.ts';
 import { t } from '../strings.ts';
 import { NotifyPart } from './NotifyPart.tsx';
@@ -16,6 +18,7 @@ vi.mock('../api.ts', async (importOriginal) => ({
   setNotifyChoices: vi.fn(),
   testEmailChannel: vi.fn(),
   testHaChannel: vi.fn(),
+  testTelegramChannel: vi.fn(),
   removeNotifyChannel: vi.fn(),
 }));
 vi.mock('../session.tsx', () => ({
@@ -40,7 +43,9 @@ const ha: HaChannelView = {
   ...choices, ...state, address: 'http://127.0.0.1:8123', service: 'mobile_app_handy', serviceLabel: 'Handy-App: handy', tokenSet: true,
 };
 
-const view = (partial: Partial<NotifyView> = {}): NotifyView => ({ email: null, ha: null, demo: false, ...partial });
+const telegram: TelegramChannelView = { ...choices, ...state, weekly: false, chatId: '-1001234', chatLabel: 'Familie', tokenSet: true };
+
+const view = (partial: Partial<NotifyView> = {}): NotifyView => ({ email: null, ha: null, telegram: null, demo: false, ...partial });
 
 let client: QueryClient;
 function render(ui: ReactElement) {
@@ -71,7 +76,7 @@ afterEach(() => {
 describe('NotifyPart', () => {
   it('a channel not set up shows its title, text and Einrichten', async () => {
     render(<NotifyPart />);
-    for (const kind of ['email', 'ha'] as const) {
+    for (const kind of ['email', 'ha', 'telegram'] as const) {
       const card = await cardOf(texts[kind].title);
       expect(within(card).getByText(texts[kind].intro)).toBeInTheDocument();
       expect(within(card).getByRole('button', { name: 'Einrichten' })).toBeInTheDocument();
@@ -333,6 +338,105 @@ describe('NotifyPart', () => {
     const home = await cardOf('Home Assistant');
     await userEvent.click(within(home).getByRole('button', { name: 'Entfernen …' }));
     expect(screen.getByText(texts.ha.removeAsk)).toBeInTheDocument();
+  });
+});
+
+describe('NotifyPart: Telegram', () => {
+  it('the three cards stand in the order e-mail, Home Assistant, Telegram', async () => {
+    render(<NotifyPart />);
+    await cardOf('Telegram');
+    expect([...document.querySelectorAll('[data-card]')].map((card) => card.getAttribute('data-card'))).toEqual(['email', 'ha', 'telegram']);
+  });
+
+  it('Einrichten opens the dialog of Telegram', async () => {
+    render(<NotifyPart />);
+    await userEvent.click(within(await cardOf('Telegram')).getByRole('button', { name: 'Einrichten' }));
+    expect(screen.getByRole('dialog', { name: 'Telegram einrichten' })).toBeInTheDocument();
+  });
+
+  it('a set-up channel shows the switch, the chat by its name, four choices and the state', async () => {
+    vi.mocked(getNotify).mockResolvedValue(view({ telegram }));
+    render(<NotifyPart />);
+    const card = await cardOf('Telegram');
+    expect(within(card).getByRole('switch', { name: 'Benachrichtigungen über Telegram' })).toBeChecked();
+    expect(within(card).getByText('An den Chat „Familie“ über Telegram')).toBeInTheDocument();
+    expect(within(card).getAllByRole('checkbox').map((box) => (box as HTMLInputElement).checked)).toEqual([true, true, false, false]);
+    expect(within(card).getByText('Noch nichts zugestellt.')).toBeInTheDocument();
+    for (const name of ['Ändern', 'Test senden', 'Entfernen …']) {
+      expect(within(card).getByRole('button', { name })).toBeInTheDocument();
+    }
+    // The token is nowhere in what the page got: only that one is set.
+    expect(Object.keys(telegram)).not.toContain('token');
+  });
+
+  it('a chat whose ID was typed by hand is named by its ID', async () => {
+    vi.mocked(getNotify).mockResolvedValue(view({ telegram: { ...telegram, chatId: '4711', chatLabel: '' } }));
+    render(<NotifyPart />);
+    expect(within(await cardOf('Telegram')).getByText('An den Chat 4711 über Telegram')).toBeInTheDocument();
+  });
+
+  it('Ändern opens the dialog with the stored chat', async () => {
+    vi.mocked(getNotify).mockResolvedValue(view({ telegram }));
+    render(<NotifyPart />);
+    await userEvent.click(within(await cardOf('Telegram')).getByRole('button', { name: 'Ändern' }));
+    const dialog = screen.getByRole('dialog', { name: 'Telegram ändern' });
+    expect(within(dialog).getByRole('textbox', { name: 'Chat-ID' })).toHaveValue('-1001234');
+  });
+
+  it.each([
+    ['telegram_blocked', 'Seit heute um 09:30 kommt nichts an: der Bot darf in den Chat nicht schreiben.'],
+    ['telegram_token_refused', 'Seit heute um 09:30 kommt nichts an: Telegram lehnt den Zugangsschlüssel ab.'],
+    [null, 'Seit heute um 09:30 kommt nichts an: die Verbindung zu Telegram klappt nicht.'],
+  ] as const)('the failing line says why (%s)', async (lastFailure, sentence) => {
+    vi.mocked(getNotify).mockResolvedValue(view({ telegram: { ...telegram, failingSince: at(14, 9, 30), lastFailure } }));
+    render(<NotifyPart />);
+    const line = within(await cardOf('Telegram')).getByText(sentence);
+    expect(line.querySelector('svg[data-kind="warning"]')).not.toBeNull();
+  });
+
+  it('Test senden tests the stored values and says where the message should appear', async () => {
+    vi.mocked(getNotify).mockResolvedValue(view({ telegram }));
+    vi.mocked(testTelegramChannel).mockResolvedValue({ ok: true });
+    render(<NotifyPart />);
+    const card = await cardOf('Telegram');
+    await userEvent.click(within(card).getByRole('button', { name: 'Test senden' }));
+    expect(testTelegramChannel).toHaveBeenCalledWith();
+    expect(testEmailChannel).not.toHaveBeenCalled();
+    expect(testHaChannel).not.toHaveBeenCalled();
+    expect(await within(card).findByText('Gesendet. Telegram hat die Nachricht angenommen; sie sollte gleich im Chat „Familie“ erscheinen.')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['telegram_chat_not_found', 'Telegram kennt diesen Chat nicht. Schreib dem Bot eine Nachricht und such den Chat mit „Chat finden“ neu.'],
+    ['telegram_busy', 'Telegram nimmt von diesem Bot gerade keine weiteren Nachrichten an. Versuch es in ein paar Minuten noch einmal.'],
+    ['expired', 'Telegram hat einen Fehler gemeldet. Versuch es später noch einmal.'],
+  ] as const)('Test senden names the failure %s without a word of trusting', async (code, sentence) => {
+    vi.mocked(getNotify).mockResolvedValue(view({ telegram }));
+    vi.mocked(testTelegramChannel).mockResolvedValue({ ok: false, failure: { code } });
+    render(<NotifyPart />);
+    const card = await cardOf('Telegram');
+    await userEvent.click(within(card).getByRole('button', { name: 'Test senden' }));
+    expect(await within(card).findByText(sentence)).toBeInTheDocument();
+    expect(within(card).getByRole('status')).not.toHaveTextContent(texts.answers.trustInDialog);
+  });
+
+  it('a choice saves at once with PATCH on telegram, and Entfernen asks in its own words', async () => {
+    vi.mocked(getNotify).mockResolvedValue(view({ email, telegram }));
+    vi.mocked(setNotifyChoices).mockResolvedValue({ ...telegram, weekly: true });
+    vi.mocked(removeNotifyChannel).mockResolvedValue();
+    render(<NotifyPart />);
+    const card = await cardOf('Telegram');
+    await userEvent.click(within(card).getByRole('checkbox', { name: 'Wochenübersicht (montags um 08:00)' }));
+    expect(setNotifyChoices).toHaveBeenLastCalledWith('telegram', { weekly: true });
+    await waitFor(() => expect(within(card).getByRole('checkbox', { name: 'Wochenübersicht (montags um 08:00)' })).toBeChecked());
+    await userEvent.click(within(card).getByRole('button', { name: 'Entfernen …' }));
+    const dialog = screen.getByRole('dialog', { name: 'Telegram' });
+    expect(within(dialog).getByText('Benachrichtigungen über Telegram entfernen? Die Einstellungen und der Zugangsschlüssel werden gelöscht.')).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Entfernen' }));
+    expect(removeNotifyChannel).toHaveBeenCalledWith('telegram');
+    await waitFor(() => expect(within(card).getByRole('button', { name: 'Einrichten' })).toBeInTheDocument());
+    // The other channel stays as it is.
+    expect(within(await cardOf('E-Mail')).getByRole('switch')).toBeInTheDocument();
   });
 });
 

@@ -37,6 +37,8 @@ const TEXTS = {
     noDestination: 'kein Ziel gewählt',
     used: 'belegt',
     of: 'von',
+    freeOf: 'frei von',
+    held: 'Backups:',
     written: 'zuletzt geschrieben',
     notWritten: 'noch nichts geschrieben',
     today: 'heute',
@@ -95,6 +97,8 @@ const TEXTS = {
     noDestination: 'no destination chosen',
     used: 'used',
     of: 'of',
+    freeOf: 'free of',
+    held: 'Backups:',
     written: 'last written',
     notWritten: 'nothing written yet',
     today: 'today',
@@ -335,7 +339,8 @@ section + section { margin-top: 24px; }
 .dest .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dest .size { font-size: 0.8125rem; color: var(--secondary-text-color); white-space: nowrap; }
 .dest .meter { grid-column: 2 / 4; height: 4px; border-radius: 2px; background: var(--divider-color, rgba(127,127,127,.3)); overflow: hidden; margin: 2px 0; }
-.dest .when { grid-column: 2 / 4; font-size: 0.8125rem; color: var(--secondary-text-color); }
+.dest .foot { grid-column: 2 / 4; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; font-size: 0.8125rem; color: var(--secondary-text-color); }
+.dest .held { white-space: nowrap; }
 .notice { display: flex; gap: 12px; align-items: flex-start; }
 .notice span { min-width: 0; }
 .empty { padding: 8px 0; font-size: 0.875rem; color: var(--secondary-text-color); }
@@ -589,13 +594,20 @@ class BackupButlerCard extends HTMLElement {
     const list = Array.isArray(attrs.destinations) ? attrs.destinations : [];
     if (list.length === 0) section.append(h('div', { class: 'empty' }, t.noEntries));
     for (const dest of list) {
-      const known = typeof dest.usedBytes === 'number' && typeof dest.totalBytes === 'number' && dest.totalBytes > 0;
+      // As in the app: a destination that tells its total (not S3, whose total means nothing) has a bar. With its free
+      // space the bar says how full the destination is, whoever filled it, and the line says what is still free; what
+      // the backups take stands below. Without the free space only what the backups take of the total is known.
+      const held = typeof dest.usedBytes === 'number' ? dest.usedBytes : null;
+      const total = dest.kind !== 's3' && typeof dest.totalBytes === 'number' && dest.totalBytes > 0 ? dest.totalBytes : null;
+      const free = total !== null && typeof dest.freeBytes === 'number' ? dest.freeBytes : null;
+      const filled = free !== null ? total - free : total !== null ? held : null;
       let sizeText = '';
-      if (known) sizeText = `${fmt.bytes(dest.usedBytes)} ${t.of} ${fmt.bytes(dest.totalBytes)}`;
-      else if (typeof dest.usedBytes === 'number') sizeText = `${fmt.bytes(dest.usedBytes)} ${t.used}`;
+      if (free !== null) sizeText = `${fmt.bytes(free)} ${t.freeOf} ${fmt.bytes(total)}`;
+      else if (filled !== null) sizeText = `${fmt.bytes(held)} ${t.of} ${fmt.bytes(total)}`;
+      else if (held !== null) sizeText = `${fmt.bytes(held)} ${t.used}`;
       let meter = null;
-      if (known) {
-        const percent = Math.max(0, Math.min(100, Math.round((dest.usedBytes / dest.totalBytes) * 100)));
+      if (filled !== null) {
+        const percent = Math.max(0, Math.min(100, Math.round((filled / total) * 100)));
         const fill = h('div', { class: 'fill' });
         fill.style.width = `${percent}%`;
         meter = h('div', { class: 'meter', role: 'meter', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': percent, 'aria-label': sizeText }, fill);
@@ -610,7 +622,12 @@ class BackupButlerCard extends HTMLElement {
           h('div', { class: 'name', title: name }, name),
           sizeText ? h('div', { class: 'size' }, sizeText) : h('div'),
           meter,
-          h('div', { class: 'when' }, dest.lastSuccessAt ? `${t.written} ${fmt.when(dest.lastSuccessAt, true)}` : t.notWritten),
+          h(
+            'div',
+            { class: 'foot' },
+            h('span', { class: 'when' }, dest.lastSuccessAt ? `${t.written} ${fmt.when(dest.lastSuccessAt, true)}` : t.notWritten),
+            free !== null && held !== null ? h('span', { class: 'held' }, `${t.held} ${fmt.bytes(held)}`) : null,
+          ),
         ),
       );
     }

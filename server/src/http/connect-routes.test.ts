@@ -286,6 +286,8 @@ describe('POST /api/setup/connect/:id/finish', () => {
     const changed = events.flatMap((event) => (event.type === 'changed' ? [event.what] : []));
     expect(changed).toEqual(expect.arrayContaining(['overview', 'targets', 'runs']));
     expect(await state()).toMatchObject({ connectAllowed: false, connectHint: true, backupPasswordSet: true, emergencyKeyConfirmed: true, firstTargetAdded: true });
+    // Connecting a backup that is there already is no first start: the assistant stays shut.
+    expect(await state()).toMatchObject({ assistantOpen: false });
     // Afterwards every route of connecting is refused.
     res = await finish(connectId);
     expect([res.statusCode, res.json()]).toEqual([409, { error: { code: 'connect_not_allowed' } }]);

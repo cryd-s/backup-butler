@@ -60,9 +60,9 @@ describe('TargetStore', () => {
     expect(targets.get(gd.id)).toMatchObject({ kind: 'gdrive', settings: { path: 'Unraid-Backup' }, signin: 'ok' });
   });
 
-  it('keeps the schema at version 14', () => {
-    expect(SCHEMA_VERSION).toBe(14);
-    expect(MIGRATIONS.length).toBe(14);
+  it('keeps the schema at version 15', () => {
+    expect(SCHEMA_VERSION).toBe(15);
+    expect(MIGRATIONS.length).toBe(15);
   });
 
   describe('saving the settings, taking over, clean-up and checks (schema 11, Design 2.5, 2.7, 4.2, 5)', () => {

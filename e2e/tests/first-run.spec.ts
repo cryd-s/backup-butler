@@ -25,7 +25,7 @@ test('first run: account, then the backup setup, which a reload and a new sign-i
     await expect(page.getByRole('heading', { name: 'Wie möchtest du anfangen?' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Abmelden' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Neu einrichten' }).click();
-    await expect(page.getByText('Schritt 1 von 3')).toBeVisible();
+    await expect(page.getByText('Schritt 1 von 5')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Backup-Passwort festlegen' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Abmelden' })).toHaveCount(0);
   };

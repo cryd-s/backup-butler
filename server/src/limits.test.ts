@@ -24,6 +24,7 @@ import {
   TARGET_RECHECK_MS, ALMOST_FULL_BELOW, ALMOST_FULL_CLEAR, SPACE_FRESH_MS, WEEKLY_DAY, WEEKLY_HOUR, WEEKLY_CATCH_UP_MS,
   APP_SETTINGS_MS, CHECK_EVERY_MS, CHECK_OVERDUE_MS, CHECK_PART_BASE_MS, CHECK_PART_MAX_MS, CHECK_RATE_BYTES_PER_SECOND, CHECK_PERCENTS,
   APP_SETTINGS_KEEP, APP_SETTINGS_FAILING_AFTER, PRUNE_FAILING_AFTER, CONNECT_IDLE_MS, CONNECT_DOCUMENT_MAX_BYTES,
+  TELEGRAM_CONNECT_MS, TELEGRAM_TOTAL_MS, TELEGRAM_MAX_BODY_BYTES, TELEGRAM_MESSAGE_MAX, TELEGRAM_MAX_CHATS, TELEGRAM_CHAT_LABEL_MAX,
 } from './limits.ts';
 
 const CALLS: readonly TargetCall[] = [
@@ -430,6 +431,20 @@ describe('limits of Notfall und Pflege (Etappe 7)', () => {
 });
 
 describe('notification limits (Etappe 6)', () => {
+  it('has the limits of the Telegram channel: the times of Home Assistant, and room for the short text', () => {
+    expect({
+      TELEGRAM_CONNECT_MS, TELEGRAM_TOTAL_MS, TELEGRAM_MAX_BODY_BYTES, TELEGRAM_MESSAGE_MAX, TELEGRAM_MAX_CHATS, TELEGRAM_CHAT_LABEL_MAX,
+    }).toEqual({
+      TELEGRAM_CONNECT_MS: 10_000, TELEGRAM_TOTAL_MS: 15_000, TELEGRAM_MAX_BODY_BYTES: 1_048_576, TELEGRAM_MESSAGE_MAX: 4000,
+      TELEGRAM_MAX_CHATS: 20, TELEGRAM_CHAT_LABEL_MAX: 80,
+    });
+    expect(TELEGRAM_CONNECT_MS).toBe(HA_CONNECT_MS);
+    expect(TELEGRAM_TOTAL_MS).toBe(HA_TOTAL_MS);
+    // Telegram takes 4096 characters in one message; the short text of a message has at most HA_MESSAGE_MAX.
+    expect(TELEGRAM_MESSAGE_MAX).toBeLessThanOrEqual(4096);
+    expect(TELEGRAM_MESSAGE_MAX).toBeGreaterThan(HA_MESSAGE_MAX);
+  });
+
   it('has the limits of the notifications and of the daily check', () => {
     expect({
       NOTIFY_EVAL_EVERY_MS, NOTIFY_CONFIRM_MS, NOTIFY_RUN_DEBOUNCE_MS, NOTIFY_BUNDLE_MAX_MS, NOTIFY_RETRY_OFFSETS_MS,

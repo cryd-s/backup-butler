@@ -1,5 +1,6 @@
 import type {
   BrowseResponse, EmailChannelView, EmergencyKeyPutBackResponse, HaChannelView, LiveRun, Schedule, TargetCheckView, TargetView,
+  TelegramChannelView,
 } from '@api';
 import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render as renderDom, screen, waitFor, within } from '@testing-library/react';
@@ -120,7 +121,7 @@ vi.mock('../components/KeyPutBackForm.tsx', async (importOriginal) => {
 const SESSION = {
   setupDone: true, loggedIn: true, demo: false, username: 'chef' as string | null, version: '0.1.0',
   setupCodeNeeded: false,
-  backupPasswordSet: true, emergencyKeyConfirmed: true, firstTargetAdded: true, connectAllowed: false, connectHint: false,
+  backupPasswordSet: true, emergencyKeyConfirmed: true, firstTargetAdded: true, connectAllowed: false, connectHint: false, assistantOpen: false,
 };
 let session = { ...SESSION };
 vi.mock('../session.tsx', () => ({
@@ -255,7 +256,7 @@ beforeEach(() => {
   putBackAnswer = null;
   vi.mocked(getTargets).mockResolvedValue([]);
   vi.mocked(getGeneralSettings).mockResolvedValue({ catchUpMissed: true, language: 'de' });
-  vi.mocked(getNotify).mockResolvedValue({ email: null, ha: null, demo: false });
+  vi.mocked(getNotify).mockResolvedValue({ email: null, ha: null, telegram: null, demo: false });
   vi.mocked(getHaKey).mockResolvedValue({ exists: false, createdAt: null, lastUsedAt: null, integrationVersion: null });
   vi.mocked(getDefaultSchedule).mockResolvedValue({ schedule: { kind: 'daily', time: '03:00' } });
   vi.mocked(dropSignIn).mockResolvedValue(undefined);
@@ -492,23 +493,30 @@ describe('Settings: targets', () => {
     expect(bodyOf('zeitplan')).toContainElement(overall);
     expect(bodyOf('ziele')).toContainElement(first);
 
-    expect(first).toHaveTextContent('wie Gesamtzeitplan: täglich 03:00');
-    expect(first).toHaveTextContent('behält 7 tägliche, 4 wöchentliche, 12 monatliche Stände');
+    expect(first).toHaveTextContent('Zeitplan wie Gesamtzeitplan: täglich 03:00');
+    expect(first).toHaveTextContent('Aufbewahrung: 7 tägliche, 4 wöchentliche, 12 monatliche Stände');
     expect(first).toHaveTextContent('eigene Zahlen hat: Dokumente');
     expect(first).toHaveTextContent('belegt 310 GB, frei 1,2 TB');
     // A target in the house has no limit.
     expect(first).not.toHaveTextContent('Hochladen');
-    // The rhythm, and „Genutzt von: noch nichts“ (nothing ticks this target in the fixture).
-    expect(within(first).getAllByRole('button', { name: 'ändern' })).toHaveLength(2);
+    // The schedule, the numbers (apart from it since 20.12.2026), and „Genutzt von: noch nichts“ (nothing ticks this
+    // target in the fixture).
+    expect(within(first).getAllByRole('button', { name: 'ändern' })).toHaveLength(3);
 
     const box = await rowOf('Storage Box');
-    expect(box).toHaveTextContent('eigener: sonntags 04:00');
+    expect(box).toHaveTextContent('Zeitplan: sonntags 04:00');
+    expect(box).not.toHaveTextContent('eigener:');
     expect(box).toHaveTextContent('Hochladen höchstens 20 Mbit/s');
     expect(box).toHaveTextContent('belegt 120 GB, frei 880 GB');
     expect(box).toHaveTextContent('Genutzt von: Dokumente, Fotos');
     const changes = within(box).getAllByRole('button', { name: 'ändern' });
     expect(changes.map((button) => button.getAttribute('aria-describedby') && document.getElementById(button.getAttribute('aria-describedby')!)?.textContent))
-      .toEqual(['eigener: sonntags 04:00', 'Hochladen höchstens 20\u00a0Mbit/s', 'Genutzt von: Dokumente, Fotos']);
+      .toEqual([
+        'Zeitplan: sonntags 04:00',
+        'Aufbewahrung: 7 tägliche, 4 wöchentliche, 12 monatliche Stände',
+        'Hochladen höchstens 20\u00a0Mbit/s',
+        'Genutzt von: Dokumente, Fotos',
+      ]);
   });
 
   it('the card shows a line with ändern per kind with something of its own, none for the others', async () => {
@@ -525,16 +533,25 @@ describe('Settings: targets', () => {
     ]);
     render(<Settings />);
     const row = await rowOf('Lokale Platte');
-    const line = within(row).getByText('Docker: sonntags 04:00, behält 4 tägliche, 4 wöchentliche, 6 monatliche Stände');
+    const line = within(row).getByText('Zeitplan für Docker: sonntags 04:00');
     expect(line).toBeVisible();
-    // A kind with only numbers of its own names no rhythm.
-    expect(within(row).getByText('VMs: behält 4 tägliche, 4 wöchentliche, 6 monatliche Stände')).toBeVisible();
-    expect(within(row).queryByText(/^Ordner:/)).toBeNull();
-    // Each line has its own „ändern", and it opens the window of the target.
+    const numbers = within(row).getByText('Aufbewahrung für Docker: 4 tägliche, 4 wöchentliche, 6 monatliche Stände');
+    expect(numbers).toBeVisible();
+    // A kind with only numbers of its own has no line of a schedule.
+    expect(within(row).getByText('Aufbewahrung für VMs: 4 tägliche, 4 wöchentliche, 6 monatliche Stände')).toBeVisible();
+    expect(within(row).queryByText(/^Zeitplan für VMs/)).toBeNull();
+    expect(within(row).queryByText(/für Ordner:/)).toBeNull();
+    // The lines of the schedule stand together, then the lines of the numbers.
+    expect(line.compareDocumentPosition(within(row).getByText(/^Aufbewahrung: /)) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Each line has its own „ändern": that of a schedule opens the window of the schedule, that of numbers the other one.
     const change = within(line.closest('.st-line') as HTMLElement).getByRole('button', { name: 'ändern' });
-    expect(change).toHaveAccessibleDescription('Docker: sonntags 04:00, behält 4 tägliche, 4 wöchentliche, 6 monatliche Stände');
+    expect(change).toHaveAccessibleDescription('Zeitplan für Docker: sonntags 04:00');
     await userEvent.click(change);
-    expect(screen.getByRole('dialog', { name: 'Lokale Platte: wann und wie lange' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Lokale Platte: Zeitplan' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(within(numbers.closest('.st-line') as HTMLElement).getByRole('button', { name: 'ändern' }));
+    expect(screen.getByRole('dialog', { name: 'Lokale Platte: Aufbewahrung' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog', { name: 'Lokale Platte: Zeitplan' })).not.toBeInTheDocument();
   });
 
   it('a card without anything of its own per kind has no line of a kind', async () => {
@@ -555,7 +572,7 @@ describe('Settings: targets', () => {
       }),
     ]);
     render(<Settings />);
-    expect(within(await rowOf('Lokale Platte')).getByText('VMs: nicht lesbar, bitte neu einstellen')).toBeVisible();
+    expect(within(await rowOf('Lokale Platte')).getByText('Zeitplan für VMs: nicht lesbar, bitte neu einstellen')).toBeVisible();
   });
 
   it('shows no limit for a target in the house', async () => {
@@ -800,11 +817,17 @@ describe('Settings: targets', () => {
     vi.mocked(getTargets).mockResolvedValue([target({ name: 'Storage Box', kind: 'storagebox', takesUploadLimit: true, uploadLimitMbit: 20 })]);
     render(<Settings />);
     const row = await rowOf('Storage Box');
-    const [when, limit] = within(row).getAllByRole('button', { name: 'ändern' }) as [HTMLElement, HTMLElement];
+    const [when, keeps, limit] = within(row).getAllByRole('button', { name: 'ändern' }) as [HTMLElement, HTMLElement, HTMLElement];
     await userEvent.click(when);
-    expect(screen.getByRole('dialog', { name: 'Storage Box: wann und wie lange' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Storage Box: Zeitplan' })).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     expect(when).toHaveFocus();
+    // The numbers have a line, a button and a window of their own.
+    expect(keeps).toHaveAccessibleDescription('Aufbewahrung: 7 tägliche, 4 wöchentliche, 12 monatliche Stände');
+    await userEvent.click(keeps);
+    expect(screen.getByRole('dialog', { name: 'Storage Box: Aufbewahrung' })).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    expect(keeps).toHaveFocus();
     await userEvent.click(limit);
     expect(screen.getByRole('dialog', { name: 'Storage Box: Hochladen höchstens' })).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
@@ -821,7 +844,8 @@ describe('Settings: targets', () => {
     vi.mocked(patchTarget).mockResolvedValue({ cleanUpRunning: false });
     render(<Settings />);
     const row = await rowOf('Storage Box');
-    await userEvent.click(within(row).getAllByRole('button', { name: 'ändern' })[1]!);
+    // The third „ändern“: after the schedule and the numbers.
+    await userEvent.click(within(row).getAllByRole('button', { name: 'ändern' })[2]!);
     const dialog = screen.getByRole('dialog', { name: 'Storage Box: Hochladen höchstens' });
     const field = within(dialog).getByRole('textbox');
     await userEvent.clear(field);
@@ -2066,7 +2090,7 @@ describe('Settings: fix round 1', () => {
     await waitFor(() => expect(when).not.toHaveAttribute('aria-disabled'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await userEvent.click(when);
-    expect(screen.getByRole('dialog', { name: 'Storage Box: wann und wie lange' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Storage Box: Zeitplan' })).toBeInTheDocument();
   });
 
   it('loads the session again when the public key finds it ended', async () => {
@@ -2643,57 +2667,41 @@ describe('Settings: Google Drive', () => {
     expect(within(again).queryByRole('button', { name: t.oneDrive.signIn })).not.toBeInTheDocument();
   });
 
-  it('Ziel hinzufügen and the ActionLink to /einstellungen/google: Google Drive verbinden and none without access, Google-Zugang ändern and current with one', async () => {
+  // Asked for on 20.12.2026: no button of its own for Google beside „Ziel hinzufügen“; the way to the access stands at
+  // Google Drive itself (the card of its target, and the form that adds one).
+  it('Ziel hinzufügen stands alone under the cards: no link to the Google access and no sentence about it', async () => {
     vi.mocked(getTargets).mockResolvedValue([gdrive()]);
+    vi.mocked(getGoogleClient).mockResolvedValue({ clientId: CLIENT_ID });
     render(<Settings />);
     const ziele = within(bodyOf('ziele'));
-    const connect = await ziele.findByRole('link', { name: 'Google Drive verbinden' });
-    expect(connect).toHaveAttribute('href', '/einstellungen/google');
-    expect(connect).toHaveClass('sb-btn-accent');
-    await waitFor(() => expect(ziele.getByText(t.googleAccess.none)).toHaveAttribute('role', 'status'));
+    const row = await rowOf('Google Drive');
+    const add = ziele.getByRole('button', { name: 'Ziel hinzufügen' });
+    expect(add).toHaveClass('sb-btn-main');
+    expect(row.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const addRow = add.closest('.st-add-row')!;
+    // The page does not even ask for the access any more: nothing here depends on it.
+    expect(getGoogleClient).not.toHaveBeenCalled();
+    expect(within(addRow as HTMLElement).queryByRole('link')).not.toBeInTheDocument();
+    expect(ziele.queryByRole('link', { name: 'Google Drive verbinden' })).not.toBeInTheDocument();
+    expect(ziele.queryByText(t.googleAccess.current(CLIENT_ID))).not.toBeInTheDocument();
+    expect(ziele.queryByText(t.googleAccess.none)).not.toBeInTheDocument();
     // The part with the four steps, the form, Ersetzen and Entfernen has left the settings (T6).
     expect(screen.queryByRole('heading', { name: t.googleAccess.heading })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(t.googleAccess.chooseFile)).not.toBeInTheDocument();
-    // Under the cards: „Ziel hinzufügen“ (the main button) and the link beside it.
-    const add = ziele.getByRole('button', { name: 'Ziel hinzufügen' });
-    expect(add).toHaveClass('sb-btn-main');
-    const row = await rowOf('Google Drive');
-    expect(row.compareDocumentPosition(add) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(add.compareDocumentPosition(connect) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-
-    // With an access stored: the link changes its words, the sentence names the client.
-    vi.mocked(getGoogleClient).mockResolvedValue({ clientId: CLIENT_ID });
-    await act(async () => client.invalidateQueries({ queryKey: ['google-client'] }));
-    const change = await ziele.findByRole('link', { name: 'Google-Zugang ändern' });
-    expect(change).toHaveAttribute('href', '/einstellungen/google');
-    expect(ziele.queryByRole('link', { name: 'Google Drive verbinden' })).not.toBeInTheDocument();
-    expect(ziele.getByText(t.googleAccess.current(CLIENT_ID))).toHaveAttribute('role', 'status');
   });
 
-  it('while the Google access loads: Lädt … instead of the sentence and no link yet; failed: the link Google Drive verbinden and the error (M6)', async () => {
-    const answer = pending<{ clientId: string | null }>();
-    vi.mocked(getGoogleClient).mockReturnValueOnce(answer.promise);
+  it('the card of a Google Drive target has the link Google-Zugang ändern to /einstellungen/google; no other card has it', async () => {
+    vi.mocked(getTargets).mockResolvedValue([gdrive(), target({ id: 'lokal', name: 'Lokale Platte' })]);
+    vi.mocked(getGoogleClient).mockResolvedValue({ clientId: CLIENT_ID });
     render(<Settings />);
-    const ziele = within(bodyOf('ziele'));
-    // The status line says it loads; neither link stands yet (the stored access may well be there).
-    const status = ziele.getByText(t.common.loading, { selector: '.st-note[role="status"]' });
-    expect(status).toBeInTheDocument();
-    expect(ziele.queryByRole('link', { name: 'Google Drive verbinden' })).not.toBeInTheDocument();
-    expect(ziele.queryByRole('link', { name: 'Google-Zugang ändern' })).not.toBeInTheDocument();
-    await act(async () => answer.settle({ clientId: CLIENT_ID }));
-    expect(await ziele.findByRole('link', { name: 'Google-Zugang ändern' })).toHaveAttribute('href', '/einstellungen/google');
-    expect(ziele.getByText(t.googleAccess.current(CLIENT_ID))).toHaveAttribute('role', 'status');
-    cleanup();
-    client.clear();
-
-    // The query fails: the way stays open (the page says the error with „Erneut versuchen“), the sentence says the error.
-    vi.mocked(getGoogleClient).mockRejectedValueOnce(new ApiFailure(0, 'network'));
-    render(<Settings />);
-    const again = within(bodyOf('ziele'));
-    const link = await again.findByRole('link', { name: 'Google Drive verbinden' });
+    const google = within(await rowOf('Google Drive'));
+    const link = google.getByRole('link', { name: 'Google-Zugang ändern' });
     expect(link).toHaveAttribute('href', '/einstellungen/google');
-    expect(again.getByText(t.errors.network)).toHaveAttribute('role', 'status');
-    expect(again.queryByText(t.googleAccess.none)).not.toBeInTheDocument();
+    // Among the quiet buttons of the card, in their look: nothing that asks for attention.
+    expect(link).toHaveClass('sb-btn', 'sb-btn-quiet');
+    expect(link).not.toHaveClass('sb-btn-accent');
+    expect(link.parentElement).toBe(google.getByRole('button', { name: t.settings.targets.reSignIn }).parentElement);
+    expect(within(await rowOf('Lokale Platte')).queryByRole('link', { name: 'Google-Zugang ändern' })).not.toBeInTheDocument();
   });
 
   it('shows client_refused in the row and its sentence on test', async () => {
@@ -3263,6 +3271,11 @@ describe('Settings: six bands that open and close (Etappe 11)', () => {
     lastOkAt: null, failingSince: null, lastFailure: null, waiting: 0, pinnedCert: null,
     address: 'http://127.0.0.1:8123', service: 'mobile_app_handy', serviceLabel: 'Handy-App: handy', tokenSet: true,
   };
+  const telegram: TelegramChannelView = {
+    enabled: true, onErrors: true, onWarnings: true, afterRuns: false, weekly: false,
+    lastOkAt: null, failingSince: null, lastFailure: null, waiting: 0, pinnedCert: null,
+    chatId: '4711', chatLabel: 'Familie', tokenSet: true,
+  };
   const damaged: TargetCheckView = {
     percent: 5, lastCompleteAt: null, result: 'damaged', resultAt: new Date(2026, 11, 9, 4, 0).toISOString(),
     dueAt: new Date(2026, 11, 14, 4, 0).toISOString(), open: null, damage: null, downloadEstimateBytes: null,
@@ -3496,13 +3509,22 @@ describe('Settings: six bands that open and close (Etappe 11)', () => {
     ['benachrichtigungen', 'it loads', () => vi.mocked(getNotify).mockReturnValue(never()), 'Lädt …', null],
     ['benachrichtigungen', 'it fails', () => vi.mocked(getNotify).mockRejectedValue(new ApiFailure(0, 'network')), 'Die Benachrichtigungen lassen sich gerade nicht laden.', 'error'],
     ['benachrichtigungen', 'nothing is set up', () => undefined, 'Noch nichts eingerichtet.', null],
-    ['benachrichtigungen', 'e-mail is on', () => vi.mocked(getNotify).mockResolvedValue({ email, ha: null, demo: false }),
+    ['benachrichtigungen', 'e-mail is on', () => vi.mocked(getNotify).mockResolvedValue({ email, ha: null, telegram: null, demo: false }),
       'E-Mail an · Home Assistant nicht eingerichtet', null],
-    ['benachrichtigungen', 'e-mail is off and Home Assistant on', () => vi.mocked(getNotify).mockResolvedValue({ email: { ...email, enabled: false }, ha, demo: false }),
+    ['benachrichtigungen', 'e-mail is off and Home Assistant on', () => vi.mocked(getNotify).mockResolvedValue({ email: { ...email, enabled: false }, ha, telegram: null, demo: false }),
       'E-Mail aus · Home Assistant an', null],
     ['benachrichtigungen', 'nothing arrives by Home Assistant', () => vi.mocked(getNotify).mockResolvedValue({
-      email: null, ha: { ...ha, failingSince: new Date(2026, 11, 9, 4, 0).toISOString(), lastFailure: 'ha_unreachable' }, demo: false,
+      email: null, ha: { ...ha, failingSince: new Date(2026, 11, 9, 4, 0).toISOString(), lastFailure: 'ha_unreachable' }, telegram: null, demo: false,
     }), 'E-Mail nicht eingerichtet · Home Assistant kommt nicht an', 'error'],
+    // Telegram is named once it is set up; who does not use it reads the line as before.
+    ['benachrichtigungen', 'only Telegram is set up', () => vi.mocked(getNotify).mockResolvedValue({ email: null, ha: null, telegram, demo: false }),
+      'E-Mail nicht eingerichtet · Home Assistant nicht eingerichtet · Telegram an', null],
+    ['benachrichtigungen', 'e-mail is on and Telegram off', () => vi.mocked(getNotify).mockResolvedValue({
+      email, ha: null, telegram: { ...telegram, enabled: false }, demo: false,
+    }), 'E-Mail an · Home Assistant nicht eingerichtet · Telegram aus', null],
+    ['benachrichtigungen', 'nothing arrives by Telegram', () => vi.mocked(getNotify).mockResolvedValue({
+      email, ha, telegram: { ...telegram, failingSince: new Date(2026, 11, 9, 4, 0).toISOString(), lastFailure: 'telegram_blocked' }, demo: false,
+    }), 'E-Mail an · Home Assistant an · Telegram kommt nicht an', 'error'],
     ['sicherheit', 'all is set', () => undefined, 'Backup-Passwort gesetzt · Notfallschlüssel bestätigt', null],
     ['sicherheit', 'the key is not confirmed', () => { session = { ...SESSION, emergencyKeyConfirmed: false }; },
       'Backup-Passwort gesetzt · Notfallschlüssel noch nicht bestätigt', 'warning'],
@@ -3520,12 +3542,12 @@ describe('Settings: six bands that open and close (Etappe 11)', () => {
     expect(attentionOf(band)).toBe(attention);
   });
 
-  it('the table Zeitplan je Art: nicht, wie das Ziel, a rhythm, nicht lesbar with StateIcon; a cell opens TargetWhenDialog of its target', async () => {
+  it('the table Zeitplan je Art: nicht, the target with its times, a rhythm, nicht lesbar with StateIcon; a cell opens TargetWhenDialog of its target', async () => {
     vi.mocked(getTargets).mockResolvedValue([
       target({
         id: 'a', name: 'Lokale Platte',
         kinds: {
-          folders: { ...kindLikeTarget(), usedBy: ['Dokumente'] },
+          folders: { ...kindLikeTarget(), usedBy: ['Dokumente'], effectiveSchedule: { kind: 'daily', time: '03:00' } },
           docker: { ...kindLikeTarget(), usedBy: ['nextcloud'], schedule: { kind: 'daily', time: '04:00' }, effectiveSchedule: { kind: 'daily', time: '04:00' } },
           vms: kindLikeTarget(),
         },
@@ -3550,8 +3572,10 @@ describe('Settings: six bands that open and close (Etappe 11)', () => {
     expect(rows.map((row) => within(row).getByRole('rowheader').textContent)).toEqual(['Lokale Platte', 'Zweite Platte']);
     expect(within(rows[0]!).getByRole('rowheader')).toHaveAttribute('scope', 'row');
     const cells = (row: HTMLElement) => within(row).getAllByRole('cell');
-    // Lokale Platte: Ordner like the target, Docker its own rhythm, VMs not at all (text, no button).
-    expect(within(cells(rows[0]!)[0]!).getByRole('button')).toHaveTextContent('wie das Ziel');
+    // Lokale Platte: Ordner at the times of the target (its name and those times), Docker its own rhythm, VMs not at
+    // all (text, no button).
+    expect(within(cells(rows[0]!)[0]!).getByRole('button')).toHaveTextContent('Lokale Platte · täglich 03:00');
+    expect(within(cells(rows[0]!)[0]!).getByRole('button')).not.toHaveTextContent('wie das Ziel');
     expect(within(cells(rows[0]!)[1]!).getByRole('button')).toHaveTextContent('täglich 04:00');
     expect(within(cells(rows[0]!)[2]!).queryByRole('button')).not.toBeInTheDocument();
     expect(cells(rows[0]!)[2]).toHaveTextContent('nicht');
@@ -3559,9 +3583,9 @@ describe('Settings: six bands that open and close (Etappe 11)', () => {
     const unreadable = within(cells(rows[1]!)[0]!).getByRole('button');
     expect(unreadable).toHaveTextContent('nicht lesbar, bitte neu einstellen');
     expect(unreadable.querySelector('.si-warning')).not.toBeNull();
-    // A cell opens „wann und wie lange“ of its target.
+    // A cell opens the window of the schedule of its target.
     await userEvent.click(within(cells(rows[1]!)[0]!).getByRole('button'));
-    expect(await screen.findByRole('dialog', { name: 'Zweite Platte: wann und wie lange' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Zweite Platte: Zeitplan' })).toBeInTheDocument();
   });
 
   it('a cell without an own plan whose effective schedule cannot be read warns as one with an unreadable own plan (M2)', async () => {
@@ -3579,7 +3603,8 @@ describe('Settings: six bands that open and close (Etappe 11)', () => {
     const table = await within(bodyOf('ziele')).findByRole('table', { name: 'Zeitplan je Art' });
     const folders = within(table).getByRole('button', { name: 'Ordner nach Lokale Platte: nicht lesbar, bitte neu einstellen' });
     expect(folders).toHaveTextContent('nicht lesbar, bitte neu einstellen');
-    expect(folders).not.toHaveTextContent('wie das Ziel');
+    // Nothing of the target it follows: neither its name nor times that cannot be read.
+    expect(folders).not.toHaveTextContent('Lokale Platte');
     expect(folders.querySelector('.si-warning')).not.toBeNull();
     // The kind with a readable own plan: no warning.
     const docker = within(table).getByRole('button', { name: 'Docker nach Lokale Platte: täglich 04:00' });
@@ -3590,7 +3615,7 @@ describe('Settings: six bands that open and close (Etappe 11)', () => {
     vi.mocked(getTargets).mockResolvedValue([
       target({
         kinds: {
-          folders: { ...kindLikeTarget(), usedBy: ['Dokumente'] },
+          folders: { ...kindLikeTarget(), usedBy: ['Dokumente'], effectiveSchedule: { kind: 'daily', time: '03:00' } },
           docker: { ...kindLikeTarget(), usedBy: ['nextcloud'], schedule: { kind: 'daily', time: '04:00' }, effectiveSchedule: { kind: 'daily', time: '04:00' } },
           vms: kindLikeTarget(),
         },
@@ -3598,8 +3623,9 @@ describe('Settings: six bands that open and close (Etappe 11)', () => {
     ]);
     render(<Settings />);
     const table = await within(bodyOf('ziele')).findByRole('table', { name: 'Zeitplan je Art' });
+    // Read out, the name of the target is said once: the times, and that they are the target's.
     expect(within(table).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
-      'Ordner nach Lokale Platte: wie das Ziel',
+      'Ordner nach Lokale Platte: täglich 03:00, die Zeiten des Ziels',
       'Docker nach Lokale Platte: täglich 04:00',
     ]);
     expect(within(table).getByRole('button', { name: 'Docker nach Lokale Platte: täglich 04:00' })).toHaveClass('sb-btn-text');
@@ -3762,7 +3788,6 @@ describe('Settings: six bands that open and close (Etappe 11)', () => {
     await rowOf('Lokale Platte');
     await within(bodyOf('benachrichtigungen')).findByRole('heading', { level: 3, name: 'E-Mail' });
     await within(bodyOf('zeitplan')).findByRole('switch', { name: 'Verpasste Backups nachholen' });
-    await within(bodyOf('ziele')).findByText(t.googleAccess.none);
 
     /** Each row of T5.6: the band it is in now and how it is found there. */
     const ROWS: [row: string, band: string | null, find: (scope: ReturnType<typeof within>) => HTMLElement][] = [
@@ -3773,8 +3798,6 @@ describe('Settings: six bands that open and close (Etappe 11)', () => {
       ['TargetList / TargetRow', 'ziele', (s) => s.getByRole('heading', { level: 3, name: 'Lokale Platte' })],
       ['usedNote under the list', 'ziele', (s) => s.getByText(t.settings.targets.usedNote)],
       ['Ziel hinzufügen', 'ziele', (s) => s.getByRole('button', { name: 'Ziel hinzufügen' })],
-      ['GoogleAccess: the link', 'ziele', (s) => s.getByRole('link', { name: 'Google Drive verbinden' })],
-      ['GoogleAccess: the sentence', 'ziele', (s) => s.getByText(t.googleAccess.none)],
       ['NotifyPart: e-mail', 'benachrichtigungen', (s) => s.getByRole('heading', { level: 3, name: 'E-Mail' })],
       ['NotifyPart: Home Assistant', 'benachrichtigungen', (s) => s.getByRole('heading', { level: 3, name: 'Home Assistant' })],
       ['KeyPart: h3 Backup-Passwort', 'sicherheit', (s) => s.getByRole('heading', { level: 3, name: 'Backup-Passwort' })],

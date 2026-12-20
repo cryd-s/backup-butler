@@ -408,6 +408,73 @@ describe('addLocal', () => {
     expect(restic.init).not.toHaveBeenCalled();
     expect(targets.list()).toEqual([]);
   });
+
+  // Every restic call hashes a password for about a second: the set-up has opened the target already, so the
+  // answer must not wait for restic to open it again.
+  it('knows a new target as reachable with its space, without restic opening it again', async () => {
+    const service = serviceWith();
+    const made = await service.addLocal('Lokale Platte', place);
+    expect(restic.init).toHaveBeenCalledTimes(1);
+    expect(restic.addKey).toHaveBeenCalledTimes(1);
+    expect(restic.repositoryId).not.toHaveBeenCalled();
+    expect(service.knownHealth(made.id)).toMatchObject({
+      health: { reachable: true, freeBytes: expect.any(Number), totalBytes: expect.any(Number) },
+    });
+    // The store holds it too: a service started later (a restart) knows the target as checked.
+    expect(serviceWith().knownHealth(made.id)).toMatchObject({ health: { reachable: true } });
+  });
+
+  it('knows a target it takes over as reachable too, after the one reading that told its id', async () => {
+    fs.writeFileSync(path.join(place, 'config'), 'x');
+    fs.mkdirSync(path.join(place, 'keys'));
+    const service = serviceWith();
+    const made = await service.addLocal('Lokale Platte', place);
+    // Once with the backup password (the id), once with the emergency key (whether it opens the target already).
+    expect(restic.repositoryId).toHaveBeenCalledTimes(2);
+    expect(service.knownHealth(made.id)).toMatchObject({ health: { reachable: true } });
+  });
+
+  it('knows a new target as reachable without its space when the disk does not tell it', async () => {
+    const real = fsp.statfs.bind(fsp);
+    vi.spyOn(fsp, 'statfs').mockImplementation(async (...args: Parameters<typeof fsp.statfs>) => {
+      if (args[0] === place) throw new Error('statfs');
+      return real(...args);
+    });
+    const service = serviceWith();
+    const made = await service.addLocal('Lokale Platte', place);
+    expect(service.knownHealth(made.id)).toMatchObject({ health: { reachable: true, freeBytes: null, totalBytes: null } });
+  });
+
+  it('writes one line to the log that says how long each step of making a new target took', async () => {
+    const lines: string[] = [];
+    await serviceWith({ log: (line) => lines.push(line) }).addLocal('Lokale Platte', place);
+    const timing = lines.filter((line) => line.startsWith('Ziel anlegen'));
+    expect(timing).toHaveLength(1);
+    expect(timing[0]).toMatch(
+      /^Ziel anlegen \(lokal\): fertig nach \d+,\d s \(Ordner prüfen \d+,\d s, Vorlage \d+,\d s, einrichten \d+,\d s, Notfallschlüssel \d+,\d s, Abschluss \d+,\d s\)$/,
+    );
+    // The log is handed on when something is wrong: neither the place nor the name stands in the line.
+    expect(timing[0]).not.toContain(place);
+    expect(timing[0]).not.toContain('Lokale Platte');
+  });
+
+  it('says in the log how far making a target came when a step fails, without the step that never began', async () => {
+    restic.addKey.mockRejectedValueOnce(new Error('addKey'));
+    const lines: string[] = [];
+    await expect(serviceWith({ log: (line) => lines.push(line) }).addLocal('Lokale Platte', place)).rejects.toThrow('addKey');
+    const timing = lines.filter((line) => line.startsWith('Ziel anlegen'));
+    expect(timing).toHaveLength(1);
+    expect(timing[0]).toMatch(
+      /^Ziel anlegen \(lokal\): abgebrochen nach \d+,\d s \(Ordner prüfen \d+,\d s, Vorlage \d+,\d s, einrichten \d+,\d s, Notfallschlüssel \d+,\d s\)$/,
+    );
+  });
+
+  it('writes no timing line when the request is refused before the folder is touched', async () => {
+    const lines: string[] = [];
+    const service = serviceWith({ log: (line) => lines.push(line) });
+    await expect(service.addLocal('', place)).rejects.toMatchObject({ code: 'invalid_input' });
+    expect(lines.filter((line) => line.startsWith('Ziel anlegen'))).toEqual([]);
+  });
 });
 
 describe('makeFolder', () => {

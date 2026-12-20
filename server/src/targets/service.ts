@@ -521,6 +521,11 @@ function googleDriveSettingsOf(target: Target): GoogleDriveSettings {
   return { path: s.path };
 }
 
+/** A duration as a line of the log says it: seconds with one decimal, with a comma. */
+function inSeconds(ms: number): string {
+  return `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+}
+
 /**
  * An error of rclone while a OneDrive target is set up or tested (Spec E19): never an answer of the Storage Box, whose
  * sentences speak of a server. A limit that struck stays a limit (the answer timed_out); a missing rclone says nothing
@@ -2051,6 +2056,7 @@ export class TargetService {
     const name = rawName.trim();
     if (name.length < 1 || name.length > NAME_MAX) throw new TargetError('invalid_input', 'name');
     if (typeof location !== 'string') throw new TargetError('invalid_input', 'path');
+    const began = performance.now();
     const place = await fileCall(() => this.allowedPlace(location), this.fileLimit());
 
     const stored = this.targets.list();
@@ -2069,43 +2075,88 @@ export class TargetService {
       const repoId = await this.openExisting(repo, limitSignal(this.limits.of('createTarget', kind)), kind);
       return this.targets.add({ name, kind, location: place, repoId, chunkerFrom: null });
     }
-    // A new target splits files as the oldest reachable one does (Spec 2.6); the checks have limits of their own.
-    const source = content === 'empty' ? await this.chunkerSourceNow() : null;
-    // One limit for the whole restic part: init, the key and every reading of the id. A limit that strikes leaves
-    // nothing stored; what restic made by then stays in the folder for the next try to take over or refuse.
-    const create = limitSignal(this.limits.of('createTarget', kind));
-    let repoId: string;
-    let chunkerFrom: string | null = null;
-    switch (content) {
-      case 'empty':
+    if (content === 'other') throw new TargetError('target_not_empty');
+    // From here the person at the form waits for the disk and for restic. How long each step took goes to the log in
+    // one line, also when a step fails: on a slow server it says where the time went. Only numbers and fixed words,
+    // never the place or the name.
+    const steps: string[] = [`Ordner prüfen ${inSeconds(performance.now() - began)}`];
+    const step = async <T>(label: string, run: () => Promise<T>): Promise<T> => {
+      const from = performance.now();
+      try {
+        return await run();
+      } finally {
+        steps.push(`${label} ${inSeconds(performance.now() - from)}`);
+      }
+    };
+    let made = false;
+    try {
+      // A new target splits files as the oldest reachable one does (Spec 2.6); the checks have limits of their own.
+      const source = content === 'empty' ? await step('Vorlage', () => this.chunkerSourceNow()) : null;
+      // One limit for the whole restic part: init, the key and every reading of the id. A limit that strikes leaves
+      // nothing stored; what restic made by then stays in the folder for the next try to take over or refuse.
+      const create = limitSignal(this.limits.of('createTarget', kind));
+      let repoId: string;
+      let chunkerFrom: string | null = null;
+      if (content === 'empty') {
         try {
-          repoId = await this.initFrom(repo, source, create);
+          repoId = await step('einrichten', () => this.initFrom(repo, source, create));
         } catch (err) {
           // With a source over rclone restic's text can quote its config, its address or its user.
           throw source !== null && !isPathKind(source.kind) ? withoutDetail(err) : err;
         }
         chunkerFrom = source?.id ?? null;
-        await this.restic.addKey(repo, keyFile, create);
-        break;
-      case 'target':
-        repoId = await this.openExisting(repo, create, kind);
+        await step('Notfallschlüssel', () => this.restic.addKey(repo, keyFile, create));
+      } else {
+        repoId = await step('öffnen', () => this.openExisting(repo, create, kind));
         if (this.targets.list().some((t) => t.repoId === repoId)) throw new TargetError('already_added');
-        if (!(await this.opens({ location: place, passwordFile: keyFile }, create, kind))) {
-          await this.restic.addKey(repo, keyFile, create);
-        }
-        break;
-      case 'other':
-        throw new TargetError('target_not_empty');
-    }
+        await step('Notfallschlüssel', async () => {
+          if (!(await this.opens({ location: place, passwordFile: keyFile }, create, kind))) {
+            await this.restic.addKey(repo, keyFile, create);
+          }
+        });
+      }
 
-    await fileCall(() => placeSkipMarker(place), this.fileLimit());
-    try {
-      return this.targets.add({ name, kind, location: place, repoId, chunkerFrom });
-    } catch (err) {
-      if (err instanceof NameTakenError) throw new TargetError('name_taken');
-      if (err instanceof AlreadyAddedError) throw new TargetError('already_added');
-      throw err;
+      const target = await step('Abschluss', async () => {
+        await fileCall(() => placeSkipMarker(place), this.fileLimit());
+        let added: Target;
+        try {
+          added = this.targets.add({ name, kind, location: place, repoId, chunkerFrom });
+        } catch (err) {
+          if (err instanceof NameTakenError) throw new TargetError('name_taken');
+          if (err instanceof AlreadyAddedError) throw new TargetError('already_added');
+          throw err;
+        }
+        // A USB-Platte is checked through its handler (whether the disk is plugged in), not here.
+        if (kind !== 'local') return added;
+        await this.noteSetUp(added);
+        // The row as it stands now, with what was noted.
+        return this.targets.get(added.id) ?? added;
+      });
+      made = true;
+      return target;
+    } finally {
+      this.log?.(
+        `Ziel anlegen (${kind === 'usb' ? 'USB' : 'lokal'}): ${made ? 'fertig' : 'abgebrochen'} nach ` +
+        `${inSeconds(performance.now() - began)} (${steps.join(', ')})`,
+      );
     }
+  }
+
+  /**
+   * A target on a path that was just set up counts as checked: restic opened it with this very access moments ago
+   * (init and the key, or the readings of a take-over), and each further opening hashes a password for about a
+   * second, which the person at the form waits for. Only the space is read here, unknown when the disk does not tell
+   * it in time; what a check learns besides (the chunker's polynomial) comes with the next check.
+   */
+  private async noteSetUp(target: Target): Promise<void> {
+    let health: TargetHealth = { reachable: true, freeBytes: null, totalBytes: null };
+    try {
+      const s = await fileCall(() => fsp.statfs(target.location), this.fileLimit());
+      health = { reachable: true, freeBytes: s.bavail * s.bsize, totalBytes: s.blocks * s.bsize };
+    } catch {
+      // The target stands all the same; the next check asks for the space again.
+    }
+    this.noteCheck(target, health, false);
   }
 
   /** The cleaned place, if a target may live there. Checked on the given and on the real path. */

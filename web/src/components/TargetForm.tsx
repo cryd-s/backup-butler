@@ -266,6 +266,12 @@ export function TargetForm(props: {
         <button className="auth-button" type="submit" disabled={locked}>
           {props.connect !== undefined ? t.connect.open : busy ? t.targetForm.busy : props.submitLabel}
         </button>
+        {/* Setting up takes several seconds even on a fast machine (restic hashes the passwords): the wait is named. */}
+        {busy && props.connect === undefined && (
+          <p className="auth-hint" role="status">
+            {t.targetForm.busyHint}
+          </p>
+        )}
       </form>
       {/* Beside the form, not in it: clicks and keys in the dialog bubble up the React tree. */}
       <Dialog

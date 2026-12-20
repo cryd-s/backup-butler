@@ -1000,11 +1000,6 @@
   font-weight: 700;
 }
 
-.st-kind-label {
-  margin: var(--s8) 0 var(--s4, 4px);
-  font-weight: 700;
-}
-
 /* Etappe 14: the row „Sprache" in the band of the account; the two names side by side. */
 .st-language {
   margin-top: var(--s16);

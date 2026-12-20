@@ -1,4 +1,5 @@
 import type { BrowseResponse, StateResponse, TargetView } from '@api';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
@@ -9,6 +10,7 @@ import {
   browse,
   confirmEmergencyKey,
   getState,
+  getTargets,
   revealEmergencyKey,
   setBackupPassword,
 } from '../api.ts';
@@ -24,6 +26,7 @@ vi.mock('../api.ts', async (importOriginal) => ({
   revealEmergencyKey: vi.fn(),
   addTarget: vi.fn(),
   browse: vi.fn(),
+  getTargets: vi.fn(),
 }));
 
 const KEY = '0123-4567-89AB-CDEF-GHJK-MNPQ-RSTV-WXYZ-0123-4567-89AB-CDEF-GHJ0';
@@ -47,7 +50,7 @@ function mockState(partial: Partial<StateResponse>) {
     emergencyKeyConfirmed: false,
     firstTargetAdded: false,
     connectAllowed: false,
-    connectHint: false,
+    connectHint: false, assistantOpen: false,
     ...partial,
   };
   vi.mocked(getState).mockImplementation(async () => server);
@@ -63,18 +66,19 @@ function ReloadSession() {
   );
 }
 
-/** The page as the app shows it: below Gate, in a SessionProvider whose getState is the stand-in. */
+/** The page as the app shows it: below Gate, in a SessionProvider whose getState is the stand-in, with a query client for the steps of the assistant. */
 function renderPage(beside: ReactNode = null) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <SessionProvider>
       <Gate
         setup={<p>SETUP</p>}
         login={<p>LOGIN</p>}
         setupBackup={
-          <>
+          <QueryClientProvider client={client}>
             <SetupBackup />
             {beside}
-          </>
+          </QueryClientProvider>
         }
       >
         <p>APP</p>
@@ -128,13 +132,14 @@ beforeEach(() => {
     return target;
   });
   vi.mocked(browse).mockImplementation(async (_root, path) => (path === undefined ? dataRoot : ziel));
+  vi.mocked(getTargets).mockResolvedValue([target]);
 });
 
 describe('SetupBackup, step 1', () => {
   it('the step line stands above the heading', async () => {
     renderPage();
     const heading = await screen.findByRole('heading', { level: 1, name: 'Backup-Passwort festlegen' });
-    const step = screen.getByText('Schritt 1 von 3');
+    const step = screen.getByText('Schritt 1 von 5');
     // The step line comes first in the page, then the heading; no top bar around them.
     expect(step.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(step.nextElementSibling).toBe(heading);
@@ -145,9 +150,9 @@ describe('SetupBackup, step 1', () => {
   it('asks for the backup password', async () => {
     renderPage();
     const heading = await screen.findByRole('heading', { level: 1, name: 'Backup-Passwort festlegen' });
-    expect(screen.getByText('Schritt 1 von 3')).toBeInTheDocument();
+    expect(screen.getByText('Schritt 1 von 5')).toBeInTheDocument();
     // Heard together with the heading.
-    expect(heading).toHaveAccessibleDescription('Schritt 1 von 3');
+    expect(heading).toHaveAccessibleDescription('Schritt 1 von 5');
     expect(
       screen.getByText(
         'Mit diesem Passwort werden alle Backups verschlüsselt. Ohne das Passwort oder den Notfallschlüssel kann niemand deine Backups lesen, auch du nicht.',
@@ -217,7 +222,7 @@ describe('SetupBackup, step 1', () => {
     expect(setBackupPassword).toHaveBeenCalledWith('langes-backup-passwort');
     expect(await screen.findByRole('heading', { name: 'Notfallschlüssel sichern' })).toBeInTheDocument();
     expect(screen.getByText(KEY)).toBeInTheDocument();
-    expect(screen.getByText('Schritt 2 von 3')).toBeInTheDocument();
+    expect(screen.getByText('Schritt 2 von 5')).toBeInTheDocument();
     expect(
       screen.getByText(
         'Dieser Schlüssel öffnet deine Backups, falls du das Backup-Passwort vergisst. Drucke ihn aus oder speichere ihn an einem sicheren Ort, nicht auf diesem Server.',
@@ -286,8 +291,8 @@ describe('SetupBackup, step 2', () => {
     await toKeyStep(<ReloadSession />);
     await userEvent.click(screen.getByRole('checkbox', { name: 'Ich habe den Schlüssel gesichert.' }));
     await next();
-    expect(await screen.findByRole('heading', { name: 'Erstes Ziel anlegen' })).toBeInTheDocument();
-    expect(screen.getByText('Schritt 3 von 3')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Ziele anlegen' })).toBeInTheDocument();
+    expect(screen.getByText('Schritt 3 von 5')).toBeInTheDocument();
     expect(screen.queryByText(KEY)).not.toBeInTheDocument();
     // Should the state ever lead back to step 2, the key is gone for good.
     server = { ...server, emergencyKeyConfirmed: false };
@@ -310,7 +315,7 @@ describe('SetupBackup, step 2', () => {
     mockState({ loggedIn: true, setupDone: true, backupPasswordSet: true, emergencyKeyConfirmed: false, firstTargetAdded: false });
     renderPage();
     expect(await screen.findByText(SHOW_AGAIN)).toBeInTheDocument();
-    expect(screen.getByText('Schritt 2 von 3')).toBeInTheDocument();
+    expect(screen.getByText('Schritt 2 von 5')).toBeInTheDocument();
     expect(screen.queryByText('Den Schlüssel findest du später unter Einstellungen.')).not.toBeInTheDocument();
     // Nothing to tick, nothing to go on with, before the key is on screen.
     expect(screen.queryByRole('checkbox', { name: 'Ich habe den Schlüssel gesichert.' })).not.toBeInTheDocument();
@@ -333,7 +338,7 @@ describe('SetupBackup, step 2', () => {
     await userEvent.click(screen.getByRole('checkbox', { name: 'Ich habe den Schlüssel gesichert.' }));
     await next();
     expect(confirmEmergencyKey).toHaveBeenCalled();
-    expect(await screen.findByRole('heading', { name: 'Erstes Ziel anlegen' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Ziele anlegen' })).toBeInTheDocument();
   });
 
   it('says when the account password is wrong, and empties the field for the next try', async () => {
@@ -390,10 +395,10 @@ describe('SetupBackup, step 3', () => {
   it('adds the first target and continues to the app', async () => {
     mockState({ backupPasswordSet: true, emergencyKeyConfirmed: true, firstTargetAdded: false });
     renderPage();
-    expect(await screen.findByRole('heading', { name: 'Erstes Ziel anlegen' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Ziele anlegen' })).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Ein Ziel ist der Ort, an dem deine Backups liegen. Wähle einen leeren Ordner, am besten auf einer anderen Platte als deine Daten.',
+        'Ein Ziel ist der Ort, an dem deine Backups liegen: ein leerer Ordner auf einer anderen Platte als deine Daten, eine USB-Platte, ein NAS oder ein Speicher im Internet. Lege mindestens eines an. Sicherer sind zwei, eines davon außer Haus.',
       ),
     ).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Ordner wählen' }));
@@ -466,7 +471,7 @@ describe('SetupBackup when the state cannot be loaded after a step went through'
     expect(saved).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Weiter' })).toBeDisabled();
     await retry();
-    expect(await screen.findByRole('heading', { name: 'Erstes Ziel anlegen' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Ziele anlegen' })).toBeInTheDocument();
     expect(confirmEmergencyKey).toHaveBeenCalledTimes(1);
   });
 
@@ -479,15 +484,20 @@ describe('SetupBackup when the state cannot be loaded after a step went through'
       .mockRejectedValueOnce(new ApiFailure(0, 'network'));
     await userEvent.click(screen.getByRole('button', { name: 'Ziel anlegen' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(NO_ANSWER);
-    expect(screen.getByRole('button', { name: 'Ziel anlegen' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Ordner wählen' })).toBeDisabled();
-    expect(screen.getByLabelText('Name')).toHaveAttribute('readonly');
+    // The target is made and stands in the list. The form is gone, and neither another target nor the next step is offered.
+    const stuck = () => {
+      expect(screen.getByRole('region', { name: 'Angelegte Ziele' })).toHaveTextContent('Lokale Platte');
+      expect(screen.queryByRole('button', { name: 'Ziel anlegen' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Weiteres Ziel hinzufügen' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Weiter' })).toBeDisabled();
+    };
+    stuck();
     // A second failure changes nothing.
     const loads = vi.mocked(getState).mock.calls.length;
     await retry();
     await waitFor(() => expect(getState).toHaveBeenCalledTimes(loads + 1));
     expect(screen.getByRole('alert')).toHaveTextContent(NO_ANSWER);
-    expect(screen.getByRole('button', { name: 'Ziel anlegen' })).toBeDisabled();
+    stuck();
     await retry();
     expect(await screen.findByText('APP')).toBeInTheDocument();
     expect(addTarget).toHaveBeenCalledTimes(1);
@@ -544,7 +554,7 @@ describe('SetupBackup when the session has ended', () => {
 });
 
 describe('SetupBackup, the choice before step 1 (Etappe 7)', () => {
-  it('with connectAllowed the choice comes first; Neu einrichten leads to the three steps as before', async () => {
+  it('with connectAllowed the choice comes first; Neu einrichten leads to the steps as before', async () => {
     mockState({ connectAllowed: true });
     renderPage();
     expect(await screen.findByRole('heading', { name: 'Wie möchtest du anfangen?' })).toBeInTheDocument();
@@ -558,7 +568,7 @@ describe('SetupBackup, the choice before step 1 (Etappe 7)', () => {
     expect(screen.queryByLabelText('Backup-Passwort')).not.toBeInTheDocument();
     await userEvent.click(neu);
     expect(await screen.findByLabelText('Backup-Passwort')).toBeInTheDocument();
-    expect(screen.getByText('Schritt 1 von 3')).toBeInTheDocument();
+    expect(screen.getByText('Schritt 1 von 5')).toBeInTheDocument();
     // The choice is not stored: a new page shows it again.
     expect(screen.queryByRole('heading', { name: 'Wie möchtest du anfangen?' })).not.toBeInTheDocument();
   });

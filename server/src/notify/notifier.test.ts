@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
-  EmailSettings, HaServicesResult, HaSettings, RunKind, RunResult, RunScope, RunStep, StatusReason,
+  EmailSettings, HaServicesResult, HaSettings, RunKind, RunResult, RunScope, RunStep, StatusReason, TelegramChatsResult,
 } from '../api-types.ts';
 import { RunEvents } from '../runs/events.ts';
 import { NotifySecrets } from '../secrets/notify.ts';
@@ -810,6 +810,19 @@ describe('Notifier', () => {
     expect(h.take()).toEqual([{ channel: 'ha', fresh: [], events: [], done: [emailFailing.key], runs: [] }]);
   });
 
+  it('Telegram is told what the other channels are told, and its own failing goes out over the two others', async () => {
+    h.store.saveChannel('telegram', { chatId: '4711', chatLabel: 'Familie' });
+    await started();
+    h.view = { ...h.view, health: 'error', reasons: [failed] };
+    await h.advance(20 * MIN);
+    expect(h.take().map((m) => [m.channel, m.fresh])).toEqual([['email', [failed.key]], ['ha', [failed.key]], ['telegram', [failed.key]]]);
+    const telegramFailing = reason('notify_failing', { channel: 'telegram', days: 1 });
+    h.view = { ...h.view, reasons: [failed, telegramFailing] };
+    await h.advance(20 * MIN);
+    expect(h.take().map((m) => [m.channel, m.fresh])).toEqual([['email', [telegramFailing.key]], ['ha', [telegramFailing.key]]]);
+    expect(h.store.told('telegram').map((row) => row.key)).toEqual([failed.key]);
+  });
+
   it('the five reasons from runs are confirmed at a run end, check_overdue needs a second sighting', async () => {
     const fromRuns = ['check_failed', 'target_taken_over', 'other_writer', 'prune_failing', 'app_settings_failing'] as const;
     for (const code of fromRuns) expect(FROM_RUNS.has(code), code).toBe(true);
@@ -1065,6 +1078,7 @@ describe('Notifier', () => {
     const channels: Channels = {
       send: () => new Promise<SendResult>(() => {}),
       haServices: () => new Promise<HaServicesResult>(() => {}),
+      telegramChats: () => new Promise<TelegramChatsResult>(() => {}),
     };
     const outbox = new Outbox({
       store: h.store, secrets: h.secrets, channels, runs: h.runs, events: h.events, serverName: 'tower', log: (line) => h.lines.push(line),

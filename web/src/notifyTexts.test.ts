@@ -125,6 +125,7 @@ const casesOf = (r: Texts['overview']['reasons'], f: Say): Record<Code, Case[]> 
   notify_failing: [
     { reason: { ...base, code: 'notify_failing', channel: 'email', days: 1 }, box: r.notifyFailingEmail(1) },
     { reason: { ...base, code: 'notify_failing', channel: 'ha', days: 3 }, box: r.notifyFailingHa(3) },
+    { reason: { ...base, code: 'notify_failing', channel: 'telegram', days: 2 }, box: r.notifyFailingTelegram(2) },
   ],
   no_target: [{ reason: { ...base, code: 'no_target', itemId: 'i', item: ITEM }, box: r.noTargetItem(ITEM) }],
   nothing_on: [{ reason: { ...base, code: 'nothing_on' }, box: r.nothingOn }],

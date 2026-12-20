@@ -1,20 +1,26 @@
-import type { EmailSettings, HaServicesResult, HaSettings, NotifyFailureCode } from '../api-types.ts';
+import type { EmailSettings, HaServicesResult, HaSettings, NotifyFailureCode, TelegramChatsResult, TelegramSettings } from '../api-types.ts';
 import { listHaServices, sendHa } from './ha.ts';
 import { sendEmail } from './smtp.ts';
+import { findTelegramChats, sendTelegram } from './telegram.ts';
 
-// The two ways a message leaves the app (Design 9, 10, 12): e-mail over the app's own SMTP sender and Home Assistant
-// over its REST interface. The bodies of the senders are in smtp.ts and ha.ts; this file is the one door to them.
+// The three ways a message leaves the app (Design 9, 10, 12): e-mail over the app's own SMTP sender, Home Assistant
+// over its REST interface, and Telegram over its Bot API. The bodies of the senders are in smtp.ts, ha.ts and
+// telegram.ts; this file is the one door to them.
 
 export interface OutgoingMessage { subject: string; body: string; shortBody: string }
 export interface EmailConfig { kind: 'email'; settings: EmailSettings; password: string | null; pinnedCert: string | null; serverName: string }
 export interface HaConfig { kind: 'ha'; settings: HaSettings; token: string; pinnedCert: string | null }
-export type ChannelConfig = EmailConfig | HaConfig;
+/** `token`: the bot token; it is part of the address Telegram is called at, so it never goes anywhere but to the sender. */
+export interface TelegramConfig { kind: 'telegram'; settings: TelegramSettings; token: string }
+export type ChannelConfig = EmailConfig | HaConfig | TelegramConfig;
 export interface SendFailure { code: NotifyFailureCode; certificate?: { sha256: string } }
 export type SendResult = { ok: true } | { ok: false; failure: SendFailure };
 export interface HaAccess { address: string; token: string; pinnedCert: string | null }
 export interface Channels {
   send(channel: ChannelConfig, message: OutgoingMessage): Promise<SendResult>;
   haServices(access: HaAccess): Promise<HaServicesResult>;
+  /** „Chat finden": the chats that wrote to the bot of this token. */
+  telegramChats(token: string): Promise<TelegramChatsResult>;
 }
 
 /** Design 9.3, Spalte „dauerhaft": ja. */
@@ -24,6 +30,9 @@ export const PERMANENT_FAILURES: ReadonlySet<NotifyFailureCode> = new Set<Notify
   'mail_refused',
   'ha_tls_failed', 'ha_cert_untrusted', 'ha_cert_name', 'ha_cert_expired', 'ha_cert_changed', 'ha_not_ha',
   'ha_token_refused', 'ha_forbidden', 'ha_service_missing', 'ha_no_services',
+  // Telegram: what only the user can put right. A failed handshake is not among them: the host is fixed, so it is the
+  // network on the way (a sign-in page of a router, a wrong clock), and that may pass.
+  'telegram_token_refused', 'telegram_chat_not_found', 'telegram_blocked',
 ]);
 
 /** Runs `call`; whatever it throws, synchronously or as a rejection, becomes `fallback`. The error itself is dropped. */
@@ -35,16 +44,22 @@ async function guarded<T>(call: () => Promise<T>, fallback: T): Promise<T> {
   }
 }
 
-/** Ruft sendEmail, sendHa, listHaServices; wirft nie (ein Fehler wird mail_protocol bzw. ha_error). */
+/**
+ * Ruft sendEmail, sendHa, sendTelegram, listHaServices, findTelegramChats; wirft nie (ein Fehler wird mail_protocol,
+ * ha_error bzw. telegram_error; the error itself, whose text could hold an address, is dropped).
+ */
 export function realChannels(): Channels {
   return {
     send(channel, message) {
-      return channel.kind === 'email'
-        ? guarded<SendResult>(() => sendEmail(channel, message), { ok: false, failure: { code: 'mail_protocol' } })
-        : guarded<SendResult>(() => sendHa(channel, message), { ok: false, failure: { code: 'ha_error' } });
+      if (channel.kind === 'email') return guarded<SendResult>(() => sendEmail(channel, message), { ok: false, failure: { code: 'mail_protocol' } });
+      if (channel.kind === 'ha') return guarded<SendResult>(() => sendHa(channel, message), { ok: false, failure: { code: 'ha_error' } });
+      return guarded<SendResult>(() => sendTelegram(channel, message), { ok: false, failure: { code: 'telegram_error' } });
     },
     haServices(access) {
       return guarded<HaServicesResult>(() => listHaServices(access), { ok: false, failure: { code: 'ha_error' } });
+    },
+    telegramChats(token) {
+      return guarded<TelegramChatsResult>(() => findTelegramChats(token), { ok: false, failure: { code: 'telegram_error' } });
     },
   };
 }

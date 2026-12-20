@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { finishAssistant } from './first-start.ts';
 
 // Etappe 9, many at once: folders, containers and VMs ticked together and switched on or given targets with ONE
 // question for all; „Nicht geändert“ for a folder that would be left without a target; and „Was soll nach <Ziel>?“
@@ -44,14 +45,14 @@ async function signInWithTarget(page: Page): Promise<void> {
   await page.getByLabel('Passwort wiederholen').fill('langes-passwort-1');
   await page.getByRole('button', { name: 'Konto anlegen' }).click();
   await page.getByRole('button', { name: 'Neu einrichten' }).click();
-  await expect(page.getByText('Schritt 1 von 3')).toBeVisible();
+  await expect(page.getByText('Schritt 1 von 5')).toBeVisible();
   await page.getByLabel('Backup-Passwort', { exact: true }).fill('anderes-passwort-2');
   await page.getByLabel('Backup-Passwort wiederholen').fill('anderes-passwort-2');
   await page.getByRole('button', { name: 'Weiter' }).click();
-  await expect(page.getByText('Schritt 2 von 3')).toBeVisible();
+  await expect(page.getByText('Schritt 2 von 5')).toBeVisible();
   await page.getByLabel('Ich habe den Schlüssel gesichert.').check();
   await page.getByRole('button', { name: 'Weiter' }).click();
-  await expect(page.getByText('Schritt 3 von 3')).toBeVisible();
+  await expect(page.getByText('Schritt 3 von 5')).toBeVisible();
   await page.getByRole('button', { name: 'Ordner wählen' }).click();
   const picker = page.getByRole('dialog', { name: 'Ordner wählen' });
   await picker.getByRole('button', { name: 'ziel', exact: true }).click();
@@ -59,6 +60,7 @@ async function signInWithTarget(page: Page): Promise<void> {
   await picker.getByRole('button', { name: 'Diesen Ordner nehmen' }).click();
   await expect(picker).toHaveCount(0);
   await page.getByRole('button', { name: 'Ziel anlegen' }).click();
+  await finishAssistant(page);
   await expect(page.getByRole('heading', { name: 'Noch nichts gesichert' })).toBeVisible({ timeout: 30_000 });
 }
 

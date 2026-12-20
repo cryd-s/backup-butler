@@ -4,7 +4,7 @@
    pages show stand in controls.css; the parts of the target form only the settings show in settings.css. Colours only
    through tokens.css, except the print rules at the end: paper is light. */
 
-/* „Schritt 1 von 3": a small label in small capitals above the heading. */
+/* „Schritt 1 von 5": a small label in small capitals above the heading. */
 .sb-step {
   margin: 0 0 var(--s6);
   color: var(--muted);
@@ -54,6 +54,70 @@
 
 .sb-confirm {
   margin: var(--s16) 0 var(--s12);
+}
+
+/* The assistant of the first start (sa-), steps 3 to 5: the heading of a part (a kind, a target), the lists of targets
+   and of ticks, the small buttons of a part, the ticks of the targets of a kind and the sentence above the buttons. */
+.sa-heading {
+  margin: 0 0 var(--s8);
+  font-size: var(--fs-h2);
+  line-height: var(--lh-h2);
+  font-weight: 700;
+}
+
+.sa-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A target that was made: its name, under it what it is and where. */
+.sa-row {
+  display: flex;
+  flex-direction: column;
+  padding: var(--s6) 0;
+}
+
+.sa-row + .sa-row {
+  border-top: 1px solid var(--line);
+}
+
+.sa-name {
+  font-weight: 700;
+}
+
+.sa-detail {
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+  overflow-wrap: anywhere;
+}
+
+.sa-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s4) var(--s12);
+  margin: var(--s6) 0;
+}
+
+.sa-save-in {
+  margin-top: var(--s12);
+}
+
+/* The fields of one target's schedule: a group that is locked as one, without the frame of a fieldset. */
+.sa-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sa-closing {
+  margin: var(--s14) 0 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
 }
 
 /* Emergency key. The sheet's title, the sentence on what the key is for and

@@ -672,19 +672,21 @@ describe('OneDriveSignIns', () => {
   });
 
   it('keeps no timer that holds the app\'s process', async () => {
+    // The count takes in every timer of the test process, the test runner's own among them. One of those may run out
+    // between two counts (seen in a whole run under load), so the test asks that the sign-in adds none: never more.
     const held = (): number => process.getActiveResourcesInfo().filter((name) => name === 'Timeout').length;
     const before = held();
     const { id } = await signIns.start();
-    expect(held()).toBe(before);
+    expect(held()).toBeLessThanOrEqual(before);
     const handle = standIn.handles[0]!;
     handle.answer = 'hang';
     const finishing = signIns.finish(id, back(handle.state));
     await flush();
     // The exchange limit runs now; it holds nothing.
-    expect(held()).toBe(before);
+    expect(held()).toBeLessThanOrEqual(before);
     handle.exit(TOKEN);
     await finishing;
     // The time a finished sign-in is kept.
-    expect(held()).toBe(before);
+    expect(held()).toBeLessThanOrEqual(before);
   });
 });

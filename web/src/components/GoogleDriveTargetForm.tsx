@@ -1,6 +1,7 @@
 import type { TargetView } from '@api';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
+import { Link } from 'react-router';
 import { ApiFailure, addGoogleDrive, dropGoogleSignIn, testGoogleDrive } from '../api.ts';
 import type { ClientErrorCode } from '../api.ts';
 import { formatBytes } from '../format.ts';
@@ -54,6 +55,11 @@ interface FormProps {
   onBusy?(busy: boolean): void;
   /** The mode `connect` (ConnectMode): no „Verbindung testen", no note, the secret field, nothing is added. */
   connect?: ConnectMode;
+  /**
+   * False where the settings cannot be reached (the assistant of the first start, which has no router around it): the
+   * line that names the Google access and links to its page is left out.
+   */
+  accessLink?: boolean;
 }
 
 /**
@@ -84,7 +90,7 @@ export function GoogleDriveTargetForm(props: FormProps): React.JSX.Element {
       </div>
     );
   }
-  return <GoogleDriveFields {...props} focusName={accessSaved} />;
+  return <GoogleDriveFields {...props} focusName={accessSaved} clientId={query.data.clientId} />;
 }
 
 /**
@@ -97,7 +103,7 @@ export function GoogleDriveTargetForm(props: FormProps): React.JSX.Element {
  * time ran out, another tab began a sign-in), the form says so and is back at „Bei Google anmelden", with what was
  * typed. `onAdded` gets the new target at once, also when the form is gone by then; `onDone` closes the dialog.
  */
-function GoogleDriveFields(props: FormProps & { focusName: boolean }): React.JSX.Element {
+function GoogleDriveFields(props: FormProps & { focusName: boolean; clientId: string }): React.JSX.Element {
   const texts = t.googleDrive;
   const remote = t.remoteForm;
   const { refresh } = useSession();
@@ -404,6 +410,13 @@ function GoogleDriveFields(props: FormProps & { focusName: boolean }): React.JSX
         {reason('limit')}
       </div>
       <p className="auth-hint rf-help">{texts.help}</p>
+      {/* Which Google access the sign-in uses, and the way to its page: here, where Google Drive is chosen. Not while
+          a target of another server is connected: the settings are not open then. */}
+      {props.connect === undefined && props.accessLink !== false && (
+        <p className="auth-hint">
+          {t.googleAccess.current(props.clientId)} <Link to="/einstellungen/google">{t.settings.googleEntry.change}</Link>
+        </p>
+      )}
 
       {signedIn === null ? (
         <GoogleSignIn key={round} onSignedIn={onSignedIn} disabled={locked} {...(notice === null ? {} : { notice })} />

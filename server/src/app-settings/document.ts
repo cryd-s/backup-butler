@@ -163,6 +163,9 @@ export function createDocumentSource(deps: DocumentDeps): AppSettingsDocumentSou
     if (emailPassword !== null) result.emailPassword = emailPassword;
     const haToken = deps.notifySecrets.get('ha-token');
     if (haToken !== null) result.haToken = haToken;
+    // The bot token of Telegram: exactly as the access key of Home Assistant, at the same level and nowhere else.
+    const telegramToken = deps.notifySecrets.get('telegram-token');
+    if (telegramToken !== null) result.telegramToken = telegramToken;
     return result;
   }
 
@@ -269,7 +272,7 @@ function parseSecrets(value: unknown): AppSettingsDocument['secrets'] {
   }
   const told: AppSettingsDocument['secrets']['notify'] = {};
   for (const [name, text] of Object.entries(notify)) {
-    if ((name !== 'emailPassword' && name !== 'haToken') || typeof text !== 'string') throw damaged();
+    if ((name !== 'emailPassword' && name !== 'haToken' && name !== 'telegramToken') || typeof text !== 'string') throw damaged();
     told[name] = text;
   }
   return { targets: files, googleClient: client, notify: told };

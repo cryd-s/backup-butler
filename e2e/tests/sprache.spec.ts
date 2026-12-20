@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { de } from '../../web/src/strings.de.ts';
 import { en } from '../../web/src/strings.en.ts';
+import { finishAssistant } from './first-start.ts';
 
 // Etappe 14: the choice of language with a real browser, on a server of its own (playwright.config.ts: `sprache`).
 // A fresh server answers `auto` at /lang.js: the page follows the language of the browser and shows two buttons, and the
@@ -161,7 +162,7 @@ test('sprache, part 1: a fresh server and an English browser: English, two butto
   await page.getByLabel(en.setupBackup.key.saved).check();
   await page.getByRole('button', { name: en.setupBackup.key.submit }).click();
   await expect(page.getByText(en.setupBackup.step(3))).toBeVisible();
-  await expect(page.getByRole('heading', { name: en.setupBackup.target.title })).toBeVisible();
+  await expect(page.getByRole('heading', { name: en.setupAssistant.targets.title })).toBeVisible();
   await page.getByRole('button', { name: en.targetForm.choose }).click();
   const picker = page.getByRole('dialog', { name: en.targetForm.choose });
   await picker.getByRole('button', { name: 'user', exact: true }).click();
@@ -172,7 +173,14 @@ test('sprache, part 1: a fresh server and an English browser: English, two butto
   await expect(picker.getByText(en.folderPicker.empty)).toBeVisible();
   await picker.getByRole('button', { name: en.folderPicker.take }).click();
   await expect(picker).toHaveCount(0);
-  await page.getByRole('button', { name: en.setupBackup.target.submit }).click();
+  await page.getByRole('button', { name: en.settings.targets.addSubmit }).click();
+  // The assistant of the first start in English: on without choosing anything, to the overview.
+  await finishAssistant(page, {
+    made: en.setupAssistant.targets.made,
+    next: en.setupAssistant.next,
+    done: en.setupAssistant.schedule.done,
+    step: en.setupBackup.step,
+  });
 
   // A folder and its first backup, so that the log and the overview have something to show.
   await expect(page.getByRole('heading', { name: en.overview.health.idle })).toBeVisible({ timeout: 30_000 });

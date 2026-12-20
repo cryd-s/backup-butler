@@ -20,6 +20,12 @@ export const EMERGENCY_KEY_CONFIRMED = 'emergency_key_confirmed';
  * cleared: removing the last target must not send the owner back into the setup.
  */
 export const FIRST_TARGET_ADDED = 'first_target_added';
+/**
+ * In the settings while the assistant of the first start is open: set when the emergency key is confirmed for the first
+ * time on an installation without a target, removed by „Fertig“ (POST /api/setup/assistant/done). Connecting a backup
+ * that is there already never sets it, and an installation older than the assistant never had it.
+ */
+export const SETUP_ASSISTANT_OPEN = 'setup_assistant_open';
 
 function sessionCookieOptions(request: FastifyRequest): CookieSerializeOptions {
   return {
@@ -194,6 +200,7 @@ export function registerAuthRoutes(
       backupPasswordSet: loggedIn && deps.secrets.hasBackupPassword(),
       emergencyKeyConfirmed: loggedIn && deps.settings.get(EMERGENCY_KEY_CONFIRMED) !== null,
       firstTargetAdded: loggedIn && deps.settings.get(FIRST_TARGET_ADDED) !== null,
+      assistantOpen: loggedIn && deps.settings.get(SETUP_ASSISTANT_OPEN) !== null,
       // Etappe 7, Design 3.1 and P10: both false without a session and without the service of connecting.
       connectAllowed: deps.connect?.allowed(loggedIn) ?? false,
       connectHint: loggedIn && (deps.connect?.hint() ?? false),

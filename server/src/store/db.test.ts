@@ -103,7 +103,7 @@ describe('openDatabase', () => {
   it('sets the schema version', () => {
     const db = openDatabase(tmp);
     try {
-      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 14 });
+      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 15 });
     } finally { db.close(); }
   });
   it('keeps data across reopening', () => {
@@ -503,7 +503,7 @@ describe('schema 2', () => {
     const token = makeVersion1();
     const db = openDatabase(tmp);
     try {
-      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 14 });
+      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 15 });
       expect(new AccountStore(db).get()).toMatchObject({ username: 'anna', passwordHash: 'hash-1' });
       expect(new SessionStore(db).touch(token)).toBe(true);
       for (const name of NEW_TABLES) {
@@ -603,7 +603,7 @@ describe('schema 3', () => {
     stage2a();
     const db = openDatabase(tmp);
     try {
-      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 14 });
+      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 15 });
       expect(new AccountStore(db).get()?.username).toBe('chef');
       expect([rows(db, 'sessions'), rows(db, 'targets'), rows(db, 'items')]).toEqual([1, 1, 2]);
       // Migration 4 too: never cleaned up, and the number of states not known yet.
@@ -750,7 +750,7 @@ describe('schema 3', () => {
     openDatabase(tmp).close();
     const db = openDatabase(tmp);
     try {
-      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 14 });
+      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 15 });
       expect(new RunStore(db).list(10).map((run) => run.id)).toEqual(['wartend', 'offen', 'absturz', 'fertig']);
     } finally { db.close(); }
   });
@@ -801,7 +801,7 @@ describe('schema 4', () => {
     stage3();
     const db = openDatabase(tmp);
     try {
-      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 14 });
+      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 15 });
       expect(new TargetStore(db).get('t1')).toMatchObject({ id: 't1', usedBytes: 1000, lastPrunedAt: null, expectedStates: null });
       expect(columns(db, 'targets')).toEqual(expect.arrayContaining(['last_pruned_at', 'expected_states']));
       expect(new LegacyAreaStore(db).get('folders')).toMatchObject({ targetIds: ['t1'], retention: { daily: 3, weekly: 4, monthly: 12 },
@@ -901,7 +901,7 @@ describe('schema 5', () => {
     stage4();
     const db = openDatabase(tmp);
     try {
-      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 14 });
+      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 15 });
       expect(new TargetStore(db).get('t1')).toEqual(expect.objectContaining({
         kind: 'local', location: '/mnt/user/backup', usedBytes: 4_000_000_000, lastPrunedAt: '2026-11-28T03:20:00.000Z',
         expectedStates: 42, schedule: null, nextDueAt: '2026-12-01T02:00:00.000Z', lastScheduledAt: '2026-11-30T02:00:00.000Z',
@@ -938,7 +938,7 @@ describe('schema 5', () => {
     stage2a();
     const db = openDatabase(tmp);
     try {
-      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 14 });
+      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 15 });
       expect(new TargetStore(db).get('t1')).toMatchObject({
         usedBytes: 4_000_000_000, retention: { daily: 7, weekly: 4, monthly: 12 }, schedule: null, nextDueAt: null, lastScheduledAt: null,
       });
@@ -1076,7 +1076,7 @@ describe('schema 6', () => {
     stage5();
     const db = openDatabase(tmp);
     try {
-      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 14 });
+      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 15 });
       expect(columns(db, 'targets')).toContain('missed_at');
       const store = new TargetStore(db);
       expect(store.get('t1')).toMatchObject({ kind: 'local', location: '/mnt/user/backup', nextDueAt: '2026-12-04T02:00:00.000Z', missedAt: null });
@@ -1118,7 +1118,7 @@ describe('schema 7', () => {
 
     const db = openDatabase(tmp);
     try {
-      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 14 });
+      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 15 });
       // Schema 10 adds ticked_at (the switched-on folder ticks both targets) and the four columns of reachability.
       expect(db.prepare('select * from items order by id').all()).toEqual(itemsBefore.map((row) => ({
         ...row, ticked_at: expect.stringMatching(/^\{"t1":"[^"]+","t2":"[^"]+"\}$/),
@@ -1200,7 +1200,7 @@ describe('schema 8', () => {
 
     const db = openDatabase(tmp);
     try {
-      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 14 });
+      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 15 });
       expect(entriesOf(db)).toEqual(before);
       expect(db.prepare(`${ENTRIES} order by stopped_at, rowid`).all()).toEqual(listedBefore);
       expect(db.prepare(`${ENTRIES} order by stopped_at, rowid`).all().map((row) => (row as { unit_id: string }).unit_id))
@@ -1355,7 +1355,7 @@ describe('schema 9', () => {
     check.close();
     const db = openDatabase(tmp);
     try {
-      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 14 });
+      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 15 });
       expect(everything(db)).toEqual(before);
       expect((before[2] as unknown[]).length).toBe(3);
       expect((before[3] as unknown[]).length).toBe(2);
@@ -1454,7 +1454,7 @@ describe('schema 10', () => {
     stage9();
     const db = openDatabase(tmp);
     try {
-      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 14 });
+      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 15 });
       expect(tables(db)).toEqual(expect.arrayContaining([
         'notify_channels', 'notify_told', 'status_seen', 'notify_outbox', 'notify_runs',
       ]));
@@ -1612,7 +1612,7 @@ describe('schema 11', () => {
     check.close();
     const db = openDatabase(tmp);
     try {
-      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 14 });
+      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 15 });
       // The thirteen columns come last (before missed_areas of schema 13), in the order of the design; every row keeps
       // what it had and gets the defaults.
       expect(columns(db, 'targets').slice(-14, -1)).toEqual([
@@ -1782,7 +1782,7 @@ describe('schema 12', () => {
     check.close();
     const db = openDatabase(tmp);
     try {
-      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 14 });
+      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 15 });
       expect(columns(db, 'notify_told')).toEqual(['channel', 'key', 'level', 'told_at', 'silent']);
       expect(toldBefore).toHaveLength(3);
       expect(TOLD(db)).toEqual(toldBefore.map((row) => ({ ...row, silent: 0 })));
@@ -1914,7 +1914,7 @@ describe('schema 13', () => {
     stage12();
     const db = openDatabase(tmp);
     try {
-      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 14 });
+      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 15 });
       expect(tables(db)).toContain('target_kinds');
       expect(columns(db, 'target_kinds')).toEqual([
         'target_id', 'kind', 'schedule', 'next_due_at', 'last_scheduled_at', 'keep_daily', 'keep_weekly', 'keep_monthly',
@@ -2012,8 +2012,8 @@ describe('schema 13', () => {
     expect(copies()).toEqual(['backup.db.v12']);
   });
 
-  it('refuses a database of version 15 and leaves it alone', () => {
-    const db = openDatabase(tmp); db.exec('pragma user_version = 15'); db.close();
+  it('refuses a database of version 16 and leaves it alone', () => {
+    const db = openDatabase(tmp); db.exec('pragma user_version = 16'); db.close();
     const before = fs.readFileSync(path.join(tmp, 'backup.db'));
     expect(() => openDatabase(tmp)).toThrow(SchemaTooNewError);
     expect(fs.readFileSync(path.join(tmp, 'backup.db')).equals(before)).toBe(true);
@@ -2112,7 +2112,7 @@ describe('schema 14', () => {
     stage13();
     const db = openDatabase(tmp);
     try {
-      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 14 });
+      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 15 });
       const columns = db.prepare('pragma table_info(protected_days)').all() as { name: string; type: string; notnull: number; pk: number }[];
       expect(columns.map(({ name, type, notnull, pk }) => [name, type, notnull, pk])).toEqual([
         // A strict table's primary key is never null.
@@ -2159,6 +2159,66 @@ describe('schema 14', () => {
       expect(copy.prepare('pragma user_version').get()).toEqual({ user_version: 13 });
       expect(copy.prepare("select count(*) as n from sqlite_master where name = 'protected_days'").get()).toEqual({ n: 0 });
       expect(rowsOf(copy)).toEqual(before);
+    } finally { copy.close(); }
+  });
+});
+
+describe('schema 15 (Benachrichtigungen über Telegram)', () => {
+  const COLUMNS = `kind, enabled, on_errors, on_warnings, after_runs, weekly, settings, pinned_cert, last_ok_at, failing_since,
+    last_failure, updated_at`;
+  const channels = (db: DatabaseSync) => db.prepare(`select ${COLUMNS} from notify_channels order by kind`).all();
+
+  /** A database exactly as schema 14 left it, with both channels of before set up, one of them failing. */
+  function stage14(): void {
+    const old = new DatabaseSync(path.join(tmp, 'backup.db'));
+    for (let v = 0; v < 14; v += 1) old.exec(MIGRATIONS[v]!);
+    old.exec('pragma user_version = 14');
+    old.exec(`
+      insert into notify_channels (${COLUMNS}) values
+        ('email', 1, 1, 0, 1, 1, '{"provider":"other","host":"mail.example.org","port":587,"security":"starttls","user":"","from":"a@example.org","to":"b@example.org"}',
+         'AB:CD', '2026-12-18T03:00:00.000Z', null, null, '2026-12-17T10:00:00.000Z'),
+        ('ha', 0, 1, 1, 0, 0, '{"address":"http://127.0.0.1:8123","service":"mobile_app_testhandy","serviceLabel":"Handy-App: testhandy"}',
+         null, null, '2026-12-19T03:00:00.000Z', 'ha_timeout', '2026-12-17T11:00:00.000Z');
+      insert into notify_told (channel, key, level, told_at) values ('email', 'docker_unreachable', 'error', '2026-12-18T03:00:00.000Z');
+    `);
+    old.close();
+  }
+
+  it('takes the kind telegram, and still no other', () => {
+    const db = openDatabase(tmp);
+    try {
+      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 15 });
+      db.prepare("insert into notify_channels (kind, settings, updated_at) values ('telegram', '{}', '2026-12-20T10:00:00.000Z')").run();
+      expect(channels(db)).toHaveLength(1);
+      expect(() => db.prepare("insert into notify_channels (kind, settings, updated_at) values ('sms', '{}', 'x')").run()).toThrow();
+      expect(() => db.prepare("insert into notify_channels (kind, settings, updated_at) values ('telegram', '{}', 'x')").run()).toThrow();
+    } finally { db.close(); }
+  });
+
+  it('upgrades a database of schema 14 and keeps both channels as they were, with their state', () => {
+    stage14();
+    const check = new DatabaseSync(path.join(tmp, 'backup.db'));
+    const before = channels(check);
+    check.close();
+    expect(before).toHaveLength(2);
+    const db = openDatabase(tmp);
+    try {
+      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 15 });
+      expect(channels(db)).toEqual(before);
+      expect(db.prepare('select count(*) as n from notify_told').get()).toEqual({ n: 1 });
+      expect((db.prepare("select name from sqlite_master where name like 'notify_channels%' order by name").all() as { name: string }[])
+        .filter((row) => !row.name.startsWith('sqlite_')).map((row) => row.name)).toEqual(['notify_channels']);
+      // The default of a new row is as before: switched off until it is saved.
+      db.prepare("insert into notify_channels (kind, updated_at) values ('telegram', '2026-12-20T10:00:00.000Z')").run();
+      expect(db.prepare("select enabled, on_errors, on_warnings, after_runs, weekly, settings, pinned_cert from notify_channels where kind = 'telegram'").get())
+        .toEqual({ enabled: 0, on_errors: 1, on_warnings: 1, after_runs: 0, weekly: 0, settings: '{}', pinned_cert: null });
+    } finally { db.close(); }
+    // The way back: the copy of version 14 beside it, where the kind telegram does not exist.
+    const copy = new DatabaseSync(path.join(tmp, 'backup.db.v14'));
+    try {
+      expect(copy.prepare('pragma user_version').get()).toEqual({ user_version: 14 });
+      expect(channels(copy)).toEqual(before);
+      expect(() => copy.prepare("insert into notify_channels (kind, settings, updated_at) values ('telegram', '{}', 'x')").run()).toThrow();
     } finally { copy.close(); }
   });
 });

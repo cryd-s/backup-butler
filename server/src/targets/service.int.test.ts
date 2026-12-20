@@ -438,9 +438,16 @@ describe('TargetService', { timeout: 120_000 }, () => {
       });
 
       it('asks nothing when it is switched off', async () => {
-        const statfs = vi.spyOn(fsp, 'statfs');
+        // statfs is asked once all the same, for the space of the finished target (noteSetUp): only once the target
+        // stands in the store, so never for the type of a place that might be refused.
+        const stored: number[] = [];
+        const real = fsp.statfs.bind(fsp);
+        vi.spyOn(fsp, 'statfs').mockImplementation(async (...args: Parameters<typeof fsp.statfs>) => {
+          stored.push(targets.list().length);
+          return real(...args);
+        });
         await expect(service.addLocal('A', place)).resolves.toMatchObject({ location: place });
-        expect(statfs).not.toHaveBeenCalled();
+        expect(stored).toEqual([1]);
       });
 
       it('reads the type with statfs', async () => {

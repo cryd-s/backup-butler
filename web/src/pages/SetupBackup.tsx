@@ -1,15 +1,18 @@
 import type { StateResponse } from '@api';
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { ApiFailure, confirmEmergencyKey, setBackupPassword } from '../api.ts';
+import { confirmEmergencyKey, setBackupPassword } from '../api.ts';
 import { Brand } from '../components/Brand.tsx';
 import { Checkbox } from '../components/Checkbox.tsx';
 import { EmergencyKeyView } from '../components/EmergencyKeyView.tsx';
 import { KeyRevealForm } from '../components/KeyRevealForm.tsx';
-import { TargetForm } from '../components/TargetForm.tsx';
 import { useSession } from '../session.tsx';
 import { errorText, t } from '../strings.ts';
 import { Connect } from './Connect.tsx';
+import { EntriesStep, ScheduleStep, TargetsStep, emptyDraft } from './SetupAssistant.tsx';
+import type { AssistantDraft } from './SetupAssistant.tsx';
+import { ReloadFailed, failureOf, useMoveOn } from './setupParts.tsx';
+import type { Refresh } from './setupParts.tsx';
 import '../styles/auth.css';
 import '../styles/connect.css';
 import '../styles/setup-backup.css';
@@ -19,12 +22,10 @@ import '../styles/overview.css';
 /** Same rule as the server (secrets/store.ts): counted after joining combined letters. */
 const MIN_PASSWORD_LENGTH = 10;
 
-type Step = 1 | 2 | 3;
-
-type Refresh = () => Promise<ApiFailure | null>;
+type Step = 1 | 2 | 3 | 4 | 5;
 
 /** The first of the three facts that is still false, so a reload goes on where the person stopped. */
-function stepOf(state: StateResponse): Step {
+function stepOf(state: StateResponse): 1 | 2 | 3 {
   if (!state.backupPasswordSet) return 1;
   if (!state.emergencyKeyConfirmed) return 2;
   return 3;
@@ -33,46 +34,10 @@ function stepOf(state: StateResponse): Step {
 const titles: Record<Step, string> = {
   1: t.setupBackup.password.title,
   2: t.setupBackup.key.title,
-  3: t.setupBackup.target.title,
+  3: t.setupAssistant.targets.title,
+  4: t.setupAssistant.entries.title,
+  5: t.setupAssistant.schedule.title,
 };
-
-const failureOf = (caught: unknown) => (caught instanceof ApiFailure ? caught : new ApiFailure(0, 'unknown'));
-
-/**
- * After a step's own request went through: load the state, which brings the
- * next step. Should that fail, `failure` says why. The step then stays locked,
- * as its work is done and doing it again would be wrong, and offers only to
- * load the state again (`moveOn`).
- */
-function useMoveOn(refresh: Refresh) {
-  const [failure, setFailure] = useState<ApiFailure | null>(null);
-  const running = useRef(false);
-  async function moveOn(): Promise<void> {
-    if (running.current) return;
-    running.current = true;
-    try {
-      setFailure(await refresh());
-    } finally {
-      running.current = false;
-    }
-  }
-  return { failure, moveOn };
-}
-
-/** The state could not be loaded after the step went through: why, and the one thing left to do. */
-function ReloadFailed(props: { failure: ApiFailure; onRetry(): void }) {
-  return (
-    <div className="sb-reload">
-      <p className="auth-error sb-reload-text" role="alert">
-        {errorText(props.failure.code, props.failure.retryAfterSeconds)}
-      </p>
-      {/* The button that was used is locked now; focus goes to this one. */}
-      <button type="button" className="sb-btn sb-btn-quiet" autoFocus onClick={props.onRetry}>
-        {t.common.retry}
-      </button>
-    </div>
-  );
-}
 
 function PasswordStep(props: { onKey(emergencyKey: string): void; refresh: Refresh }) {
   const texts = t.setupBackup.password;
@@ -267,18 +232,6 @@ function KeyStep(props: { emergencyKey: string | null; refresh: Refresh }) {
   );
 }
 
-function TargetStep(props: { refresh: Refresh }) {
-  const reload = useMoveOn(props.refresh);
-  return (
-    <>
-      <p className="auth-intro">{t.setupBackup.target.intro}</p>
-      {/* Once the target is added the form stays locked; the state brings the overview. */}
-      <TargetForm submitLabel={t.setupBackup.target.submit} onAdded={() => reload.moveOn()} />
-      {reload.failure !== null && <ReloadFailed failure={reload.failure} onRetry={() => void reload.moveOn()} />}
-    </>
-  );
-}
-
 /**
  * The choice before the backup password (Etappe 7, Design 3.2), while the installation is empty: set up anew, or connect
  * a backup that is there already. It is not stored; a reload shows it again.
@@ -326,18 +279,26 @@ function Choice(props: { onNew(): void; onConnect(): void }) {
 }
 
 /**
- * The three steps after the first login: backup password, emergency key,
- * first target. The step follows from the state alone; after each one the
- * state is loaded again, and `Gate` shows the app once all three are done.
+ * The steps after the first login: backup password, emergency key, then the assistant of the first start (the targets,
+ * what goes where, the schedule of each target). The first three follow from the state alone; after each one the state
+ * is loaded again. The steps 4 and 5 exist only while the server says the assistant is open (`assistantOpen`) and a
+ * target is there: then „Weiter" and „Zurück" move between 3, 4 and 5, which the page keeps itself, so a reload starts
+ * again at step 3. `Gate` shows the app once the first three are done and the assistant is closed („Fertig"); an
+ * installation that was at the first target before the assistant existed leaves after that target, as before.
  */
 export function SetupBackup() {
   const { state, refresh } = useSession();
-  const step = stepOf(state);
+  const reached = stepOf(state);
+  /** Where the person is in the assistant. */
+  const [position, setPosition] = useState<3 | 4 | 5>(3);
+  /** What was set in the steps 4 and 5, kept across „Zurück" and „Weiter". */
+  const [draft, setDraft] = useState<AssistantDraft>(emptyDraft);
+  const step: Step = reached === 3 && state.firstTargetAdded && state.assistantOpen ? position : reached;
   /** Before the first step, on an empty installation: undecided, or the way chosen. */
   const [way, setWay] = useState<'choice' | 'new' | 'connect'>('choice');
   // The key from step 1 lives only here, in memory, and is dropped once step 2 is left.
   const [emergencyKey, setEmergencyKey] = useState<string | null>(null);
-  if (step === 3 && emergencyKey !== null) setEmergencyKey(null);
+  if (step >= 3 && emergencyKey !== null) setEmergencyKey(null);
 
   // A new step is a new page: focus goes to its heading, so screen readers and the next Tab follow.
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -363,7 +324,11 @@ export function SetupBackup() {
         </h1>
         {step === 1 && <PasswordStep onKey={setEmergencyKey} refresh={refresh} />}
         {step === 2 && <KeyStep emergencyKey={emergencyKey} refresh={refresh} />}
-        {step === 3 && <TargetStep refresh={refresh} />}
+        {step === 3 && <TargetsStep state={state} refresh={refresh} onNext={() => setPosition(4)} />}
+        {step === 4 && (
+          <EntriesStep draft={draft} onDraft={setDraft} refresh={refresh} onBack={() => setPosition(3)} onNext={() => setPosition(5)} />
+        )}
+        {step === 5 && <ScheduleStep draft={draft} onDraft={setDraft} refresh={refresh} onBack={() => setPosition(4)} />}
       </div>
     </main>
   );

@@ -703,10 +703,10 @@ export function formatStep(step: RunStep, kind: RunKind = 'backup', begun = true
  * know says what the short forms say for any other failure of that channel.
  */
 function notifyNotDeliveredText(data: StepData): string {
-  const channel = data.channel === 'ha' ? 'ha' : 'email';
+  const channel = data.channel === 'ha' ? 'ha' : data.channel === 'telegram' ? 'telegram' : 'email';
   const code = typeof data.reason === 'string' && Object.hasOwn(t.notifyFailureShort, data.reason)
     ? (data.reason as NotifyFailureCode)
-    : channel === 'ha' ? 'ha_error' : 'mail_protocol';
+    : channel === 'ha' ? 'ha_error' : channel === 'telegram' ? 'telegram_error' : 'mail_protocol';
   return t.log.steps.notifyNotDelivered(channel, t.notifyFailureShort[code], textOf(data.subject) ?? t.log.none);
 }
 

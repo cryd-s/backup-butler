@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page, type Response } from '@playwright/test';
+import { finishAssistant } from './first-start.ts';
 
 // Copies in the demo mode (server `copy`, with the second target folder `ziel-2` behind DEMO_SECOND_TARGET): a container
 // and a VM with two targets are stopped once, backed up into the first target („Lokale Platte“, the source) and copied
@@ -13,16 +14,17 @@ async function signInWithTarget(page: Page): Promise<void> {
   await page.getByLabel('Passwort wiederholen').fill('langes-passwort-1');
   await page.getByRole('button', { name: 'Konto anlegen' }).click();
   await page.getByRole('button', { name: 'Neu einrichten' }).click();
-  await expect(page.getByText('Schritt 1 von 3')).toBeVisible();
+  await expect(page.getByText('Schritt 1 von 5')).toBeVisible();
   await page.getByLabel('Backup-Passwort', { exact: true }).fill('anderes-passwort-2');
   await page.getByLabel('Backup-Passwort wiederholen').fill('anderes-passwort-2');
   await page.getByRole('button', { name: 'Weiter' }).click();
-  await expect(page.getByText('Schritt 2 von 3')).toBeVisible();
+  await expect(page.getByText('Schritt 2 von 5')).toBeVisible();
   await page.getByLabel('Ich habe den Schlüssel gesichert.').check();
   await page.getByRole('button', { name: 'Weiter' }).click();
-  await expect(page.getByText('Schritt 3 von 3')).toBeVisible();
+  await expect(page.getByText('Schritt 3 von 5')).toBeVisible();
   await takeFolder(page, 'Ordner wählen', 'ziel');
   await page.getByRole('button', { name: 'Ziel anlegen' }).click();
+  await finishAssistant(page);
   await expect(page.getByRole('heading', { name: 'Noch nichts gesichert' })).toBeVisible({ timeout: 30_000 });
 }
 

@@ -24,7 +24,7 @@ async def test_card_is_registered_once(hass, tmp_path, monkeypatch) -> None:
     assert config.url_path == "/backup_butler/backup-butler-card.js"
     assert config.path == str(folder / "backup-butler-card.js")
     add.assert_called_once()
-    assert add.call_args.args[1] == "/backup_butler/backup-butler-card.js?v=0.1.0"
+    assert add.call_args.args[1] == "/backup_butler/backup-butler-card.js?v=0.1.1"
 
 
 async def test_missing_card_file_is_skipped(hass, tmp_path, monkeypatch, caplog) -> None:

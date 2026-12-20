@@ -67,6 +67,8 @@ const SESSION = 'test-sitzung-0123456789abcdef';
 const GOOGLE = { clientId: '123456-abcdefghijklmnopqrstuvwxyz.apps.googleusercontent.com', clientSecret: 'test-google-geheimnis-xyz' };
 const EMAIL_PASSWORD = 'test-mailpasswort-456';
 const HA_TOKEN = 'test-ha-token-789';
+// Made up, in the form of a bot token of Telegram.
+const TELEGRAM_TOKEN = '000000:TEST-kein-echter-Schluessel';
 const STALE_ID = '0f0f0f0f-0f0f-4f0f-8f0f-0f0f0f0f0f0f';
 const STALE_SECRET = 'test-zugang-entfernt-000';
 
@@ -168,7 +170,7 @@ describe('the document of the settings', () => {
     const list: [string, string][] = [];
     for (const kind of KINDS) for (const file of FILES_OF[kind]) list.push([`${kind}/${file}`, content(kind, file)]);
     list.push(['stale target', STALE_SECRET], ['google id', GOOGLE.clientId], ['google secret', GOOGLE.clientSecret]);
-    list.push(['mail password', EMAIL_PASSWORD], ['ha token', HA_TOKEN]);
+    list.push(['mail password', EMAIL_PASSWORD], ['ha token', HA_TOKEN], ['telegram token', TELEGRAM_TOKEN]);
     return list;
   }
 
@@ -277,6 +279,7 @@ describe('the document of the settings', () => {
     googleClient.set(GOOGLE);
     notifySecrets.set('email-password', EMAIL_PASSWORD);
     notifySecrets.set('ha-token', HA_TOKEN);
+    notifySecrets.set('telegram-token', TELEGRAM_TOKEN);
   });
 
   afterEach(() => {
@@ -394,8 +397,8 @@ describe('the document of the settings', () => {
 
   it('a document of schema 13 on an app of schema 12 is connect_settings_newer', async () => {
     const document = build('all');
-    // Etappe 11: schema 14 (protected_days); still newer than an app of schema 12.
-    expect(document.schemaVersion).toBe(14);
+    // Etappe 11: schema 14 (protected_days), then 15 (Telegram); still newer than an app of schema 12.
+    expect(document.schemaVersion).toBe(15);
     // The app of Etappe 8: the same code over a copy of MIGRATIONS without migration 13.
     vi.resetModules();
     vi.doMock('../store/migrations.ts', () => ({ MIGRATIONS: MIGRATIONS.slice(0, 12) }));
@@ -476,7 +479,7 @@ describe('the document of the settings', () => {
     });
   });
 
-  it('level all: every file of secrets/targets/<id>, the Google client and both notify secrets', () => {
+  it('level all: every file of secrets/targets/<id>, the Google client and the three notify secrets', () => {
     expect(APP_SETTINGS_SECRETS).toBe('all');
     const before = filesBelow(dir);
     const document = build('all');
@@ -488,7 +491,7 @@ describe('the document of the settings', () => {
       expected[byKind[kind].id] = Object.fromEntries(FILES_OF[kind].map((file) => [file, content(kind, file)]));
     }
     expect(document.secrets).toEqual({
-      targets: expected, googleClient: GOOGLE, notify: { emailPassword: EMAIL_PASSWORD, haToken: HA_TOKEN },
+      targets: expected, googleClient: GOOGLE, notify: { emailPassword: EMAIL_PASSWORD, haToken: HA_TOKEN, telegramToken: TELEGRAM_TOKEN },
     });
     // Without a level the constant holds.
     expect(build().secrets).toEqual(document.secrets);
@@ -501,6 +504,9 @@ describe('the document of the settings', () => {
     expect(build('all').secrets).toMatchObject({ googleClient: null, notify: { haToken: HA_TOKEN } });
     expect(build('all').secrets.notify).not.toHaveProperty('emailPassword');
     notifySecrets.remove('ha-token');
+    // The bot token of Telegram goes with exactly as the access key of Home Assistant does, and is left out without one.
+    expect(build('all').secrets.notify).toEqual({ telegramToken: TELEGRAM_TOKEN });
+    notifySecrets.remove('telegram-token');
     expect(build('all').secrets.notify).toEqual({});
   });
 
@@ -575,6 +581,8 @@ describe('the document of the settings', () => {
     expectError(variant((doc) => { delete doc.secrets; }), 'connect_settings_damaged');
     expectError(variant((doc) => { secretsOf(doc).googleClient = { clientId: 'x' }; }), 'connect_settings_damaged');
     expectError(variant((doc) => { secretsOf(doc).notify = { backupPassword: 'test-x' }; }), 'connect_settings_damaged');
+    expectError(variant((doc) => { secretsOf(doc).notify = { telegramToken: 7 }; }), 'connect_settings_damaged');
+    expectError(variant((doc) => { secretsOf(doc).notify = { 'telegram-token': 'test-x' }; }), 'connect_settings_damaged');
     expectError(variant((doc) => {
       (secretsOf(doc).targets as Record<string, Record<string, string>>)[byKind.nas.id]!['backup-password'] = 'test-x';
     }), 'connect_settings_damaged');
@@ -630,6 +638,42 @@ describe('the document of the settings', () => {
     expect(expectError(JSON.stringify({ ...good, version: 2, appVersion: 7 }), 'connect_settings_newer').appVersion).toBeNull();
     expect(expectError(JSON.stringify({ ...good, version: 2, appVersion: 'test- <b>' }), 'connect_settings_newer').appVersion).toBeNull();
     expect(new AppSettingsDocumentError('connect_settings_damaged').appVersion).toBeNull();
+  });
+
+  it('a channel of Telegram goes out and comes back as written, without its token in any table; schema 14 comes through migration 15', () => {
+    const row = {
+      kind: 'telegram', enabled: 1, on_errors: 1, on_warnings: 1, after_runs: 0, weekly: 0,
+      settings: JSON.stringify({ chatId: '4711', chatLabel: 'Testchat' }), pinned_cert: null,
+    };
+    db.prepare(
+      `insert into notify_channels (kind, enabled, on_errors, on_warnings, after_runs, weekly, settings, pinned_cert, updated_at)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(row.kind, row.enabled, row.on_errors, row.on_warnings, row.after_runs, row.weekly, row.settings, row.pinned_cert, '2026-12-20T10:00:00.000Z');
+    const document = build('all');
+    expect(document.tables.notify_channels!.map((one) => one.kind)).toEqual(['email', 'telegram']);
+    expect(document.tables.notify_channels![1]).toEqual(row);
+    // The token is in the document once: among the secrets, as the two others are.
+    expect(JSON.stringify(document.tables)).not.toContain(TELEGRAM_TOKEN);
+    expect(JSON.stringify(document).split(TELEGRAM_TOKEN)).toHaveLength(2);
+    expect(JSON.stringify(build('none'))).not.toContain(TELEGRAM_TOKEN);
+    const read = parseAppSettingsDocument(JSON.stringify(document));
+    expect(migrateDocumentTables(read)).toEqual(document.tables);
+
+    // A document of the schema before: both channels of before come through the new table as they were.
+    const older = structuredClone(build('all'));
+    older.schemaVersion = 14;
+    older.tables.notify_channels = older.tables.notify_channels!.filter((one) => one.kind !== 'telegram');
+    older.tables.notify_channels.push({
+      kind: 'ha', enabled: 0, on_errors: 1, on_warnings: 1, after_runs: 0, weekly: 0,
+      settings: JSON.stringify({ address: 'http://127.0.0.1:8123', service: 'mobile_app_testhandy', serviceLabel: 'Handy-App: testhandy' }),
+      pinned_cert: null,
+    });
+    delete older.secrets.notify.telegramToken;
+    expect(migrateDocumentTables(parseAppSettingsDocument(JSON.stringify(older)))).toEqual(older.tables);
+    // The schema before knew no kind telegram: such a document is damaged, not taken.
+    const early = structuredClone(document);
+    early.schemaVersion = 14;
+    expect(() => migrateDocumentTables(parseAppSettingsDocument(JSON.stringify(early)))).toThrow(AppSettingsDocumentError);
   });
 
   it('a document of schema 11 comes through migrateDocumentTables as it was built', () => {
@@ -738,7 +782,7 @@ describe('the document of the settings', () => {
     const read = parseAppSettingsDocument(JSON.stringify(document));
     expect(read.secrets).toEqual(document.secrets);
     expect(read.secrets.googleClient).toEqual(GOOGLE);
-    expect(read.secrets.notify).toEqual({ emailPassword: EMAIL_PASSWORD, haToken: HA_TOKEN });
+    expect(read.secrets.notify).toEqual({ emailPassword: EMAIL_PASSWORD, haToken: HA_TOKEN, telegramToken: TELEGRAM_TOKEN });
     // The tables come through the migrations without a look at the secrets.
     expect(migrateDocumentTables(read)).toEqual(document.tables);
   });

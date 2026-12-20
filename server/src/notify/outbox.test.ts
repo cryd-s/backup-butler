@@ -3,21 +3,25 @@ import os from 'node:os';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { EmailSettings, HaServicesResult, HaSettings, NotifyChannelKind, ServerEvent } from '../api-types.ts';
+import type { EmailSettings, HaServicesResult, HaSettings, NotifyChannelKind, ServerEvent, TelegramChatsResult, TelegramSettings } from '../api-types.ts';
 import { RunEvents } from '../runs/events.ts';
 import { NotifySecrets } from '../secrets/notify.ts';
 import { openDatabase } from '../store/db.ts';
 import { NotifyStore } from '../store/notify.ts';
 import { RunStore } from '../store/runs.ts';
 import type { ChannelConfig, Channels, OutgoingMessage, SendResult } from './channel.ts';
-import { HA_TOTAL_MS } from '../limits.ts';
-import { listLimitOf, Outbox, sendLimitOf } from './outbox.ts';
+import { HA_TOTAL_MS, TELEGRAM_TOTAL_MS } from '../limits.ts';
+import { chatsLimitOf, listLimitOf, Outbox, sendLimitOf } from './outbox.ts';
 
 const EMAIL: EmailSettings = {
   provider: 'other', host: '127.0.0.1', port: 2525, security: 'starttls', user: 'backup@example.org',
   from: 'backup@example.org', to: 'owner@example.org',
 };
 const HA: HaSettings = { address: 'http://127.0.0.1:8123', service: 'mobile_app_testhandy', serviceLabel: 'Handy-App: testhandy' };
+const TELEGRAM: TelegramSettings = { chatId: '4711', chatLabel: 'Testchat' };
+// Made up; as Telegram's Bot API has it, the token would be part of the address that is called.
+const BOT_TOKEN = '000000:TEST-kein-echter-Schluessel';
+const BOT_ADDRESS = `https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`;
 const MIN = 60_000;
 const T0 = new Date(2026, 11, 14, 3, 0);
 
@@ -37,6 +41,9 @@ class FakeChannels implements Channels {
   }
   haServices(): Promise<HaServicesResult> {
     return Promise.resolve({ ok: true, services: [] });
+  }
+  telegramChats(): Promise<TelegramChatsResult> {
+    return Promise.resolve({ ok: true, chats: [] });
   }
 }
 
@@ -298,5 +305,126 @@ describe('Outbox', () => {
   it('the list of Home Assistant gets the limit of two calls plus the margin', () => {
     expect(listLimitOf()).toBe(2 * HA_TOTAL_MS + 5_000);
     expect(sendLimitOf('ha')).toBe(HA_TOTAL_MS + 5_000);
+  });
+
+  describe('Telegram', () => {
+    beforeEach(() => {
+      secrets.set('telegram-token', BOT_TOKEN);
+      store.saveChannel('telegram', TELEGRAM);
+    });
+
+    /** Everything the outbox keeps or says: the tables it writes and the lines of the log. */
+    const kept = () => JSON.stringify([
+      db.prepare('select * from notify_outbox').all(), db.prepare('select * from notify_channels').all(),
+      db.prepare('select * from run_steps').all(), db.prepare('select * from runs').all(), lines,
+    ]);
+    const noSecretIn = (text: string) => {
+      for (const secret of [BOT_TOKEN, '000000', 'TEST-kein-echter', 'api.telegram.org', '/bot']) expect(text).not.toContain(secret);
+    };
+
+    it('sends with the stored token and chat, and the token goes to the sender alone', async () => {
+      store.enqueue(message('telegram'), T0.toISOString());
+      await outbox.pass();
+      expect(channels.sent).toHaveLength(1);
+      expect(channels.sent[0]!.channel).toEqual({ kind: 'telegram', settings: TELEGRAM, token: BOT_TOKEN });
+      expect(channels.sent[0]!.message.subject).toBe('Backup auf tower: Fotos wurde nicht zu NAS gesichert');
+      expect(store.outbox()).toEqual([]);
+      expect(store.channel('telegram')).toMatchObject({ lastOkAt: T0.toISOString(), failingSince: null, lastFailure: null });
+      noSecretIn(kept());
+    });
+
+    it('gets the limits of Home Assistant: one call plus the margin, for a send and for „Chat finden“', () => {
+      expect(sendLimitOf('telegram')).toBe(TELEGRAM_TOTAL_MS + 5_000);
+      expect(chatsLimitOf()).toBe(TELEGRAM_TOTAL_MS + 5_000);
+      expect(TELEGRAM_TOTAL_MS).toBe(HA_TOTAL_MS);
+    });
+
+    it('a passing failure is tried again at 1, 3, 7, 15 and 30 minutes, then given up', async () => {
+      channels.answer = async () => ({ ok: false, failure: { code: 'telegram_unreachable' } });
+      store.enqueue(message('telegram'), T0.toISOString());
+      for (let half = 0; half <= 80; half++) {
+        clock = new Date(T0.getTime() + half * 30_000);
+        await outbox.pass();
+      }
+      expect(channels.sent.map((one) => (one.at.getTime() - T0.getTime()) / MIN)).toEqual([0, 1, 3, 7, 15, 30]);
+      expect(store.channel('telegram')).toMatchObject({ failingSince: at(30).toISOString(), lastFailure: 'telegram_unreachable' });
+      expect(notifyRuns()[0]!.steps[0]!.data)
+        .toEqual({ channel: 'telegram', reason: 'telegram_unreachable', subject: 'Backup auf tower: Fotos wurde nicht zu NAS gesichert' });
+    });
+
+    it('a refused token, an unknown chat and a blocked bot give up at once', async () => {
+      for (const [index, code] of (['telegram_token_refused', 'telegram_chat_not_found', 'telegram_blocked'] as const).entries()) {
+        channels.answer = async () => ({ ok: false, failure: { code } });
+        store.enqueue(message('telegram'), at(index).toISOString());
+        clock = at(index);
+        await outbox.pass();
+        expect(store.outbox()).toEqual([]);
+        expect(store.channel('telegram')!.lastFailure).toBe(code);
+      }
+      expect(channels.sent).toHaveLength(3);
+      expect(notifyRuns().map((run) => run.steps[0]!.data.reason)).toEqual(['telegram_token_refused', 'telegram_chat_not_found', 'telegram_blocked']);
+    });
+
+    it('a send that never settles ends at the hard limit as telegram_timeout', async () => {
+      outbox = new Outbox({
+        store, secrets, channels, runs, events, serverName: 'tower', log: (line) => lines.push(line), now,
+        setTicker: () => () => {}, sendLimitMs: { telegram: 20 },
+      });
+      channels.answer = () => new Promise(() => {});
+      store.enqueue(message('telegram'), T0.toISOString());
+      await outbox.pass();
+      expect(store.outbox('telegram')[0]).toMatchObject({ tries: 1, lastFailure: 'telegram_timeout' });
+    });
+
+    it('keeps only the code of a failure: never the address with the token, never a word of Telegram', async () => {
+      // A failure that carries more than a code: the address, Telegram's own text, the error it came from.
+      channels.answer = async () => ({
+        ok: false,
+        failure: {
+          code: 'telegram_busy', description: `Too Many Requests: retry later (${BOT_ADDRESS})`, url: BOT_ADDRESS,
+          cause: new Error(`request to ${BOT_ADDRESS} failed`),
+        } as never,
+      });
+      store.enqueue(message('telegram'), T0.toISOString());
+      await outbox.pass();
+      expect(store.outbox('telegram')[0]).toMatchObject({ tries: 1, lastFailure: 'telegram_busy' });
+      noSecretIn(kept());
+      // Given up: the step of the log holds the channel, the code and the subject, nothing else.
+      channels.answer = async () => ({ ok: false, failure: { code: 'telegram_blocked', description: `Forbidden (${BOT_ADDRESS})` } as never });
+      clock = at(1);
+      await outbox.pass();
+      expect(notifyRuns()[0]!.steps[0]!.data)
+        .toEqual({ channel: 'telegram', reason: 'telegram_blocked', subject: 'Backup auf tower: Fotos wurde nicht zu NAS gesichert' });
+      noSecretIn(kept());
+      // A sender that throws an error of the network, worded with the whole address: one line with its name only.
+      channels.answer = async () => { throw Object.assign(new TypeError(`fetch failed: ${BOT_ADDRESS}`), { cause: new Error(BOT_ADDRESS) }); };
+      store.enqueue(message('telegram'), at(1).toISOString());
+      await outbox.pass();
+      expect(lines).toEqual(['Benachrichtigungen: interner Fehler TypeError']);
+      expect(store.outbox('telegram')[0]).toMatchObject({ tries: 1, lastFailure: 'telegram_error' });
+      noSecretIn(kept());
+    });
+
+    it('an unreadable token file or damaged settings give the row up once as telegram_error, without a word of the error', async () => {
+      const unreadable = Object.assign(new Error('EACCES: permission denied, open /config/secrets/notify/telegram-token'), { code: 'EACCES' });
+      outbox = new Outbox({
+        store, secrets: { get: () => { throw unreadable; } }, channels, runs, events, serverName: 'tower',
+        log: (line) => lines.push(line), now, setTicker: () => () => {},
+      });
+      store.enqueue(message('telegram'), T0.toISOString());
+      await outbox.pass();
+      expect(store.outbox()).toEqual([]);
+      expect(channels.sent).toEqual([]);
+      expect(store.channel('telegram')).toMatchObject({ failingSince: T0.toISOString(), lastFailure: 'telegram_error' });
+      expect(lines).toEqual(['Benachrichtigungen: interner Fehler Error']);
+      expect(lines.join('\n')).not.toContain('/config');
+    });
+
+    it('without a stored token the sender is asked with an empty one (it refuses without a call)', async () => {
+      secrets.remove('telegram-token');
+      store.enqueue(message('telegram'), T0.toISOString());
+      await outbox.pass();
+      expect(channels.sent[0]!.channel).toEqual({ kind: 'telegram', settings: TELEGRAM, token: '' });
+    });
   });
 });

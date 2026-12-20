@@ -581,9 +581,14 @@ function SaveIn(props: {
  * other in the order chosen; a folder whose subfolders were never listed goes with all of them. Each one added leaves
  * the choice at once and the overview is told (`onAddedOne`); a refusal stops there and keeps the rest chosen. Folders
  * the overview holds already (`taken`) stand ticked and locked in the picker. Mounted only while open.
+ *
+ * With `targetIds` (the assistant of the first start, where the targets of all folders are ticked beside the list): the
+ * folders go to exactly these, and the part „Sichern in" is left out.
  */
-function AddFolderDialog(props: {
+export function AddFolderDialog(props: {
   defaultTargetIds: string[];
+  /** The targets are decided where the dialog was opened: no part „Sichern in", and the list of targets is not asked. */
+  targetIds?: readonly string[];
   /** The paths of the folders the overview holds. */
   taken: readonly string[];
   onClose(): void;
@@ -595,18 +600,23 @@ function AddFolderDialog(props: {
   const texts = t.overview.addFolder;
   const failureText = useFailureText();
   // Each listed target is checked with the backup program: no new request just because the window got focus.
-  const targetsQuery = useQuery({ queryKey: ['targets'], queryFn: getTargets, refetchOnWindowFocus: false });
+  const fixed = props.targetIds;
+  const targetsQuery = useQuery({ queryKey: ['targets'], queryFn: getTargets, refetchOnWindowFocus: false, enabled: fixed === undefined });
   const targets = targetsQuery.data;
   /** The ticks the person made; until then what the last folder ticked, or the only target. */
   const [chosenTargets, setChosenTargets] = useState<string[] | null>(null);
   const ticked =
-    targets === undefined
-      ? []
-      : (chosenTargets ?? (targets.length === 1 ? [targets[0]!.id] : props.defaultTargetIds)).filter((id) =>
-          targets.some((target) => target.id === id),
-        );
+    fixed !== undefined
+      ? [...fixed]
+      : targets === undefined
+        ? []
+        : (chosenTargets ?? (targets.length === 1 ? [targets[0]!.id] : props.defaultTargetIds)).filter((id) =>
+            targets.some((target) => target.id === id),
+          );
   /** Targets exist and none is ticked: nothing to back up to. */
-  const noneTicked = targets !== undefined && targets.length > 0 && ticked.length === 0;
+  const noneTicked = fixed === undefined && targets !== undefined && targets.length > 0 && ticked.length === 0;
+  /** What „Hinzufügen" needs to know is known: the targets given, or the list of them. */
+  const ready = fixed !== undefined || targets !== undefined;
   /** The folders chosen, in the order chosen. */
   const [chosen, setChosen] = useState<ChosenFolder[]>([]);
   /** The names of the subfolders deselected, by the path of their folder. */
@@ -646,7 +656,7 @@ function AddFolderDialog(props: {
   }
 
   async function add(): Promise<void> {
-    if (chosen.length === 0 || busy || targets === undefined || noneTicked) return;
+    if (chosen.length === 0 || busy || !ready || noneTicked) return;
     setError(null);
     setBusy(true);
     const sending = chosen;
@@ -683,7 +693,7 @@ function AddFolderDialog(props: {
             disabled={chosen.length === 0 || busy}
             // While the targets load or failed to, or none is ticked: locked, yet focusable, as the other locked
             // buttons of the page.
-            aria-disabled={chosen.length > 0 && (targets === undefined || noneTicked) ? true : undefined}
+            aria-disabled={chosen.length > 0 && (!ready || noneTicked) ? true : undefined}
             onClick={() => void add()}
           >
             {chosen.length > 1 ? texts.submitMany(chosen.length) : texts.submit}
@@ -730,7 +740,7 @@ function AddFolderDialog(props: {
           </ul>
         )}
       </section>
-      {chosen.length > 0 && (
+      {chosen.length > 0 && fixed === undefined && (
         <SaveIn query={targetsQuery} ticked={ticked} noneTicked={noneTicked} onChange={setChosenTargets} />
       )}
       {error !== null && (

@@ -61,10 +61,12 @@ export const logPart: Pick<Texts, 'log'> = {
     /** The text of each step the server writes; the entry's name comes before it (withName). */
     steps: {
       /** A message given up (Design 9.4); `reason`: the short form of notifyFailureShort. */
-      notifyNotDelivered: (channel: 'email' | 'ha', reason: string, subject: string) =>
+      notifyNotDelivered: (channel: 'email' | 'ha' | 'telegram', reason: string, subject: string) =>
         channel === 'email'
           ? `A notification by email couldn’t be delivered: ${reason}. Subject: ${subject}`
-          : `A notification to Home Assistant couldn’t be delivered: ${reason}. Subject: ${subject}`,
+          : channel === 'telegram'
+            ? `A notification over Telegram couldn’t be delivered: ${reason}. Subject: ${subject}`
+            : `A notification to Home Assistant couldn’t be delivered: ${reason}. Subject: ${subject}`,
       backup_started: 'Backup started',
       backup_done: (newBytes: string, files: number, duration: string) =>
         `${newBytes} newly backed up, ${files === 1 ? '1 file' : `${files} files`}, ${duration}`,
@@ -126,8 +128,8 @@ export const logPart: Pick<Texts, 'log'> = {
       signin_expired_google: 'Your Google sign-in has expired. Nothing was backed up. Sign in again under “Settings” › “Destinations” with “Sign in again”.',
       signin_expired_restore_google: (target: string) => `The Google sign-in for ${target} has expired. Nothing was restored. In the app, sign in again under “Settings” › “Destinations” at ${target} with “Sign in again”.`,
       /** Google refuses the app's own access (the client), not the sign-in: in a backup, and in a restore. */
-      gdrive_access_refused: 'Google refuses the app’s access. Nothing was backed up. Under “Settings” › “Destinations” › “Change Google access”, check the client ID and the client secret, and in the Google Cloud Console check that the client still exists and the “Google Drive API” is turned on.',
-      gdrive_access_refused_restore: (target: string) => `Google refuses the app’s access to ${target}. Nothing was restored. In the app under “Settings” › “Destinations” › “Change Google access”, check the client ID and the client secret, and in the Google Cloud Console check that the client still exists and the “Google Drive API” is turned on.`,
+      gdrive_access_refused: 'Google refuses the app’s access. Nothing was backed up. Under “Settings” › “Destinations” › your Google Drive destination › “Change Google access”, check the client ID and the client secret, and in the Google Cloud Console check that the client still exists and the “Google Drive API” is turned on.',
+      gdrive_access_refused_restore: (target: string) => `Google refuses the app’s access to ${target}. Nothing was restored. In the app under “Settings” › “Destinations” › your Google Drive destination › “Change Google access”, check the client ID and the client secret, and in the Google Cloud Console check that the client still exists and the “Google Drive API” is turned on.`,
       host_key_changed_storagebox:
         'The Storage Box now identifies itself with a different key than before. Nothing was backed up. If this is intended, set up the destination again.',
       /** A warning: the USB drive is missing; a run by schedule is caught up, a run by hand is not (`_manual`). */

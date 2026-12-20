@@ -70,6 +70,9 @@ const servers: { name: string; port: number; spec?: string; grep?: RegExp; env?:
   // Its last test opens the app under a name instead of 127.0.0.1, because only then a browser treats the page as it
   // treats the owner's (no HTTPS, so no clipboard); the server has to allow that name.
   { name: 'home-assistant', port: 8474, env: { ALLOWED_HOSTS: 'butler.home.arpa' } },
+  // assistant.spec.ts (20.12.2026): the assistant of the first start with two targets, so with the demo's second target
+  // folder (`ziel-2`).
+  { name: 'assistant', port: 8473, env: { DEMO_SECOND_TARGET: '1' } },
   // aussehen.spec.ts: the pictures of every page and dialog for a human eye, with the demo's second target folder. Only
   // with UB_SHOTS=1: it checks nothing the other specs do not, and it takes minutes.
   // Its demo folder lies below e2e/shots (not committed), not in the temp folder: the pages show the demo's paths, and

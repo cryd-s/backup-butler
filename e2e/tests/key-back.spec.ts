@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { Browser, Locator, Page } from '@playwright/test';
+import { finishAssistant } from './first-start.ts';
 import { errorText, t } from '../../web/src/strings.ts';
 import { keepSettingsOpen } from './settings-open.ts';
 
@@ -94,11 +95,11 @@ test.describe('key-back', () => {
     await page.getByLabel('Passwort wiederholen').fill(PASSWORD);
     await page.getByRole('button', { name: 'Konto anlegen' }).click();
     await page.getByRole('button', { name: t.connect.choiceNew }).click();
-    await expect(page.getByText('Schritt 1 von 3')).toBeVisible();
+    await expect(page.getByText('Schritt 1 von 5')).toBeVisible();
     await page.getByLabel('Backup-Passwort', { exact: true }).fill(BACKUP_PASSWORD);
     await page.getByLabel('Backup-Passwort wiederholen').fill(BACKUP_PASSWORD);
     await page.getByRole('button', { name: 'Weiter' }).click();
-    await expect(page.getByText('Schritt 2 von 3')).toBeVisible();
+    await expect(page.getByText('Schritt 2 von 5')).toBeVisible();
     // 52 characters in 13 groups of 4.
     const shownKey = page.getByText(/^[0-9A-Z]{4}(-[0-9A-Z]{4}){12}$/);
     await expect(shownKey).toBeVisible();
@@ -106,7 +107,7 @@ test.describe('key-back', () => {
     expect(printout.length, 'the key of step 2 has 52 characters and 12 dashes').toBe(64);
     await page.getByLabel('Ich habe den Schlüssel gesichert.').check();
     await page.getByRole('button', { name: 'Weiter' }).click();
-    await expect(page.getByText('Schritt 3 von 3')).toBeVisible();
+    await expect(page.getByText('Schritt 3 von 5')).toBeVisible();
     await page.getByRole('button', { name: 'Ordner wählen' }).click();
     const picker = page.getByRole('dialog', { name: 'Ordner wählen' });
     await picker.getByRole('button', { name: 'ziel', exact: true }).click();
@@ -114,6 +115,7 @@ test.describe('key-back', () => {
     await picker.getByRole('button', { name: 'Diesen Ordner nehmen' }).click();
     await expect(picker).toHaveCount(0);
     await page.getByRole('button', { name: 'Ziel anlegen' }).click();
+    await finishAssistant(page);
     await expect(page.getByRole('heading', { name: 'Noch nichts gesichert' })).toBeVisible({ timeout: 30_000 });
     expect(fileIsPrintout(), 'the file emergency-key holds the key of step 2').toBe(true);
 

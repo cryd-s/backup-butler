@@ -9,6 +9,7 @@ import type {
   Overview,
   Schedule,
   TargetView,
+  TelegramChannelView,
 } from '@api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { UseQueryResult } from '@tanstack/react-query';
@@ -35,7 +36,7 @@ import {
   takeBackTarget,
 } from '../api.ts';
 import { AccessDialog } from '../components/AccessDialog.tsx';
-import { ActionLink } from '../components/ActionLink.tsx';
+import { AddTargetBody, type AddKind } from '../components/AddTargetBody.tsx';
 import { DefaultScheduleDialog } from '../components/DefaultScheduleDialog.tsx';
 import { Dialog } from '../components/Dialog.tsx';
 import { EmergencyKeyView } from '../components/EmergencyKeyView.tsx';
@@ -44,26 +45,22 @@ import { Fold } from '../components/Fold.tsx';
 import { FolderPath } from '../components/FolderPath.tsx';
 import { LANG_NAMES, currentLang } from '../lang.ts';
 import type { Lang } from '../lang.ts';
-import { useGoogleClient } from '../components/GoogleAccess.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { More } from '../components/More.tsx';
 import { SpaceRing, spaceOf } from '../components/SpaceRing.tsx';
 import { Timeline } from '../components/Timeline.tsx';
-import { GoogleDriveTargetForm } from '../components/GoogleDriveTargetForm.tsx';
 import { GoogleSignIn } from '../components/GoogleSignIn.tsx';
 import { KeyPutBackForm } from '../components/KeyPutBackForm.tsx';
 import { KeyRevealForm } from '../components/KeyRevealForm.tsx';
 import { MicrosoftSignIn, oneDriveErrorText } from '../components/MicrosoftSignIn.tsx';
 import { HomeAssistantPart } from '../components/HomeAssistantPart.tsx';
 import { NotifyPart } from '../components/NotifyPart.tsx';
-import { OneDriveTargetForm } from '../components/OneDriveTargetForm.tsx';
-import { RemoteTargetForm } from '../components/RemoteTargetForm.tsx';
 import { StateIcon } from '../components/StateIcon.tsx';
 import type { StateKind } from '../components/StateIcon.tsx';
 import { Switch } from '../components/Switch.tsx';
-import { isHandledKind, KindChoice, kindForms, offeredKinds, TargetForm } from '../components/TargetForm.tsx';
 import { TargetEntriesDialog, hasEntriesToOffer } from '../components/TargetEntriesDialog.tsx';
 import { TargetWhenDialog } from '../components/TargetWhenDialog.tsx';
+import type { WhenPart } from '../components/TargetWhenDialog.tsx';
 import { UploadLimitDialog } from '../components/UploadLimitDialog.tsx';
 import { useLiveRun } from '../events.ts';
 import { formatBytes, formatClock, formatDate, formatDayWord, formatMbit, formatRhythm, formatTimeOfDay } from '../format.ts';
@@ -579,7 +576,9 @@ function TargetRow(props: {
   now: Date;
   /** Asks the targets again (the shared check) and answers the one of this row. */
   onTest(): Promise<TargetView | undefined>;
-  onWhen(): void;
+  /** The window of the schedule, and apart from it the window of the numbers (20.12.2026). */
+  onSchedule(): void;
+  onRetention(): void;
   /** The overall schedule is not loaded yet: „Wann und wie lange" cannot open. */
   whenLocked: boolean;
   onLimit(): void;
@@ -766,30 +765,37 @@ function TargetRow(props: {
           onRemove={props.onRemove}
         />
         <div className="st-details">
-          <Line onChange={props.onWhen} locked={props.whenLocked}>
+          {/* When: the target's schedule, then each kind with a schedule of its own. */}
+          <Line onChange={props.onSchedule} locked={props.whenLocked}>
             {rhythm}
           </Line>
           {KIND_ORDER.map((kind) => {
             const own = target.kinds[kind];
-            if (own.schedule === null && own.retention === null) return null;
-            const retention = own.effectiveRetention;
+            if (own.schedule === null) return null;
             return (
-              <Line key={kind} onChange={props.onWhen} locked={props.whenLocked}>
-                {texts.kindLine(
-                  t.overview.areas[kind],
-                  own.schedule === null ? null : rhythmText(own.effectiveSchedule),
-                  own.retention === null ? null : texts.keeps(retention.daily, retention.weekly, retention.monthly),
-                )}
+              <Line key={kind} onChange={props.onSchedule} locked={props.whenLocked}>
+                {texts.kindSchedule(t.overview.areas[kind], rhythmText(own.effectiveSchedule))}
               </Line>
             );
           })}
+          {/* How long: apart from the schedule, with a button and a window of its own. Needs no overall schedule. */}
+          <Line onChange={props.onRetention}>{texts.keeps(target.retention.daily, target.retention.weekly, target.retention.monthly)}</Line>
+          {KIND_ORDER.map((kind) => {
+            const own = target.kinds[kind];
+            if (own.retention === null) return null;
+            const numbers = own.effectiveRetention;
+            return (
+              <Line key={kind} onChange={props.onRetention}>
+                {texts.kindKeeps(t.overview.areas[kind], numbers.daily, numbers.weekly, numbers.monthly)}
+              </Line>
+            );
+          })}
+          {target.ownRetentionItems.length > 0 && <Line>{texts.ownNumbersHas(target.ownRetentionItems.join(', '))}</Line>}
           {overInternet && (
             <Line onChange={props.onLimit}>
               {target.uploadLimitMbit === null ? texts.noUploadLimit : texts.uploadLimit(formatMbit(target.uploadLimitMbit))}
             </Line>
           )}
-          <Line>{texts.keeps(target.retention.daily, target.retention.weekly, target.retention.monthly)}</Line>
-          {target.ownRetentionItems.length > 0 && <Line>{texts.ownNumbersHas(target.ownRetentionItems.join(', '))}</Line>}
           <Line>{spaceText(target, usedText)}</Line>
           <Line onChange={props.onEntries}>{target.usedBy.length > 0 ? texts.usedBy(target.usedBy.join(', ')) : texts.usedByNone}</Line>
           {target.olderStatesOf.length > 0 && <Line>{texts.olderStatesOf(target.olderStatesOf.join(', '))}</Line>}
@@ -868,6 +874,13 @@ function TargetRow(props: {
                 {texts.reSignIn}
               </button>
             )}
+            {/* Google Drive's access lives on a page of its own (T6). The way there stands at the target that uses
+                it, not as a button of its own beside „Ziel hinzufügen“ (asked for on 20.12.2026). */}
+            {target.kind === 'gdrive' && (
+              <Link className="sb-btn sb-btn-quiet" to="/einstellungen/google">
+                {t.settings.googleEntry.change}
+              </Link>
+            )}
           </div>
           {overInternet && (
             // Always there, so a screen reader announces the result when it appears. A sentence about a state the row
@@ -897,7 +910,7 @@ function TargetList(props: {
   onPercentSaved(id: string, percent: CheckPercent): void;
   onTakeBack(target: TargetView): void;
   onTest(id: string): Promise<TargetView | undefined>;
-  onWhen(target: TargetView): void;
+  onWhen(target: TargetView, part: WhenPart): void;
   whenLocked: boolean;
   onLimit(target: TargetView): void;
   onPrune(target: TargetView): void;
@@ -929,7 +942,8 @@ function TargetList(props: {
           onTakeBack={() => props.onTakeBack(target)}
           now={now}
           onTest={() => props.onTest(target.id)}
-          onWhen={() => props.onWhen(target)}
+          onSchedule={() => props.onWhen(target, 'schedule')}
+          onRetention={() => props.onWhen(target, 'retention')}
           whenLocked={props.whenLocked}
           onLimit={() => props.onLimit(target)}
           onPrune={() => props.onPrune(target)}
@@ -1541,95 +1555,6 @@ function ReSignInDialog(props: { target: TargetView; onClose(): void; onUpdated(
   return props.target.kind === 'gdrive' ? <GoogleReSignInDialog {...props} /> : <MicrosoftReSignInDialog {...props} />;
 }
 
-/** What kind of target „Ziel hinzufügen" makes. */
-type AddKind = keyof typeof t.settings.targets.addKinds;
-
-/** The content of the dialog „Ziel hinzufügen": the kind first, then its form, which starts afresh with each kind. */
-function AddTargetBody(props: {
-  targets: TargetView[];
-  /** The rhythm of the overall schedule, once known; the sentence about the defaults waits for it. */
-  rhythm: string | null;
-  onAdded(target: TargetView): void;
-  onDone(): void;
-  /** The target is being made: the kind cannot be switched. */
-  busy: boolean;
-  onBusy(busy: boolean): void;
-  /** The kind chosen when the dialog opens (the state addTarget, T5.3); a kind that is not offered falls back to the first. */
-  initialKind?: AddKind;
-}) {
-  const texts = t.settings.targets;
-  /** The kinds whose form is offered (TargetForm.tsx), in their order. */
-  const [addKinds] = useState<readonly AddKind[]>(offeredKinds);
-  const [kind, setKind] = useState<AddKind>(() =>
-    props.initialKind !== undefined && addKinds.includes(props.initialKind) ? props.initialKind : 'local',
-  );
-  /** The dialog is still the one the form was made in: a late answer closes no dialog opened since. */
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  const note = props.rhythm === null ? undefined : texts.newTargetDefaults(props.rhythm);
-  /** The form of a kind with a handler (USB-Platte, NAS oder PC, S3), from the file of its form. */
-  const KindForm = isHandledKind(kind) ? kindForms()[kind].Form : null;
-  return (
-    <>
-      <KindChoice kinds={addKinds} kind={kind} busy={props.busy} onChange={setKind} />
-      {kind === 'local' ? (
-        <TargetForm
-          key="local"
-          submitLabel={texts.addSubmit}
-          note={note}
-          onBusy={props.onBusy}
-          onAdded={(target) => {
-            props.onAdded(target);
-            if (mounted.current) props.onDone();
-          }}
-        />
-      ) : kind === 'onedrive' ? (
-        <OneDriveTargetForm
-          key="onedrive"
-          targets={props.targets}
-          note={note}
-          onAdded={props.onAdded}
-          onDone={props.onDone}
-          onBusy={props.onBusy}
-        />
-      ) : kind === 'gdrive' ? (
-        <GoogleDriveTargetForm
-          key="gdrive"
-          targets={props.targets}
-          note={note}
-          onAdded={props.onAdded}
-          onDone={props.onDone}
-          onBusy={props.onBusy}
-        />
-      ) : kind === 'storagebox' || kind === 'sftp' ? (
-        <RemoteTargetForm
-          key={kind}
-          kind={kind}
-          targets={props.targets}
-          note={note}
-          onAdded={props.onAdded}
-          onDone={props.onDone}
-          onBusy={props.onBusy}
-        />
-      ) : KindForm === null ? null : (
-        <KindForm
-          key={kind}
-          targets={props.targets}
-          note={note}
-          onAdded={props.onAdded}
-          onDone={props.onDone}
-          onBusy={props.onBusy}
-        />
-      )}
-    </>
-  );
-}
-
 /** The line above the targets: the overall schedule and the button that changes it. */
 function OverallLine(props: { query: UseQueryResult<{ schedule: Schedule | null }>; onChange(): void }) {
   const texts = t.settings.targets;
@@ -1794,7 +1719,10 @@ function CatchUp(props: { query: UseQueryResult<GeneralSettings> }) {
   );
 }
 
-/** One cell of the table „Zeitplan je Art“ (T5.4): „nicht“, or a button that opens „wann und wie lange“ of the target. */
+/**
+ * One cell of the table „Zeitplan je Art“ (T5.4): „nicht“, or a button that opens „wann und wie lange“ of the target. The
+ * button shows the kind's own times, or, where it has none, the target by name and the target's times.
+ */
 function KindCell(props: { target: TargetView; kind: AreaKind; onWhen(): void; locked: boolean }) {
   const { target, kind } = props;
   const texts = t.settings.table;
@@ -1816,14 +1744,20 @@ function KindCell(props: { target: TargetView; kind: AreaKind; onWhen(): void; l
   }
   // Unreadable, whether its own plan or the one of the target it follows (M2): the same sign and words.
   const unreadable = own.effectiveSchedule === null;
-  const text = unreadable ? rhythmText(null) : own.schedule === null ? texts.likeTarget : rhythmText(own.effectiveSchedule);
+  const times = rhythmText(own.effectiveSchedule);
+  // Without times of its own the kind runs at the target's: the target by name and those times, not „wie das Ziel“
+  // (which target, and when, was what the owner missed there).
+  const follows = own.schedule === null && !unreadable;
+  const text = follows ? texts.likeTarget(target.name, times) : times;
+  // Read out, the cell's name says the target already.
+  const spoken = follows ? texts.likeTargetSpoken(times) : times;
   return (
     <td role="cell">
       {label}
       <button
         type="button"
         className={`sb-btn sb-btn-text st-cell st-cell-${kind}`}
-        aria-label={texts.cell(area, target.name, text)}
+        aria-label={texts.cell(area, target.name, spoken)}
         aria-disabled={props.locked ? true : undefined}
         onClick={props.locked ? undefined : props.onWhen}
       >
@@ -1890,7 +1824,6 @@ function TargetsPart(props: {
   const { query, targets, parts } = props;
   const overallQuery = useQuery({ queryKey: ['settings', 'schedule'], queryFn: getDefaultSchedule });
   const generalQuery = useQuery({ queryKey: ['settings', 'general'], queryFn: getGeneralSettings });
-  const googleClient = useGoogleClient();
   const location = useLocation();
   const navigate = useNavigate();
   /** The kind „Ziel hinzufügen“ opens with, when another page asked for it (the state addTarget). */
@@ -1900,7 +1833,7 @@ function TargetsPart(props: {
   const [addBusy, setAddBusy] = useState(false);
   const [removing, setRemoving] = useState<TargetView | null>(null);
   const [pruning, setPruning] = useState<TargetView | null>(null);
-  const [changingWhen, setChangingWhen] = useState<TargetView | null>(null);
+  const [changingWhen, setChangingWhen] = useState<{ target: TargetView; part: WhenPart } | null>(null);
   const [changingLimit, setChangingLimit] = useState<TargetView | null>(null);
   const [changingOverall, setChangingOverall] = useState(false);
   const [showingKey, setShowingKey] = useState<TargetView | null>(null);
@@ -2029,8 +1962,9 @@ function TargetsPart(props: {
   }
 
   const overall = overallQuery.data === undefined ? undefined : overallQuery.data.schedule;
-  const openWhen = (target: TargetView): void => {
-    if (overall !== undefined) setChangingWhen(target);
+  /** The window of the schedule names the overall schedule and waits for it; the window of the numbers needs none. */
+  const openWhen = (target: TargetView, part: WhenPart): void => {
+    if (part === 'retention' || overall !== undefined) setChangingWhen({ target, part });
   };
 
   let content: ReactNode;
@@ -2040,7 +1974,7 @@ function TargetsPart(props: {
         <p className="st-note">{texts.empty}</p>
       ) : (
         <>
-          <KindTable targets={inShownOrder(targets)} onWhen={openWhen} locked={overall === undefined} />
+          <KindTable targets={inShownOrder(targets)} onWhen={(target) => openWhen(target, 'schedule')} locked={overall === undefined} />
           <TargetList
             parts={parts}
             targets={targets}
@@ -2107,19 +2041,6 @@ function TargetsPart(props: {
     scheduleLine = t.common.loading;
   }
 
-  // Google Drive's access lives on a page of its own (T6); here only the way there and what is stored (T5.4).
-  const clientId = googleClient.data?.clientId;
-  // What is stored; while it loads that it loads, and a failure in its own words (M6).
-  let googleStatus: string;
-  if (clientId !== undefined) {
-    googleStatus = clientId === null ? t.googleAccess.none : t.googleAccess.current(clientId);
-  } else if (googleClient.isError) {
-    const failure = failureOf(googleClient.error);
-    googleStatus = errorText(failure.code, failure.retryAfterSeconds);
-  } else {
-    googleStatus = t.common.loading;
-  }
-
   return (
     <>
       <Fold
@@ -2147,16 +2068,7 @@ function TargetsPart(props: {
             <Icon name="plus" />
             {texts.add}
           </button>
-          {/* While the access loads no link yet: its words depend on it. A failed query keeps the way open (M6). */}
-          {(clientId !== undefined || googleClient.isError) && (
-            <ActionLink to="/einstellungen/google" icon="cloud">
-              {typeof clientId === 'string' ? t.settings.googleEntry.change : t.settings.googleEntry.connect}
-            </ActionLink>
-          )}
         </div>
-        <p className="st-note" role="status">
-          {googleStatus}
-        </p>
       </Fold>
       <Fold
         id="zeitplan"
@@ -2209,11 +2121,12 @@ function TargetsPart(props: {
           onClose={() => setChoosingEntries(null)}
         />
       )}
-      {changingWhen !== null && overall !== undefined && (
+      {changingWhen !== null && (changingWhen.part === 'retention' || overall !== undefined) && (
         <TargetWhenDialog
-          key={changingWhen.id}
-          target={changingWhen}
-          overall={overall}
+          key={`${changingWhen.target.id}-${changingWhen.part}`}
+          part={changingWhen.part}
+          target={changingWhen.target}
+          overall={overall ?? null}
           onSaved={reload}
           onClose={() => setChangingWhen(null)}
         />
@@ -2275,7 +2188,9 @@ function TargetsPart(props: {
 }
 
 /** The channel of the notifications in the line of its band (P14): not set up, not arriving, on or off. */
-function channelWord(view: EmailChannelView | HaChannelView | null, words: { on: string; off: string; none: string; failing: string }): string {
+function channelWord(
+  view: EmailChannelView | HaChannelView | TelegramChannelView | null, words: { on: string; off: string; none: string; failing: string },
+): string {
   if (view === null) return words.none;
   if (view.failingSince !== null) return words.failing;
   return view.enabled ? words.on : words.off;
@@ -2378,12 +2293,14 @@ export function Settings(props: { reloadPage?: () => void } = {}) {
   let notifyLine: string;
   let notifyAttention: 'error' | null = null;
   if (notifyQuery.data !== undefined) {
-    const { email, ha } = notifyQuery.data;
+    const { email, ha, telegram } = notifyQuery.data;
+    // Telegram is named once it is set up: who does not use it reads the line as before.
+    const telegramWord = telegram == null ? '' : ` · ${channelWord(telegram, bands.channel.telegram)}`;
     notifyLine =
-      email === null && ha === null
+      email === null && ha === null && telegram == null
         ? bands.notifyNone
-        : `${channelWord(email, bands.channel.email)} · ${channelWord(ha, bands.channel.ha)}`;
-    if (email?.failingSince != null || ha?.failingSince != null) notifyAttention = 'error';
+        : `${channelWord(email, bands.channel.email)} · ${channelWord(ha, bands.channel.ha)}${telegramWord}`;
+    if (email?.failingSince != null || ha?.failingSince != null || telegram?.failingSince != null) notifyAttention = 'error';
   } else if (notifyQuery.isError) {
     notifyLine = bands.notifyError;
     notifyAttention = 'error';

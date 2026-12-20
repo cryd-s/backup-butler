@@ -289,6 +289,27 @@ describe('TargetForm', () => {
     expect(addTarget).toHaveBeenCalledTimes(1);
   });
 
+  // Setting up the encryption takes several seconds even on a fast machine: the wait is named, not only shown.
+  it('says while the target is set up why that takes a while, and no longer afterwards', async () => {
+    const HINT = 'Das dauert meist weniger als eine Minute. Die App richtet gerade die Verschlüsselung für dieses Ziel ein.';
+    let finish: (target: TargetView) => void = () => undefined;
+    vi.mocked(addTarget).mockReturnValue(
+      new Promise<TargetView>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const onAdded = vi.fn();
+    render(<TargetForm onAdded={onAdded} submitLabel="Ziel anlegen" />);
+    await chooseZiel();
+    expect(screen.queryByText(HINT)).not.toBeInTheDocument();
+    await submit();
+    // Read out by a screen reader when it appears.
+    expect(screen.getByText(HINT)).toHaveAttribute('role', 'status');
+    finish(added);
+    await waitFor(() => expect(onAdded).toHaveBeenCalledWith(added));
+    await waitFor(() => expect(screen.queryByText(HINT)).not.toBeInTheDocument());
+  });
+
   it('stays busy until the caller has taken the new target, and locked after that', async () => {
     let done: () => void = () => undefined;
     const onAdded = vi.fn(

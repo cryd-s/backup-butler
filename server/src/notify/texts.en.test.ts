@@ -103,6 +103,7 @@ function allEnglish(): string[] {
       reason('upload_stalled', { itemId: 'i', item: 'I', targetId: 't', target: 'T', days, copy: true, vm: true }),
       reason('upload_stalled', { itemId: 'i', item: 'I', targetId: 't', target: 'T', days, copy: true, vm: false }),
       reason('notify_failing', { channel: 'email', days }), reason('notify_failing', { channel: 'ha', days }),
+      reason('notify_failing', { channel: 'telegram', days }),
       reason('check_failed', { targetId: 't', target: 'T', days }), reason('prune_failing', { targetId: 't', target: 'T', days }),
       reason('app_settings_failing', { targetId: 't', target: 'T', days }), reason('check_overdue', { targetId: 't', target: 'T', days }),
     ]),
@@ -149,7 +150,7 @@ function allEnglish(): string[] {
   }
   lines.push(x.event.restoreFailed('today', '03:00'), x.event.deleteFailed('today', '03:00'), x.event.interrupted('today', '03:00'),
     x.subject.interrupted('today', '03:00'), x.subject.done('First'));
-  for (const kind of ['email', 'ha'] as const) lines.push(x.test.intro(kind));
+  for (const kind of ['email', 'ha', 'telegram'] as const) lines.push(x.test.intro(kind));
   lines.push(x.test.choices([]), x.test.choices(['onErrors']), x.test.choices(['onErrors', 'onWarnings', 'afterRuns', 'weekly']));
   lines.push(x.weekly.period('14 Dec', null), x.weekly.period('14 Dec', 'today'), x.weekly.period('14 Dec', 'yesterday'));
   lines.push(

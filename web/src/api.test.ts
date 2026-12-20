@@ -70,6 +70,9 @@ import {
   setNotifyChoices,
   testEmailChannel,
   testHaChannel,
+  findTelegramChats,
+  saveTelegramChannel,
+  testTelegramChannel,
   ackOtherWriter,
   checkTargetNow,
   closeConnectHint,
@@ -837,6 +840,37 @@ describe('the calls of the notifications', () => {
     fetchMock.mockImplementation(async () => noContent());
     await removeNotifyChannel('email');
     expect(sent()).toMatchObject({ url: '/api/notify/email', method: 'DELETE', body: undefined });
+  });
+
+  it('calls the three routes of Telegram; a test of the stored values has no body, and the token goes in the body only', async () => {
+    // An obviously made-up token.
+    const telegram = { chatId: '4711', chatLabel: 'Testchat', token: '1:erfundenes-test-token' };
+    fetchMock.mockImplementation(async () => json({}));
+    await saveTelegramChannel(telegram);
+    expect(sent()).toMatchObject({ url: '/api/notify/telegram', method: 'PUT', body: telegram });
+    expect(sent().headers['x-ub-request']).toBe('1');
+    fetchMock.mockClear();
+    await testTelegramChannel(telegram);
+    expect(sent()).toMatchObject({ url: '/api/notify/telegram/test', method: 'POST', body: telegram });
+    fetchMock.mockClear();
+    await testTelegramChannel();
+    expect(sent()).toMatchObject({ url: '/api/notify/telegram/test', method: 'POST', body: undefined });
+    expect(sent().headers['content-type']).toBeUndefined();
+    fetchMock.mockClear();
+    await findTelegramChats({ token: telegram.token });
+    expect(sent()).toMatchObject({ url: '/api/notify/telegram/chats', method: 'POST', body: { token: telegram.token } });
+    expect(sent().url).not.toContain(telegram.token);
+    fetchMock.mockClear();
+    // Without a typed token the server takes the stored one: an empty object, so the route gets a body it can read.
+    await findTelegramChats({});
+    expect(sent()).toMatchObject({ url: '/api/notify/telegram/chats', method: 'POST', body: {} });
+    fetchMock.mockClear();
+    await setNotifyChoices('telegram', { weekly: true });
+    expect(sent()).toMatchObject({ url: '/api/notify/telegram', method: 'PATCH', body: { weekly: true } });
+    fetchMock.mockClear();
+    fetchMock.mockImplementation(async () => noContent());
+    await removeNotifyChannel('telegram');
+    expect(sent()).toMatchObject({ url: '/api/notify/telegram', method: 'DELETE', body: undefined });
   });
 
   it('turns a refused save into an ApiFailure with the code and the field', async () => {

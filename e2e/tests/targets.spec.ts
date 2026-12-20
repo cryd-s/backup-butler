@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import net from 'node:net';
 import { expect, test } from '@playwright/test';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
+import { finishAssistant } from './first-start.ts';
 import { startFakeGoogle, TEST_CLIENT } from '../../server/src/rclone/test-google.test-helper.ts';
 import { testSftp } from '../../server/src/rclone/test-sftp.ts';
 import { SFTP_BACKED_UP_WITH_LIMIT } from './log-lines.ts';
@@ -62,17 +63,18 @@ async function setUp(page: Page): Promise<void> {
   await page.getByLabel('Passwort wiederholen').fill('langes-passwort-1');
   await page.getByRole('button', { name: 'Konto anlegen' }).click();
   await page.getByRole('button', { name: 'Neu einrichten' }).click();
-  await expect(page.getByText('Schritt 1 von 3')).toBeVisible();
+  await expect(page.getByText('Schritt 1 von 5')).toBeVisible();
   await page.getByLabel('Backup-Passwort', { exact: true }).fill('anderes-passwort-2');
   await page.getByLabel('Backup-Passwort wiederholen').fill('anderes-passwort-2');
   await page.getByRole('button', { name: 'Weiter' }).click();
-  await expect(page.getByText('Schritt 2 von 3')).toBeVisible();
+  await expect(page.getByText('Schritt 2 von 5')).toBeVisible();
   await page.getByLabel('Ich habe den Schlüssel gesichert.').check();
   await page.getByRole('button', { name: 'Weiter' }).click();
-  await expect(page.getByText('Schritt 3 von 3')).toBeVisible();
+  await expect(page.getByText('Schritt 3 von 5')).toBeVisible();
   await page.getByRole('button', { name: 'Ordner wählen' }).click();
   await takeNewFolder(page, 'unraid-backup');
   await page.getByRole('button', { name: 'Ziel anlegen' }).click();
+  await finishAssistant(page);
   await expect(page.getByRole('heading', { name: 'Noch nichts gesichert' })).toBeVisible({ timeout: 30_000 });
 }
 
@@ -126,12 +128,12 @@ test('targets, part 1: a second local target with a rhythm of its own, one folde
   // test. „Das erste Mal" is today, or tomorrow when the time lies past midnight (dayWord, asked at each check).
   const due = new Date(Date.now() + 2 * 3_600_000);
   const clock = `${pad(due.getHours())}:${pad(due.getMinutes())}`;
-  // „Wann und wie lange": the first „ändern" of its block.
+  // The window of the schedule: the first „ändern" of its block.
   await second.getByRole('button', { name: 'ändern' }).first().click();
-  const when = page.getByRole('dialog', { name: 'Zweite Platte: wann und wie lange' });
+  const when = page.getByRole('dialog', { name: 'Zweite Platte: Zeitplan' });
   await expect(when.getByRole('radio', { name: 'Wie der Gesamtzeitplan: nur von Hand' })).toBeChecked();
-  // The window now holds the target's own parts and one for each kind (Ordner, Docker, VMs), each with an „Eigener“: the target's is the group „Zeitplan“.
-  await when.getByRole('radiogroup', { name: 'Zeitplan', exact: true }).getByRole('radio', { name: 'Eigener', exact: true }).check();
+  // The window holds the target's own part and one for each kind (Ordner, Docker, VMs), each with an „Eigener“: the target's is the group „Für das ganze Ziel“.
+  await when.getByRole('radiogroup', { name: 'Für das ganze Ziel', exact: true }).getByRole('radio', { name: 'Eigener', exact: true }).check();
   await when.getByRole('radio', { name: 'Alle paar Tage' }).check();
   await when.getByLabel('Anzahl der Tage').fill('2');
   await when.getByLabel('Uhrzeit', { exact: true }).fill(clock);
@@ -140,7 +142,7 @@ test('targets, part 1: a second local target with a rhythm of its own, one folde
   await when.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(when).toHaveCount(0, { timeout: 30_000 });
   // The list asks the backup program for every target again; with the real one that takes a few seconds.
-  await expect(second).toContainText(`eigener: alle 2 Tage um ${clock}`, { timeout: 30_000 });
+  await expect(second).toContainText(`Zeitplan: alle 2 Tage um ${clock}`, { timeout: 30_000 });
   await expect(first).toContainText('wie Gesamtzeitplan: nur von Hand');
 
   // 4. One folder in both targets, ticked under „Sichern in".
@@ -474,10 +476,11 @@ test('targets, part 4: Google Drive: the steps and the form ask for the Google c
   // 1. Account, backup password, key and the first target „Lokale Platte".
   await setUp(page);
 
-  // 2. The settings: the band „Ziele" says there is no Google access yet; „Ziel hinzufügen", Google Drive.
+  // 2. The settings: the band „Ziele" has no button of its own for Google (20.12.2026); „Ziel hinzufügen", Google Drive.
   await page.getByRole('link', { name: 'Einstellungen' }).click();
   await expect(page.getByRole('heading', { name: 'Gesamtzeitplan' })).toBeVisible();
-  await expect(page.getByText('Noch kein Google-Zugang eingetragen.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Google Drive verbinden' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Google-Zugang ändern' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Ziel hinzufügen' }).click();
   const adding = page.getByRole('dialog', { name: 'Ziel hinzufügen' });
   await adding.getByRole('radio', { name: 'Google Drive', exact: true }).check();
@@ -513,17 +516,18 @@ test('targets, part 4: Google Drive: the steps and the form ask for the Google c
   expect(clientSaves).toEqual([400]);
   await shots(page, 'dialog-google-zugang');
 
-  // 5. Closing the dialog stores nothing: the part still says there is no client.
+  // 5. Closing the dialog stores nothing: the page of the access names no client.
   await adding.getByRole('button', { name: 'Schließen', exact: true }).click();
   await expect(adding).toHaveCount(0);
-  await expect(page.getByText('Noch kein Google-Zugang eingetragen.')).toBeVisible();
 
   // 6. The file from Google: it fills the access, nothing is typed; „Speichern“ asks the stand-in for Google, which
   // knows this client; the next step is named, and the client secret stands nowhere in the page.
-  // The way to the access is a page of its own now: the link from the settings, then station 4 of its track.
-  await page.getByRole('link', { name: 'Google Drive verbinden' }).click();
+  // The way to the access is a page of its own: without a target in Google Drive no card links to it yet, so by its
+  // address; then station 4 of its track.
+  await page.goto('/einstellungen/google');
   const access = page.getByRole('region', { name: 'Google-Zugang' });
   await expect(access.getByRole('list', { name: 'Die vier Schritte' }).getByRole('button')).toHaveCount(4);
+  await expect(access.getByText('Eingetragen:', { exact: false })).toHaveCount(0);
   await access.getByRole('button', { name: '4. Datei wählen', exact: true }).click();
   await expect(access.getByRole('heading', { name: 'Die Datei von Google hier wählen' })).toBeVisible();
   await access.getByLabel('Datei von Google wählen').setInputFiles({

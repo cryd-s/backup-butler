@@ -330,4 +330,29 @@ export const MIGRATIONS: readonly string[] = [
     at text not null                          -- ISO-Zeit des Schreibens
   ) strict;
   `,
+  // Benachrichtigungen über Telegram: a third kind of channel. SQLite cannot change a check rule, so notify_channels is
+  // built anew with the kind 'telegram' and every column as before (as stopped_units was for the VMs); both channels of
+  // before are carried over with their choices, their settings and their state. Nothing refers to this table, and
+  // notify_told and notify_outbox name a channel without a rule of their own. The bot token is not here: it is a file
+  // of NotifySecrets, like the two other secrets.
+  `
+  create table notify_channels_new (
+    kind text primary key check (kind in ('email', 'ha', 'telegram')),
+    enabled integer not null default 0,
+    on_errors integer not null default 1,
+    on_warnings integer not null default 1,
+    after_runs integer not null default 0,
+    weekly integer not null default 0,
+    settings text not null default '{}',   -- JSON ohne Geheimnis
+    pinned_cert text,                       -- SHA-256 des Zertifikats, Hex mit Doppelpunkten, oder null (Telegram: immer null)
+    last_ok_at text, failing_since text, last_failure text,
+    updated_at text not null
+  ) strict;
+  insert into notify_channels_new (kind, enabled, on_errors, on_warnings, after_runs, weekly, settings, pinned_cert,
+      last_ok_at, failing_since, last_failure, updated_at)
+    select kind, enabled, on_errors, on_warnings, after_runs, weekly, settings, pinned_cert,
+      last_ok_at, failing_since, last_failure, updated_at from notify_channels order by rowid;
+  drop table notify_channels;
+  alter table notify_channels_new rename to notify_channels;
+  `,
 ];

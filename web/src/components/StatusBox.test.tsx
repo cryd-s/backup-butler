@@ -159,6 +159,8 @@ describe('reasonText: every reason of the server says its sentence', () => {
       'Benachrichtigungen per E-Mail kommen seit 2 Tagen nicht an. Unter „Einstellungen“ › „Benachrichtigungen“ steht, woran es liegt.'],
     ['notify_failing', reasonOf({ code: 'notify_failing', channel: 'ha', days: 1 }),
       'Benachrichtigungen an Home Assistant kommen seit gestern nicht an. Unter „Einstellungen“ › „Benachrichtigungen“ steht, woran es liegt.'],
+    ['notify_failing', reasonOf({ code: 'notify_failing', channel: 'telegram', days: 3 }),
+      'Benachrichtigungen über Telegram kommen seit 3 Tagen nicht an. Unter „Einstellungen“ › „Benachrichtigungen“ steht, woran es liegt.'],
     ['no_target', reasonOf({ code: 'no_target', item: 'Fotos' }),
       'Fotos ist eingeschaltet, hat aber kein Ziel angehakt. Öffne Fotos und wähle „Wohin und wie lange“.'],
     ['nothing_on', reasonOf({ code: 'nothing_on' }), 'Kein Ordner, kein Container und keine VM ist zum Sichern eingeschaltet.'],

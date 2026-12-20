@@ -30,6 +30,7 @@ const ACCOUNT_PASSWORD = 'langes-passwort-1';
 const NEW_ROUTES = [
   ['POST', '/api/setup/backup-password'],
   ['POST', '/api/setup/emergency-key/confirm'],
+  ['POST', '/api/setup/assistant/done'],
   ['POST', '/api/secrets/emergency-key'],
   ['GET', '/api/targets'],
   ['POST', '/api/targets'],
@@ -222,6 +223,66 @@ describe('emergency key confirmation', () => {
     expect(t.settings.get('emergency_key_confirmed')).not.toBeNull();
 
     expect((await post(app, '/api/setup/emergency-key/confirm', undefined, cookie)).statusCode).toBe(204);
+  });
+});
+
+// The assistant of the first start (20.12.2026): destinations, what goes where, the schedule of each destination.
+describe('the setup assistant', () => {
+  const confirm = () => post(app, '/api/setup/emergency-key/confirm', {}, cookie);
+  const done = () => post(app, '/api/setup/assistant/done', {}, cookie);
+
+  it('is open from the confirmed key on, also after the first destination, until its route closes it', async () => {
+    expect(await state()).toMatchObject({ assistantOpen: false });
+    await setBackupPassword();
+    expect(await state()).toMatchObject({ assistantOpen: false });
+    expect((await confirm()).statusCode).toBe(204);
+    expect(await state()).toMatchObject({ assistantOpen: true, firstTargetAdded: false });
+    // Only a signed-in person learns of it.
+    expect(await state(false)).toMatchObject({ assistantOpen: false });
+
+    t.targets.add({ name: 'Platte', kind: 'local', location: `${t.dataRoot}/ziel`, repoId: 'p'.repeat(64) });
+    t.settings.set('first_target_added', '1');
+    expect(await state()).toMatchObject({ assistantOpen: true, firstTargetAdded: true });
+
+    const res = await done();
+    expect(res.statusCode).toBe(204);
+    expect(res.body).toBe('');
+    expect(await state()).toMatchObject({ assistantOpen: false, firstTargetAdded: true });
+    // Closing what is closed is no error.
+    expect((await done()).statusCode).toBe(204);
+    expect(await state()).toMatchObject({ assistantOpen: false });
+  });
+
+  it('a second confirmation of the key does not open it again', async () => {
+    await setBackupPassword();
+    await confirm();
+    await done();
+    expect((await confirm()).statusCode).toBe(204);
+    expect(await state()).toMatchObject({ assistantOpen: false, emergencyKeyConfirmed: true });
+  });
+
+  it('never opens for an installation that has a destination already', async () => {
+    // As an installation set up before the assistant existed: key confirmed, a destination, no marker.
+    await setBackupPassword();
+    t.settings.set('emergency_key_confirmed', '1');
+    t.targets.add({ name: 'Platte', kind: 'local', location: `${t.dataRoot}/ziel`, repoId: 'p'.repeat(64) });
+    t.settings.set('first_target_added', '1');
+    expect(await state()).toMatchObject({ assistantOpen: false });
+    await confirm();
+    expect(await state()).toMatchObject({ assistantOpen: false });
+  });
+
+  it('does not open when the key is confirmed while a destination exists', async () => {
+    await setBackupPassword();
+    t.targets.add({ name: 'Platte', kind: 'local', location: `${t.dataRoot}/ziel`, repoId: 'p'.repeat(64) });
+    await confirm();
+    expect(await state()).toMatchObject({ assistantOpen: false, emergencyKeyConfirmed: true });
+  });
+
+  it('closing it before it was ever open changes nothing', async () => {
+    expect((await done()).statusCode).toBe(204);
+    expect(await state()).toMatchObject({ assistantOpen: false, emergencyKeyConfirmed: false });
+    expect(t.settings.get('setup_assistant_open')).toBeNull();
   });
 });
 

@@ -106,6 +106,7 @@ export function reasonText(reason: StatusReason, now: Date = new Date()): string
     case 'vm_paused':
       return texts.vmPaused(reason.name);
     case 'notify_failing':
+      if (reason.channel === 'telegram') return texts.notifyFailingTelegram(reason.days);
       return reason.channel === 'email' ? texts.notifyFailingEmail(reason.days) : texts.notifyFailingHa(reason.days);
     case 'no_target':
       return texts.noTargetItem(reason.item);

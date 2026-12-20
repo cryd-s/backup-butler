@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { finishAssistant } from './first-start.ts';
 
 /** Both widths of the click-through: the wide layout, then the narrow one, then back. */
 async function shots(page: Page, name: string): Promise<void> {
@@ -28,14 +29,14 @@ test('schedule and retention: a daily schedule, a scheduled run that removes the
   await page.getByLabel('Passwort wiederholen').fill('langes-passwort-1');
   await page.getByRole('button', { name: 'Konto anlegen' }).click();
   await page.getByRole('button', { name: 'Neu einrichten' }).click();
-  await expect(page.getByText('Schritt 1 von 3')).toBeVisible();
+  await expect(page.getByText('Schritt 1 von 5')).toBeVisible();
   await page.getByLabel('Backup-Passwort', { exact: true }).fill('anderes-passwort-2');
   await page.getByLabel('Backup-Passwort wiederholen').fill('anderes-passwort-2');
   await page.getByRole('button', { name: 'Weiter' }).click();
-  await expect(page.getByText('Schritt 2 von 3')).toBeVisible();
+  await expect(page.getByText('Schritt 2 von 5')).toBeVisible();
   await page.getByLabel('Ich habe den Schlüssel gesichert.').check();
   await page.getByRole('button', { name: 'Weiter' }).click();
-  await expect(page.getByText('Schritt 3 von 3')).toBeVisible();
+  await expect(page.getByText('Schritt 3 von 5')).toBeVisible();
   await page.getByRole('button', { name: 'Ordner wählen' }).click();
   const picker = page.getByRole('dialog', { name: 'Ordner wählen' });
   await picker.getByRole('button', { name: 'user', exact: true }).click();
@@ -47,6 +48,7 @@ test('schedule and retention: a daily schedule, a scheduled run that removes the
   await picker.getByRole('button', { name: 'Diesen Ordner nehmen' }).click();
   await expect(picker).toHaveCount(0);
   await page.getByRole('button', { name: 'Ziel anlegen' }).click();
+  await finishAssistant(page);
   await expect(page.getByRole('heading', { name: 'Noch nichts gesichert' })).toBeVisible({ timeout: 30_000 });
 
   const folders = page.locator('section', { has: page.getByRole('button', { name: 'Ordner hinzufügen' }) });
@@ -75,12 +77,13 @@ test('schedule and retention: a daily schedule, a scheduled run that removes the
   // few seconds. Only the fresh list names the folder, and only then the dialog knows that a folder follows the target's
   // numbers: wait for it, or the save below asks or does not ask by chance.
   await expect(setTarget).toContainText('Genutzt von: Dokumente', { timeout: 30_000 });
-  await setTarget.getByRole('button', { name: 'ändern' }).first().click();
-  const dialog = page.getByRole('dialog', { name: 'Lokale Platte: wann und wie lange' });
-  await expect(dialog.getByRole('heading', { name: 'Zeitplan', exact: true })).toBeVisible();
-  await expect(dialog.getByRole('heading', { name: 'Aufbewahrung', exact: true })).toBeVisible();
   // The target follows the overall schedule, by hand so far; the head of the overview shows below that it follows its time.
-  await expect(dialog.getByRole('radio', { name: 'Wie der Gesamtzeitplan: nur von Hand' })).toBeChecked();
+  await expect(setTarget).toContainText('Zeitplan wie Gesamtzeitplan: nur von Hand');
+  // The numbers have a line and a window of their own, apart from the schedule (20.12.2026).
+  await setTarget.locator('.st-line', { hasText: 'Aufbewahrung:' }).getByRole('button', { name: 'ändern' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Lokale Platte: Aufbewahrung' });
+  await expect(dialog.getByRole('heading', { name: 'Für das ganze Ziel', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('radio', { name: /^Wie der Gesamtzeitplan/ })).toHaveCount(0);
   // The defaults of the retention are 7, 4 and 12.
   await expect(dialog.getByLabel('Tägliche Stände')).toHaveValue('7');
   await expect(dialog.getByLabel('Wöchentliche Stände')).toHaveValue('4');
@@ -95,7 +98,7 @@ test('schedule and retention: a daily schedule, a scheduled run that removes the
   await dialog.getByRole('button', { name: 'Ja, speichern' }).click();
   await expect(dialog).toHaveCount(0);
   // The list asks the backup program for every target again; with the real one that takes a few seconds.
-  await expect(setTarget).toContainText('behält 0 tägliche, 0 wöchentliche, 1 monatliche Stände', { timeout: 30_000 });
+  await expect(setTarget).toContainText('Aufbewahrung: 0 tägliche, 0 wöchentliche, 1 monatliche Stände', { timeout: 30_000 });
 
   const due = new Date(Math.ceil((Date.now() + 60_000) / 60_000) * 60_000);
   const clock = `${pad(due.getHours())}:${pad(due.getMinutes())}`;
@@ -244,24 +247,35 @@ test('schedule-retention: docker of its own in the target window, the question n
   // The card of the target (the timeline of „Zeitplan" names it in list items of its own).
   const target = page.locator('li[data-target-id]').filter({ hasText: 'Lokale Platte' });
   await expect(target).toContainText('Genutzt von: Nextcloud', { timeout: 30_000 });
-  await target.getByRole('button', { name: 'ändern' }).first().click();
-  const dialog = page.getByRole('dialog', { name: 'Lokale Platte: wann und wie lange' });
+  const numbersLine = target.locator('.st-line', { hasText: 'Aufbewahrung:' });
+  await numbersLine.getByRole('button', { name: 'ändern' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Lokale Platte: Aufbewahrung' });
   await dialog.getByLabel('Tägliche Stände', { exact: true }).first().fill('7');
   await dialog.getByLabel('Wöchentliche Stände', { exact: true }).first().fill('4');
   await dialog.getByLabel('Monatliche Stände', { exact: true }).first().fill('12');
   await dialog.getByRole('button', { name: 'Speichern', exact: true }).click();
   await expect(dialog).toHaveCount(0, { timeout: 30_000 });
-  await expect(target).toContainText('behält 7 tägliche, 4 wöchentliche, 12 monatliche Stände', { timeout: 30_000 });
+  await expect(target).toContainText('Aufbewahrung: 7 tägliche, 4 wöchentliche, 12 monatliche Stände', { timeout: 30_000 });
 
   // 3. Docker of its own: Sundays at 04:00 and 4, 4 and 6; smaller numbers ask first and name the container.
+  // First the schedule, in its own window (the first „ändern“ of the card); it asks nothing.
   await target.getByRole('button', { name: 'ändern' }).first().click();
+  const when = page.getByRole('dialog', { name: 'Lokale Platte: Zeitplan' });
+  await expect(when.getByRole('heading', { name: 'Eigens für Ordner, Docker oder VMs' })).toBeVisible();
+  const whenPart = when.getByRole('region', { name: 'Docker', exact: true });
+  await expect(whenPart.getByRole('radio', { name: 'Wie das Ziel' })).toHaveCount(1);
+  await whenPart.getByRole('radio', { name: 'Eigener', exact: true }).check();
+  await whenPart.getByRole('radio', { name: 'An bestimmten Wochentagen' }).check();
+  await whenPart.getByRole('checkbox', { name: 'Sonntag' }).check();
+  await whenPart.getByLabel('Uhrzeit').fill('04:00');
+  await when.getByRole('button', { name: 'Speichern', exact: true }).click();
+  await expect(when).toHaveCount(0, { timeout: 30_000 });
+  await expect(target).toContainText('Zeitplan für Docker: sonntags 04:00', { timeout: 30_000 });
+  // Then the numbers, in theirs.
+  await numbersLine.getByRole('button', { name: 'ändern' }).click();
   await expect(dialog.getByRole('heading', { name: 'Eigens für Ordner, Docker oder VMs' })).toBeVisible();
   const part = dialog.getByRole('region', { name: 'Docker', exact: true });
-  await expect(part.getByRole('radio', { name: 'Wie das Ziel' })).toHaveCount(2);
-  await part.getByRole('radio', { name: 'Eigener', exact: true }).check();
-  await part.getByRole('radio', { name: 'An bestimmten Wochentagen' }).check();
-  await part.getByRole('checkbox', { name: 'Sonntag' }).check();
-  await part.getByLabel('Uhrzeit').fill('04:00');
+  await expect(part.getByRole('radio', { name: 'Wie das Ziel' })).toHaveCount(1);
   await part.getByRole('radio', { name: 'Eigene', exact: true }).check();
   await part.getByLabel('Tägliche Stände').fill('4');
   await part.getByLabel('Wöchentliche Stände').fill('4');
@@ -278,7 +292,8 @@ test('schedule-retention: docker of its own in the target window, the question n
   await expect(dialog).toHaveCount(0, { timeout: 30_000 });
 
   // 4. The card names the line of Docker; the head of the area on the overview names the Sunday.
-  await expect(target).toContainText('Docker: sonntags 04:00, behält 4 tägliche, 4 wöchentliche, 6 monatliche Stände', { timeout: 30_000 });
+  await expect(target).toContainText('Aufbewahrung für Docker: 4 tägliche, 4 wöchentliche, 6 monatliche Stände', { timeout: 30_000 });
+  await expect(target).toContainText('Zeitplan für Docker: sonntags 04:00');
   await page.getByRole('link', { name: 'Übersicht' }).click();
   await expect(docker.getByText('Lokale Platte sonntags 04:00')).toBeVisible();
 

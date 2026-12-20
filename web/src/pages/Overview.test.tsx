@@ -262,7 +262,7 @@ beforeEach(() => {
   sessionState = {
     setupDone: true, loggedIn: true, demo: true, username: 'chef', version: '0.1.0',
     setupCodeNeeded: false,
-    backupPasswordSet: true, emergencyKeyConfirmed: true, firstTargetAdded: true, connectAllowed: false, connectHint: false,
+    backupPasswordSet: true, emergencyKeyConfirmed: true, firstTargetAdded: true, connectAllowed: false, connectHint: false, assistantOpen: false,
   };
   vi.mocked(getOverview).mockResolvedValue(demoFixture);
   vi.mocked(getSubfolders).mockResolvedValue([]);

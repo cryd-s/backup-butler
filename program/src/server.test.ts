@@ -297,7 +297,7 @@ describe('startProgramServer', () => {
     const cookie = await login(server);
     expect(json(await send(server, 'GET', '/api/state', { cookie }))).toEqual({
       setupDone: true, setupCodeNeeded: false, loggedIn: true, demo: false, username: null, version: '1.2.3',
-      backupPasswordSet: true, emergencyKeyConfirmed: true, firstTargetAdded: true, connectAllowed: false, connectHint: false,
+      backupPasswordSet: true, emergencyKeyConfirmed: true, firstTargetAdded: true, connectAllowed: false, connectHint: false, assistantOpen: false,
     });
     expect(json(await send(server, 'GET', '/api/program/state', { cookie }))).toEqual(STATE);
   });

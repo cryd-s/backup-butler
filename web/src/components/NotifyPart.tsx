@@ -1,4 +1,4 @@
-import type { EmailChannelView, HaChannelView, NotifyChannelKind, NotifyChoices, NotifyView } from '@api';
+import type { EmailChannelView, HaChannelView, NotifyChannelKind, NotifyChoices, NotifyView, TelegramChannelView } from '@api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import {
@@ -8,6 +8,7 @@ import {
   setNotifyChoices,
   testEmailChannel,
   testHaChannel,
+  testTelegramChannel,
 } from '../api.ts';
 import { formatDayWord, formatSinceDayWord, formatTimeOfDay } from '../format.ts';
 import { useSession } from '../session.tsx';
@@ -16,16 +17,20 @@ import { Checkbox } from './Checkbox.tsx';
 import { Dialog } from './Dialog.tsx';
 import { NotifyEmailDialog } from './NotifyEmailDialog.tsx';
 import { NotifyHaDialog } from './NotifyHaDialog.tsx';
+import { NotifyTelegramDialog } from './NotifyTelegramDialog.tsx';
 import { StateIcon } from './StateIcon.tsx';
 import { Switch } from './Switch.tsx';
 import '../styles/setup-backup.css';
 import '../styles/settings.css';
 
-// The part „Benachrichtigungen" of the settings (Design 11): two cards, e-mail and Home Assistant, each with its dialog.
-// The view comes from ['notify']; a change of a channel on the server (event 'notify') loads it again.
+// The part „Benachrichtigungen" of the settings (Design 11): three cards, e-mail, Home Assistant and Telegram, each with
+// its dialog. The view comes from ['notify']; a change of a channel on the server (event 'notify') loads it again.
 
-type ChannelView = EmailChannelView | HaChannelView;
+type ChannelView = EmailChannelView | HaChannelView | TelegramChannelView;
 const isEmail = (view: ChannelView): view is EmailChannelView => 'host' in view;
+const isTelegram = (view: ChannelView): view is TelegramChannelView => 'chatId' in view;
+/** The failure a channel names when the code says nothing more: for a message that waited too long, and on the card. */
+const generalFailure = (view: ChannelView) => (isEmail(view) ? 'mail_protocol' : isTelegram(view) ? 'telegram_error' : 'ha_error');
 
 /** The four ticks, in the order of the card. */
 const CHOICES = ['onErrors', 'onWarnings', 'afterRuns', 'weekly'] as const satisfies readonly (keyof NotifyChoices)[];
@@ -38,11 +43,15 @@ const CERTIFICATE_CODES = new Set(['mail_cert_untrusted', 'mail_cert_changed', '
 /** What „Test senden" on a card said, from the stored values: one sentence, or two lines for a certificate. */
 function testAnswer(view: ChannelView, result: Awaited<ReturnType<typeof testEmailChannel>>): string[] {
   const texts = t.settings.notify.answers;
-  if (result.ok) return [isEmail(view) ? texts.emailSent : texts.haSent(view.serviceLabel)];
-  const code = result.failure.code === 'expired' ? (isEmail(view) ? 'mail_protocol' : 'ha_error') : result.failure.code;
+  if (result.ok) {
+    if (isEmail(view)) return [texts.emailSent];
+    return [isTelegram(view) ? texts.telegramSent(view.chatLabel, view.chatId) : texts.haSent(view.serviceLabel)];
+  }
+  const code = result.failure.code === 'expired' ? generalFailure(view) : result.failure.code;
+  const ha = isEmail(view) || isTelegram(view) ? null : view;
   const facts = {
     host: isEmail(view) ? view.host : '', port: isEmail(view) ? view.port : 0, from: isEmail(view) ? view.from : '',
-    to: isEmail(view) ? view.to : '', address: isEmail(view) ? '' : view.address, service: isEmail(view) ? '' : view.service,
+    to: isEmail(view) ? view.to : '', address: ha?.address ?? '', service: ha?.service ?? '',
     sha256: result.failure.certificate?.sha256 ?? '',
   };
   const text = texts.failures[code](facts);
@@ -55,7 +64,7 @@ function StateLine(props: { view: ChannelView; now: Date }) {
   const texts = t.settings.notify.state;
   const lastOk = view.lastOkAt === null ? null : texts.lastOk(formatDayWord(view.lastOkAt, now), formatTimeOfDay(view.lastOkAt));
   if (view.failingSince !== null) {
-    const general = isEmail(view) ? t.notifyFailureShort.mail_protocol : t.notifyFailureShort.ha_error;
+    const general = t.notifyFailureShort[generalFailure(view)];
     const sentence = view.lastFailure === null ? general : t.notifyFailureShort[view.lastFailure];
     return (
       <>
@@ -165,7 +174,7 @@ function ChannelCard(props: {
     setAnswer(null);
     setTesting(true);
     try {
-      const result = await (isEmail(view) ? testEmailChannel() : testHaChannel());
+      const result = await (isEmail(view) ? testEmailChannel() : isTelegram(view) ? testTelegramChannel() : testHaChannel());
       setAnswer(testAnswer(view, result));
     } catch (caught) {
       const failure = failed(caught);
@@ -215,7 +224,11 @@ function ChannelCard(props: {
   }
 
   const value = (key: keyof NotifyChoices) => asked[key] ?? view[key];
-  const line = isEmail(view) ? t.settings.notify.email.line(view.to, view.host) : t.settings.notify.ha.line(view.serviceLabel, view.address);
+  const line = isEmail(view)
+    ? t.settings.notify.email.line(view.to, view.host)
+    : isTelegram(view)
+      ? t.settings.notify.telegram.line(view.chatLabel, view.chatId)
+      : t.settings.notify.ha.line(view.serviceLabel, view.address);
 
   return (
     <div className="st-target" data-card={kind}>
@@ -309,18 +322,34 @@ export function NotifyPart() {
     return <p className="st-note">{t.common.loading}</p>;
   }
 
-  const { email, ha, demo } = query.data;
+  const { email, ha, telegram, demo } = query.data;
   return (
     <>
       <div className="st-list">
         <ChannelCard kind="email" view={email} onSetUp={() => setDialog('email')} onChanged={(view) => put('email', view)} onReload={reload} />
         <ChannelCard kind="ha" view={ha} onSetUp={() => setDialog('ha')} onChanged={(view) => put('ha', view)} onReload={reload} />
+        <ChannelCard
+          kind="telegram"
+          view={telegram}
+          onSetUp={() => setDialog('telegram')}
+          onChanged={(view) => put('telegram', view)}
+          onReload={reload}
+        />
       </div>
       {dialog === 'email' && (
         <NotifyEmailDialog view={email} demo={demo} onSaved={(view) => put('email', view)} onReload={reload} onClose={() => setDialog(null)} />
       )}
       {dialog === 'ha' && (
         <NotifyHaDialog view={ha} demo={demo} onSaved={(view) => put('ha', view)} onReload={reload} onClose={() => setDialog(null)} />
+      )}
+      {dialog === 'telegram' && (
+        <NotifyTelegramDialog
+          view={telegram}
+          demo={demo}
+          onSaved={(view) => put('telegram', view)}
+          onReload={reload}
+          onClose={() => setDialog(null)}
+        />
       )}
     </>
   );

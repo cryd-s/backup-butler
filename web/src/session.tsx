@@ -56,7 +56,9 @@ export function useSession(): { state: StateResponse; refresh(): Promise<ApiFail
 
 /**
  * What the state allows: the account setup, the login, the backup setup
- * (backup password, emergency key, first target) or the app.
+ * (backup password, emergency key, first target) or the app. The backup setup
+ * also stays while the assistant of the first start is open (`assistantOpen`):
+ * its steps after the first target end with „Fertig".
  */
 export function Gate(props: { setup: ReactNode; login: ReactNode; setupBackup: ReactNode; children: ReactNode }) {
   const { state, failure, refresh } = useSessionValue();
@@ -73,7 +75,7 @@ export function Gate(props: { setup: ReactNode; login: ReactNode; setupBackup: R
   }
   if (!state.setupDone) return <>{props.setup}</>;
   if (!state.loggedIn) return <>{props.login}</>;
-  if (!state.backupPasswordSet || !state.emergencyKeyConfirmed || !state.firstTargetAdded) {
+  if (!state.backupPasswordSet || !state.emergencyKeyConfirmed || !state.firstTargetAdded || state.assistantOpen) {
     return <>{props.setupBackup}</>;
   }
   return <>{props.children}</>;

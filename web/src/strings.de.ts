@@ -189,10 +189,10 @@ const errorCodeTexts: Record<ApiErrorCode, string> = {
   onedrive_no_drive: 'Zu diesem Microsoft-Konto findet die App kein OneDrive, das sie nutzen kann: keins oder mehrere. Melde dich mit einem anderen Konto an.',
   signin_other_account: 'Du hast dich mit einem anderen Microsoft-Konto angemeldet als beim Anlegen dieses Ziels. Melde dich mit dem Konto an, in dessen OneDrive der Ordner liegt.',
   onedrive_unreachable: 'OneDrive ist gerade nicht erreichbar. Prüf die Internetverbindung des Servers und versuch es in ein paar Minuten noch einmal.',
-  gdrive_client_missing: 'Trag zuerst unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a \u201eGoogle Drive verbinden\u201c die Client-ID und den Clientschlüssel deines Google-Zugangs ein.',
+  gdrive_client_missing: 'Trag zuerst unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a dein Ziel in Google Drive \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel deines Google-Zugangs ein.',
   gdrive_client_not_found: 'Google kennt diese Client-ID nicht. Kopiere sie noch einmal ganz aus der Google Cloud Console (Schritt 2, \u201eZugang anlegen\u201c).',
   gdrive_client_wrong_type: 'Diese Client-ID gehört zu einem Client, der die Anmeldung mit Code nicht kann. Das ist meist der erste Client aus Schritt 1 (\u201eDesktop app\u201c). Nimm die Datei des Clients vom Typ \u201eTVs and Limited Input devices\u201c (Schritt 2, \u201eZugang anlegen\u201c).',
-  gdrive_client_refused: 'Google lehnt den Zugang der App ab. Prüf unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel und in der Google Cloud Console, ob der Client noch besteht und die \u201eGoogle Drive API\u201c eingeschaltet ist.',
+  gdrive_client_refused: 'Google lehnt den Zugang der App ab. Prüf unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a dein Ziel in Google Drive \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel und in der Google Cloud Console, ob der Client noch besteht und die \u201eGoogle Drive API\u201c eingeschaltet ist.',
   gdrive_client_in_use: 'Solange es ein Ziel in Google Drive gibt, bleibt der Google-Zugang eingetragen: Du kannst nur den Clientschlüssel derselben Client-ID ersetzen. Zum Entfernen oder für einen anderen Client entferne zuerst die Ziele in Google Drive.',
   gdrive_unreachable: 'Google Drive ist gerade nicht erreichbar. Prüf die Internetverbindung des Servers und versuch es in ein paar Minuten noch einmal.',
   gdrive_signin_not_found: 'Diese Anmeldung bei Google gilt nicht mehr: Sie ist abgelaufen, wurde durch eine neuere ersetzt, oder der Google-Zugang wurde inzwischen geändert. Wähle noch einmal \u201eBei Google anmelden\u201c.',
@@ -236,6 +236,11 @@ const errorCodeTexts: Record<ApiErrorCode, string> = {
   notify_line_break: 'Ein Feld enthält einen Zeilenumbruch. Trag jeden Wert in eine Zeile ein.',
   notify_test_running: 'Ein Test läuft schon. Warte, bis er fertig ist.',
   notify_demo_local_only: 'In der Vorführung schickt die App nur an 127.0.0.1.',
+  // Telegram: under the field „Zugangsschlüssel" or „Chat-ID" of the dialog.
+  notify_telegram_token_invalid:
+    'Das sieht nicht wie der Zugangsschlüssel eines Bots aus: Ziffern, ein Doppelpunkt, dann Buchstaben und Ziffern. Kopier ihn bei @BotFather noch einmal ganz.',
+  notify_telegram_chat_invalid: 'Das ist keine Chat-ID. Sie ist eine Zahl, bei Gruppen mit einem Minus davor. Am einfachsten wählst du „Chat finden“.',
+  notify_demo_no_telegram: 'In der Vorführung schickt die App nichts an Telegram.',
   // Notfall und Pflege (Etappe 7): Verbinden (Design 3.6, Tabelle „Fehler"), Prüfen (Design 8), the rest P11.
   connect_wrong_secret:
     'Mit diesem Passwort oder Schlüssel lässt sich das Backup nicht öffnen. Prüf, ob du dich vertippt hast. Beim Notfallschlüssel zählen nur Buchstaben und Ziffern.',
@@ -363,6 +368,9 @@ export const de = {
   },
   shell: {
     demoHint: 'Demo-Modus: Alles hier ist Beispiel. Deine echten Daten bleiben unberührt.',
+    /** The link in the bottom right corner (shown only when the project has a payment page) and its tooltip. */
+    support: 'Projekt unterstützen',
+    supportHint: 'Die App ist kostenlos. Wer mag, kann ihre Entwicklung freiwillig über PayPal unterstützen; mehr bekommt dafür niemand.',
   },
   setup: {
     title: 'Konto anlegen',
@@ -389,9 +397,9 @@ export const de = {
     password: 'Passwort',
     submit: 'Anmelden',
   },
-  /** The three steps after the first login: backup password, emergency key, first target. */
+  /** The first two steps after the first login: backup password and emergency key; the three after them are `setupAssistant`. */
   setupBackup: {
-    step: (step: number) => `Schritt ${step} von 3`,
+    step: (step: number) => `Schritt ${step} von 5`,
     password: {
       title: 'Backup-Passwort festlegen',
       intro:
@@ -416,11 +424,55 @@ export const de = {
       saved: 'Ich habe den Schlüssel gesichert.',
       submit: 'Weiter',
     },
-    target: {
-      title: 'Erstes Ziel anlegen',
+  },
+  /**
+   * The assistant of the first start (20.12.2026), steps 3 to 5 after backup password and emergency key: the targets,
+   * what goes where, the schedule of each target.
+   */
+  setupAssistant: {
+    back: 'Zurück',
+    next: 'Weiter',
+    targets: {
+      title: 'Ziele anlegen',
       intro:
-        'Ein Ziel ist der Ort, an dem deine Backups liegen. Wähle einen leeren Ordner, am besten auf einer anderen Platte als deine Daten.',
-      submit: 'Ziel anlegen',
+        'Ein Ziel ist der Ort, an dem deine Backups liegen: ein leerer Ordner auf einer anderen Platte als deine Daten, eine USB-Platte, ein NAS oder ein Speicher im Internet. Lege mindestens eines an. Sicherer sind zwei, eines davon außer Haus.',
+      made: 'Angelegte Ziele',
+      another: 'Weiteres Ziel hinzufügen',
+    },
+    entries: {
+      title: 'Was wird wohin gesichert?',
+      intro:
+        'Wähle, was gesichert werden soll, und hake je Art an, in welche Ziele es geht. Für einzelne Einträge änderst du das später in der Übersicht.',
+      /** The name of the group of ticks, one per target, of a kind. */
+      saveIn: { folders: 'Ordner sichern in', docker: 'Container sichern in', vms: 'VMs sichern in' },
+      /** The words on the two small buttons of a kind, and their full names. */
+      all: 'Alle',
+      none: 'Keine',
+      allOf: { docker: 'Alle Container anhaken', vms: 'Alle VMs anhaken' },
+      noneOf: { docker: 'Keinen Container anhaken', vms: 'Keine VM anhaken' },
+      noFolders: 'Noch kein Ordner gewählt.',
+      noContainers: 'Auf diesem Server wurde kein Container gefunden.',
+      noVms: 'Auf diesem Server wurde keine VM gefunden.',
+      dockerUnreachable: 'Docker ist gerade nicht erreichbar. Container wählst du später in der Übersicht.',
+      vmsUnreachable: 'Die VMs sind gerade nicht erreichbar. Du wählst sie später in der Übersicht.',
+      /** A container is stopped for its backup: said once, where containers are ticked. */
+      dockerNote: 'Ein Container wird für sein Backup angehalten und danach wieder gestartet.',
+      vmsNote: 'Eine VM wird für ihr Backup heruntergefahren und danach wieder gestartet.',
+      nothingChosen: 'Du hast noch nichts zum Sichern gewählt. Das geht auch später in der Übersicht.',
+      /** Above the buttons after an order the server did not carry out in full; then „Weiter" goes on. */
+      goOn: 'Mit \u201eWeiter\u201c geht es trotzdem zum nächsten Schritt.',
+    },
+    schedule: {
+      title: 'Zeitplan je Ziel',
+      intro: (rhythm: string) =>
+        `Lege fest, wann in jedes Ziel gesichert wird. Vorgeschlagen ist der Gesamtzeitplan (${rhythm}); ein Ziel, bei dem du nichts änderst, folgt ihm weiter.`,
+      /** Every target keeps the same numbers. */
+      keepsAll: (d: number, w: number, m: number) =>
+        `Jedes Ziel behält ${d} tägliche, ${w} wöchentliche und ${m} monatliche Stände.`,
+      keepsOne: (target: string, d: number, w: number, m: number) =>
+        `${target} behält ${d} tägliche, ${w} wöchentliche und ${m} monatliche Stände.`,
+      keepsWhere: 'Das änderst du später unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a dein Ziel \u203a \u201eAufbewahrung\u201c.',
+      done: 'Fertig',
     },
   },
   /**
@@ -504,6 +556,8 @@ export const de = {
     noFolder: 'Noch keiner gewählt',
     choose: 'Ordner wählen',
     busy: 'Ziel wird angelegt …',
+    /** Under the button while the target is set up: restic hashes the passwords, several seconds even on a fast machine. */
+    busyHint: 'Das dauert meist weniger als eine Minute. Die App richtet gerade die Verschlüsselung für dieses Ziel ein.',
     folderMissing: 'Wähle zuerst einen Ordner.',
     /** The label of the choice of what kind of target to add. */
     kind: 'Art des Ziels',
@@ -1084,6 +1138,8 @@ export const de = {
         `Benachrichtigungen per E-Mail kommen ${sinceDayDe(days)} nicht an. Unter „Einstellungen“ › „Benachrichtigungen“ steht, woran es liegt.`,
       notifyFailingHa: (days: number) =>
         `Benachrichtigungen an Home Assistant kommen ${sinceDayDe(days)} nicht an. Unter „Einstellungen“ › „Benachrichtigungen“ steht, woran es liegt.`,
+      notifyFailingTelegram: (days: number) =>
+        `Benachrichtigungen über Telegram kommen ${sinceDayDe(days)} nicht an. Unter „Einstellungen“ › „Benachrichtigungen“ steht, woran es liegt.`,
       noTargetItem: (item: string) =>
         `${item} ist eingeschaltet, hat aber kein Ziel angehakt. Öffne ${item} und wähle „${whereAndHowLongText}“.`,
       // Notfall und Pflege (Etappe 7, Design 4.9). `day` as at runWarning (formatDayWord), `clock` formatTimeOfDay.
@@ -2081,10 +2137,12 @@ export const de = {
     /** The text of each step the server writes; the entry's name comes before it (withName). */
     steps: {
       /** A message given up (Design 9.4); `reason`: the short form of notifyFailureShort. */
-      notifyNotDelivered: (channel: 'email' | 'ha', reason: string, subject: string) =>
+      notifyNotDelivered: (channel: 'email' | 'ha' | 'telegram', reason: string, subject: string) =>
         channel === 'email'
           ? `Eine Benachrichtigung per E-Mail ließ sich nicht zustellen: ${reason}. Betreff: ${subject}`
-          : `Eine Benachrichtigung an Home Assistant ließ sich nicht zustellen: ${reason}. Betreff: ${subject}`,
+          : channel === 'telegram'
+            ? `Eine Benachrichtigung über Telegram ließ sich nicht zustellen: ${reason}. Betreff: ${subject}`
+            : `Eine Benachrichtigung an Home Assistant ließ sich nicht zustellen: ${reason}. Betreff: ${subject}`,
       backup_started: 'Backup begonnen',
       backup_done: (newBytes: string, files: number, duration: string) =>
         `${newBytes} neu gesichert, ${files === 1 ? '1 Datei' : `${files} Dateien`}, ${duration}`,
@@ -2146,8 +2204,8 @@ export const de = {
       signin_expired_google: 'Die Anmeldung bei Google ist abgelaufen. Es wurde nichts gesichert. Melde dich unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c mit \u201eNeu anmelden\u201c neu an.',
       signin_expired_restore_google: (target: string) => `Die Anmeldung bei Google für ${target} ist abgelaufen. Es wurde nichts zurückgeholt. Melde dich in der App unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c bei ${target} mit \u201eNeu anmelden\u201c neu an.`,
       /** Google refuses the app's own access (the client), not the sign-in: in a backup, and in a restore. */
-      gdrive_access_refused: 'Google lehnt den Zugang der App ab. Es wurde nichts gesichert. Prüf unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel und in der Google Cloud Console, ob der Client noch besteht und die \u201eGoogle Drive API\u201c eingeschaltet ist.',
-      gdrive_access_refused_restore: (target: string) => `Google lehnt den Zugang der App zu ${target} ab. Es wurde nichts zurückgeholt. Prüf in der App unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel und in der Google Cloud Console, ob der Client noch besteht und die \u201eGoogle Drive API\u201c eingeschaltet ist.`,
+      gdrive_access_refused: 'Google lehnt den Zugang der App ab. Es wurde nichts gesichert. Prüf unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a dein Ziel in Google Drive \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel und in der Google Cloud Console, ob der Client noch besteht und die \u201eGoogle Drive API\u201c eingeschaltet ist.',
+      gdrive_access_refused_restore: (target: string) => `Google lehnt den Zugang der App zu ${target} ab. Es wurde nichts zurückgeholt. Prüf in der App unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a dein Ziel in Google Drive \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel und in der Google Cloud Console, ob der Client noch besteht und die \u201eGoogle Drive API\u201c eingeschaltet ist.`,
       host_key_changed_storagebox:
         'Die Storage Box meldet sich mit einem anderen Schlüssel als bisher. Es wurde nichts gesichert. Ist das gewollt, lege das Ziel neu an.',
       /** A warning: the USB-Platte is missing; a run by schedule is caught up, a run by hand is not (`_manual`). */
@@ -2702,6 +2760,17 @@ export const de = {
     ha_service_missing: 'Home Assistant kennt das Ziel nicht mehr',
     ha_no_services: 'die Verbindung zu Home Assistant klappt nicht',
     ha_error: 'die Verbindung zu Home Assistant klappt nicht',
+    telegram_address_unknown: 'die Verbindung zu Telegram klappt nicht',
+    telegram_unreachable: 'Telegram antwortet nicht',
+    telegram_timeout: 'Telegram antwortet nicht rechtzeitig',
+    telegram_tls_failed: 'die Verbindung zu Telegram klappt nicht',
+    telegram_token_refused: 'Telegram lehnt den Zugangsschlüssel ab',
+    telegram_chat_not_found: 'Telegram kennt den Chat nicht',
+    telegram_blocked: 'der Bot darf in den Chat nicht schreiben',
+    telegram_busy: 'Telegram ist beschäftigt',
+    telegram_in_use: 'die Verbindung zu Telegram klappt nicht',
+    telegram_no_chats: 'die Verbindung zu Telegram klappt nicht',
+    telegram_error: 'die Verbindung zu Telegram klappt nicht',
     expired: 'die App war zu lange beendet',
   } satisfies Record<NotifyFailureCode, string>,
   settings: {
@@ -2729,6 +2798,8 @@ export const de = {
       channel: {
         email: { on: 'E-Mail an', off: 'E-Mail aus', none: 'E-Mail nicht eingerichtet', failing: 'E-Mail kommt nicht an' },
         ha: { on: 'Home Assistant an', off: 'Home Assistant aus', none: 'Home Assistant nicht eingerichtet', failing: 'Home Assistant kommt nicht an' },
+        /** Named in the line only once Telegram is set up. */
+        telegram: { on: 'Telegram an', off: 'Telegram aus', none: 'Telegram nicht eingerichtet', failing: 'Telegram kommt nicht an' },
       },
       securityOk: 'Backup-Passwort gesetzt · Notfallschlüssel bestätigt',
       securityKeyOpen: 'Backup-Passwort gesetzt · Notfallschlüssel noch nicht bestätigt',
@@ -2743,18 +2814,22 @@ export const de = {
       title: 'Zeitplan je Art',
       target: 'Ziel',
       not: 'nicht',
-      likeTarget: 'wie das Ziel',
+      /** A kind without times of its own runs at its target's: the target by name, then those times. */
+      likeTarget: (target: string, times: string) => `${target} · ${times}`,
+      /** The same read out, where the name of the cell has said the target already (`cell`). */
+      likeTargetSpoken: (times: string) => `${times}, die Zeiten des Ziels`,
       cell: (area: string, target: string, text: string) => `${area} nach ${target}: ${text}`,
       lead: 'Eigene Zeitpläne für ein Ziel oder eine Art stellst du unter \u201eZiele\u201c ein.',
       toTable: 'Zur Tabelle \u201eZeitplan je Art\u201c',
     },
     /** Etappe 11: the entry to the Google access among the targets (T5.4). */
-    googleEntry: { connect: 'Google Drive verbinden', change: 'Google-Zugang ändern' },
+    googleEntry: { change: 'Google-Zugang ändern' },
     targets: {
       title: 'Ziele',
-      /** Etappe 9: `rhythm` or `keeps` is null when the kind has nothing of its own there. */
-      kindLine: (area: string, rhythm: string | null, keeps: string | null) =>
-        `${area}: ${[rhythm, keeps].filter((part) => part !== null).join(', ')}`,
+      /** Lines of a card for a kind with something of its own: its schedule, and apart from it its numbers. */
+      kindSchedule: (area: string, rhythm: string) => `Zeitplan für ${area}: ${rhythm}`,
+      kindKeeps: (area: string, d: number, w: number, m: number) =>
+        `Aufbewahrung für ${area}: ${d} tägliche, ${w} wöchentliche, ${m} monatliche Stände`,
       reachable: 'erreichbar',
       unreachable: 'nicht erreichbar',
       /** Etappe 13 (A4): behind the state of a target while a new check of it is out; the card shows the last one. */
@@ -2801,11 +2876,11 @@ export const de = {
       overallSchedule: 'Gesamtzeitplan',
       /** The stored schedule cannot be read: no rhythm to name. */
       scheduleUnreadable: 'nicht lesbar, bitte neu einstellen',
-      followsOverall: (rhythm: string) => `wie Gesamtzeitplan: ${rhythm}`,
-      own: (rhythm: string) => `eigener: ${rhythm}`,
+      followsOverall: (rhythm: string) => `Zeitplan wie Gesamtzeitplan: ${rhythm}`,
+      own: (rhythm: string) => `Zeitplan: ${rhythm}`,
       uploadLimit: (mbit: string) => `Hochladen höchstens ${mbit}`,
       noUploadLimit: 'Hochladen ohne Grenze',
-      keeps: (d: number, w: number, m: number) => `behält ${d} tägliche, ${w} wöchentliche, ${m} monatliche Stände`,
+      keeps: (d: number, w: number, m: number) => `Aufbewahrung: ${d} tägliche, ${w} wöchentliche, ${m} monatliche Stände`,
       ownNumbersHas: (names: string) => `eigene Zahlen hat: ${names}`,
       space: (used: string, free: string) => `belegt ${used}, frei ${free}`,
       spaceFreeUnknown: (used: string) => `belegt ${used}, frei: unbekannt`,
@@ -2835,9 +2910,9 @@ export const de = {
       clientRefused: 'Zugang bei Google abgelehnt',
       reSignInTextGoogle: 'Melde dich mit demselben Google-Konto an wie beim Anlegen dieses Ziels.',
       reSignInStillRefusedGoogle: 'Google hat auch die neue Anmeldung abgelehnt. Wähle noch einmal \u201eBei Google anmelden\u201c.',
-      reSignInClientRefused: 'Angemeldet, aber Google lehnt den Zugang der App ab. Prüf in der Google Cloud Console, ob die \u201eGoogle Drive API\u201c eingeschaltet ist und der Client noch besteht, und unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel.',
+      reSignInClientRefused: 'Angemeldet, aber Google lehnt den Zugang der App ab. Prüf in der Google Cloud Console, ob die \u201eGoogle Drive API\u201c eingeschaltet ist und der Client noch besteht, und unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a dein Ziel in Google Drive \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel.',
       testSigninExpiredGoogle: 'Die Anmeldung bei Google ist abgelaufen. Wähle \u201eNeu anmelden\u201c.',
-      testClientRefused: 'Google lehnt den Zugang der App ab. Prüf unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel und in der Google Cloud Console, ob der Client noch besteht und die \u201eGoogle Drive API\u201c eingeschaltet ist. Neu anmelden hilft hier nicht.',
+      testClientRefused: 'Google lehnt den Zugang der App ab. Prüf unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a dein Ziel in Google Drive \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel und in der Google Cloud Console, ob der Client noch besteht und die \u201eGoogle Drive API\u201c eingeschaltet ist. Neu anmelden hilft hier nicht.',
       newTargetDefaults: (rhythm: string) =>
         `Sichert wie der Gesamtzeitplan (${rhythm}) und behält 7 tägliche, 4 wöchentliche, 12 monatliche Stände. Ändern kannst du das danach in der Liste.`,
       pruneDeferred: (target: string) => `Aufräumen verschoben: In \u201a${target}\u2018 läuft noch ein erstes Hochladen.`,
@@ -2918,11 +2993,13 @@ export const de = {
     },
     /** The dialog „<Ziel>: wann und wie lange". */
     when: {
-      title: (target: string) => `${target}: wann und wie lange`,
-      schedule: 'Zeitplan',
+      /** Two windows since 20.12.2026: when a target is backed up, and how many states it keeps. */
+      titleSchedule: (target: string) => `${target}: Zeitplan`,
+      titleRetention: (target: string) => `${target}: Aufbewahrung`,
+      /** The heading of the upper part of either window; the lower part is for the kinds. */
+      wholeTarget: 'Für das ganze Ziel',
       followOverall: (rhythm: string) => `Wie der Gesamtzeitplan: ${rhythm}`,
       ownSchedule: 'Eigener',
-      retention: 'Aufbewahrung',
       /** Monday first; the plural of the day for „die letzten 7 Sonntage". */
       weekdayPlurals: ['Montage', 'Dienstage', 'Mittwoche', 'Donnerstage', 'Freitage', 'Samstage', 'Sonntage'],
       weekdayHint: (adverb: string, n: number, plural: string) =>
@@ -2939,8 +3016,6 @@ export const de = {
       kindsIntro: 'Was du hier nicht änderst, folgt dem Ziel oben.',
       /** Under the own schedule of the VMs: the app shuts a VM down for its backup. */
       vmHint: 'Für ihr Backup fährt die App eine VM herunter. Sicherst du VMs hier öfter, kann das öfter geschehen.',
-      kindSchedule: 'Zeitplan',
-      kindRetention: 'Aufbewahrung',
       sameAsTarget: 'Wie das Ziel',
       ownKindSchedule: 'Eigener',
       ownKindRetention: 'Eigene',
@@ -3129,6 +3204,18 @@ export const de = {
         remove: 'Entfernen',
         cancel: 'Abbrechen',
       },
+      telegram: {
+        title: 'Telegram',
+        intro: 'Die App schickt eine Nachricht über deinen eigenen Telegram-Bot, etwa auf dein Handy.',
+        setUp: 'Einrichten',
+        switchLabel: 'Benachrichtigungen über Telegram',
+        /** `chatLabel`: the name Telegram gave for the chat; '' when the chat ID was typed by hand. */
+        line: (chatLabel: string, chatId: string) =>
+          chatLabel === '' ? `An den Chat ${chatId} über Telegram` : `An den Chat „${chatLabel}“ über Telegram`,
+        removeAsk: 'Benachrichtigungen über Telegram entfernen? Die Einstellungen und der Zugangsschlüssel werden gelöscht.',
+        remove: 'Entfernen',
+        cancel: 'Abbrechen',
+      },
       choices: {
         onErrors: 'Bei Fehlern',
         onWarnings: 'Bei Warnungen',
@@ -3151,6 +3238,8 @@ export const de = {
         remove: 'Entfernen …',
         save: 'Speichern',
         loadList: 'Liste laden',
+        findChat: 'Chat finden',
+        finding: 'Wird gesucht …',
         trust: 'Diesem Zertifikat vertrauen',
         trustNew: 'Dem neuen Zertifikat vertrauen',
       },
@@ -3224,12 +3313,43 @@ export const de = {
         /** Under the field when no key is typed and none can be used. */
         tokenMissing: 'Trag den Zugangsschlüssel aus Home Assistant ein.',
       },
+      /**
+       * „Telegram einrichten": the access key of the bot (Telegram's „bot token"), and the chat the messages go to. The
+       * app says „Zugangsschlüssel" as for Home Assistant.
+       */
+      telegramDialog: {
+        title: 'Telegram einrichten',
+        titleChange: 'Telegram ändern',
+        token: 'Zugangsschlüssel',
+        /** How to get a bot: the one text with the word of @BotFather itself for the access key. */
+        tokenHint:
+          'Schreib in Telegram an @BotFather und schick ihm /newbot. Er fragt nach einem Namen für deinen Bot und nennt dir am Ende den Zugangsschlüssel; bei ihm heißt er „token“.',
+        tokenStored: 'Ein Zugangsschlüssel ist gespeichert. Leer lassen, um ihn zu behalten.',
+        /** Under the field when no key is typed and none is stored. */
+        tokenMissing: 'Trag den Zugangsschlüssel von @BotFather ein.',
+        chat: 'Chat',
+        chatHint:
+          'Öffne deinen Bot in Telegram und schick ihm irgendeine Nachricht; soll es eine Gruppe sein, nimm ihn dort auf. Dann wähle „Chat finden“.',
+        chatId: 'Chat-ID',
+        chatIdHint: '„Chat finden“ trägt sie für dich ein. Von Hand nur, wenn du die Nummer des Chats schon kennst.',
+        /** Under the field when no chat is chosen and no chat ID typed. */
+        chatMissing: 'Wähle „Chat finden“ oder trag die Chat-ID ein.',
+        /** Under the dialog while the app runs as a demonstration: nothing goes to Telegram. */
+        demoHint: 'In der Vorführung schickt die App nichts an Telegram.',
+      },
       /** The answers of „Test senden" and „Liste laden" (Design 11.4); the facts come from the fields. */
       answers: {
         emailSent: 'Gesendet. Der Mailserver hat die Nachricht angenommen; sieh in deinem Postfach nach, auch im Spam-Ordner.',
         haSent: (serviceLabel: string) =>
           `Gesendet. Home Assistant hat die Nachricht angenommen; sie sollte gleich bei ${serviceLabel} erscheinen.`,
         servicesFound: (n: number) => (n === 1 ? '1 Ziel für Nachrichten gefunden.' : `${n} Ziele für Nachrichten gefunden.`),
+        telegramSent: (chatLabel: string, chatId: string) =>
+          `Gesendet. Telegram hat die Nachricht angenommen; sie sollte gleich im Chat ${chatLabel === '' ? chatId : `„${chatLabel}“`} erscheinen.`,
+        /** After „Chat finden"; `chosen`: the name of the chat that wrote last (its ID when it has no name). */
+        chatsFound: (n: number, chosen: string) =>
+          n === 1
+            ? `1 Chat gefunden: ${chosen}.`
+            : `${n} Chats gefunden. Gewählt ist ${chosen}, dort wurde zuletzt geschrieben; unter „Chat“ kannst du einen anderen wählen.`,
         /** After „Diesem Zertifikat vertrauen", by the button the answer came from. */
         trustedTest: 'Die App vertraut diesem Zertifikat jetzt. Drück noch einmal „Test senden“. Gespeichert wird es mit „Speichern“.',
         trustedList: 'Die App vertraut diesem Zertifikat jetzt. Drück noch einmal „Liste laden“. Gespeichert wird es mit „Speichern“.',
@@ -3281,6 +3401,23 @@ export const de = {
           ha_no_services: () =>
             'Home Assistant kennt kein Ziel für Nachrichten. Richte die Home-Assistant-App auf deinem Handy ein; danach steht sie in der Liste.',
           ha_error: () => 'Home Assistant hat einen Fehler gemeldet. Versuch es später noch einmal.',
+          telegram_address_unknown: () => 'Der Server findet api.telegram.org nicht. Prüf, ob er gerade ins Internet kommt.',
+          telegram_unreachable: () => 'Telegram antwortet nicht. Hat der Server gerade Internet? Manche Netze sperren Telegram.',
+          telegram_timeout: () => 'Telegram hat nicht rechtzeitig geantwortet. Versuch es gleich noch einmal.',
+          telegram_tls_failed: () =>
+            'Die verschlüsselte Verbindung zu Telegram kam nicht zustande. Prüf Datum und Uhrzeit des Servers; manche Netze filtern solche Verbindungen.',
+          telegram_token_refused: () =>
+            'Telegram lehnt den Zugangsschlüssel ab. Kopier ihn bei @BotFather noch einmal ganz, von der Zahl am Anfang bis zum letzten Zeichen.',
+          telegram_chat_not_found: () =>
+            'Telegram kennt diesen Chat nicht. Schreib dem Bot eine Nachricht und such den Chat mit „Chat finden“ neu.',
+          telegram_blocked: () =>
+            'Der Bot darf in diesen Chat nicht schreiben. Öffne den Bot in Telegram und drück „Starten“; in einer Gruppe muss er Mitglied sein.',
+          telegram_busy: () => 'Telegram nimmt von diesem Bot gerade keine weiteren Nachrichten an. Versuch es in ein paar Minuten noch einmal.',
+          telegram_in_use: () =>
+            'Diesen Bot benutzt schon ein anderes Programm; deshalb kann die App seine Chats nicht lesen. Leg bei @BotFather einen eigenen Bot für die App an, oder trag die Chat-ID von Hand ein.',
+          telegram_no_chats: () =>
+            'Dem Bot hat in den letzten 24 Stunden niemand geschrieben. Öffne ihn in Telegram, schick ihm irgendeine Nachricht und wähle noch einmal „Chat finden“.',
+          telegram_error: () => 'Telegram hat einen Fehler gemeldet. Versuch es später noch einmal.',
         } satisfies Record<Exclude<NotifyFailureCode, 'expired'>, (f: NotifyFacts) => string>,
       },
       /** Under the dialogs while the app runs as a demonstration (Design 17). */

@@ -108,7 +108,7 @@
   background: color-mix(in srgb, var(--accent) 14%, transparent);
 }
 
-/* Quiet with orange words (T2.5): „Google Drive verbinden", „Seite bei Google öffnen" (ActionLink). */
+/* Quiet with orange words (T2.5): „Seite bei Google öffnen" (ActionLink). */
 .sb-btn-accent {
   color: var(--accent);
 }

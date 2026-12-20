@@ -20,6 +20,17 @@ const mode = (p: string): number => fs.statSync(p).mode & 0o777;
 const folder = (): string => path.join(configDir, 'secrets', 'notify');
 
 describe('NotifySecrets', () => {
+  it('keeps the bot token of Telegram as the third name, in a file of its own', () => {
+    expect(secrets.get('telegram-token')).toBeNull();
+    secrets.set('telegram-token', '000000:TEST-kein-echter-Schluessel');
+    secrets.set('ha-token', 'test-schluessel-abc');
+    expect(secrets.get('telegram-token')).toBe('000000:TEST-kein-echter-Schluessel');
+    expect(fs.readdirSync(folder()).sort()).toEqual(['ha-token', 'telegram-token']);
+    secrets.remove('telegram-token');
+    expect(secrets.get('telegram-token')).toBeNull();
+    expect(secrets.get('ha-token')).toBe('test-schluessel-abc');
+  });
+
   it('set, get and remove the two names', () => {
     expect(secrets.get('email-password')).toBeNull();
     expect(secrets.get('ha-token')).toBeNull();
@@ -39,7 +50,7 @@ describe('NotifySecrets', () => {
   });
 
   it('refuses any other name', () => {
-    for (const name of ['../backup-password', 'password', '', 'email-password/..', 'ha-token.bak']) {
+    for (const name of ['../backup-password', 'password', '', 'email-password/..', 'ha-token.bak', 'telegram', 'telegram-token/..']) {
       expect(() => secrets.get(name as never)).toThrow(TypeError);
       expect(() => secrets.set(name as never, 'x')).toThrow(TypeError);
       expect(() => secrets.remove(name as never)).toThrow(TypeError);

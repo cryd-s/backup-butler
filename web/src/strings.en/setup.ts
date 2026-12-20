@@ -5,6 +5,7 @@ import { bulkReasons, folderNotHereText, shortNames } from './base.ts';
 export const setupPart: Pick<
   Texts,
   | 'setupBackup'
+  | 'setupAssistant'
   | 'connect'
   | 'emergencyKey'
   | 'targetForm'
@@ -25,9 +26,9 @@ export const setupPart: Pick<
   | 'bulk'
   | 'targetEntries'
 > = {
-  /** The three steps after the first login: backup password, emergency key, first destination. */
+  /** The first two steps after the first login: backup password and emergency key; the three after them are `setupAssistant`. */
   setupBackup: {
-    step: (step: number) => `Step ${step} of 3`,
+    step: (step: number) => `Step ${step} of 5`,
     password: {
       title: 'Set the backup password',
       intro:
@@ -52,11 +53,55 @@ export const setupPart: Pick<
       saved: 'I have saved the key.',
       submit: 'Continue',
     },
-    target: {
-      title: 'Create your first destination',
+  },
+  /**
+   * The assistant of the first start, steps 3 to 5 after backup password and emergency key: the destinations, what goes
+   * where, the schedule of each destination.
+   */
+  setupAssistant: {
+    back: 'Back',
+    next: 'Continue',
+    targets: {
+      title: 'Create destinations',
       intro:
-        'A destination is the place where your backups are kept. Choose an empty folder, preferably on a different disk than your data.',
-      submit: 'Create destination',
+        'A destination is the place where your backups are kept: an empty folder on a different disk than your data, a USB disk, a NAS or storage on the internet. Create at least one. Two are safer, one of them away from home.',
+      made: 'Destinations created',
+      another: 'Add another destination',
+    },
+    entries: {
+      title: 'What is backed up where?',
+      intro:
+        'Choose what to back up, and tick for each kind which destinations it goes to. For single entries you can change this later on the overview.',
+      /** The name of the group of ticks, one per destination, of a kind. */
+      saveIn: { folders: 'Back up folders to', docker: 'Back up containers to', vms: 'Back up VMs to' },
+      /** The words on the two small buttons of a kind, and their full names. */
+      all: 'All',
+      none: 'None',
+      allOf: { docker: 'Tick all containers', vms: 'Tick all VMs' },
+      noneOf: { docker: 'Tick none of the containers', vms: 'Tick none of the VMs' },
+      noFolders: 'No folder chosen yet.',
+      noContainers: 'No container was found on this server.',
+      noVms: 'No VM was found on this server.',
+      dockerUnreachable: 'Docker can’t be reached right now. You can choose containers later on the overview.',
+      vmsUnreachable: 'The VMs can’t be reached right now. You can choose them later on the overview.',
+      /** A container is stopped for its backup: said once, where containers are ticked. */
+      dockerNote: 'A container is stopped for its backup and started again afterwards.',
+      vmsNote: 'A VM is shut down for its backup and started again afterwards.',
+      nothingChosen: 'You haven’t chosen anything to back up yet. You can also do that later on the overview.',
+      /** Above the buttons after an order the server did not carry out in full; then "Continue" goes on. */
+      goOn: '“Continue” takes you to the next step all the same.',
+    },
+    schedule: {
+      title: 'Schedule for each destination',
+      intro: (rhythm: string) =>
+        `Set when each destination is backed up to. The overall schedule (${rhythm}) is suggested; a destination you leave as it is keeps following it.`,
+      /** Every destination keeps the same numbers. */
+      keepsAll: (d: number, w: number, m: number) =>
+        `Every destination keeps ${d} daily, ${w} weekly and ${m} monthly versions.`,
+      keepsOne: (target: string, d: number, w: number, m: number) =>
+        `${target} keeps ${d} daily, ${w} weekly and ${m} monthly versions.`,
+      keepsWhere: 'You can change that later under “Settings” › “Destinations” › your destination › “How long to keep”.',
+      done: 'Done',
     },
   },
   /**
@@ -140,6 +185,8 @@ export const setupPart: Pick<
     noFolder: 'None chosen yet',
     choose: 'Choose folder',
     busy: 'Creating destination …',
+    /** Under the button while the destination is set up: restic hashes the passwords, several seconds even on a fast machine. */
+    busyHint: 'This usually takes less than a minute. The app is setting up the encryption for this destination.',
     folderMissing: 'Choose a folder first.',
     /** The label of the choice of what kind of destination to add. */
     kind: 'Type of destination',

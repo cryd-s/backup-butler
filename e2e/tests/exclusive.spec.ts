@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
+import { finishAssistant } from './first-start.ts';
 
 // An exclusive share of Unraid (Etappe 8, Design 3.3 to 3.8) on the demo server `exclusive` (port 8480,
 // playwright.config.ts): the demo makes the folder mnt/cache/exklusiv with two files and the link mnt/user/exklusiv to it
@@ -60,14 +61,14 @@ test('exclusive: the share is offered, backed up and restored to its old place',
   await page.getByLabel('Passwort wiederholen').fill('langes-passwort-1');
   await page.getByRole('button', { name: 'Konto anlegen' }).click();
   await page.getByRole('button', { name: 'Neu einrichten' }).click();
-  await expect(page.getByText('Schritt 1 von 3')).toBeVisible();
+  await expect(page.getByText('Schritt 1 von 5')).toBeVisible();
   await page.getByLabel('Backup-Passwort', { exact: true }).fill('anderes-passwort-2');
   await page.getByLabel('Backup-Passwort wiederholen').fill('anderes-passwort-2');
   await page.getByRole('button', { name: 'Weiter' }).click();
-  await expect(page.getByText('Schritt 2 von 3')).toBeVisible();
+  await expect(page.getByText('Schritt 2 von 5')).toBeVisible();
   await page.getByLabel('Ich habe den Schlüssel gesichert.').check();
   await page.getByRole('button', { name: 'Weiter' }).click();
-  await expect(page.getByText('Schritt 3 von 3')).toBeVisible();
+  await expect(page.getByText('Schritt 3 von 5')).toBeVisible();
   await page.getByRole('button', { name: 'Ordner wählen' }).click();
   const picker = page.getByRole('dialog', { name: 'Ordner wählen' });
   await picker.getByRole('button', { name: 'ziel', exact: true }).click();
@@ -75,6 +76,7 @@ test('exclusive: the share is offered, backed up and restored to its old place',
   await picker.getByRole('button', { name: 'Diesen Ordner nehmen' }).click();
   await expect(picker).toHaveCount(0);
   await page.getByRole('button', { name: 'Ziel anlegen' }).click();
+  await finishAssistant(page);
   await expect(page.getByRole('heading', { name: 'Noch nichts gesichert' })).toBeVisible({ timeout: 30_000 });
 
   // 2. „Ordner hinzufügen": the share stands among the others, like any share; taken whole.

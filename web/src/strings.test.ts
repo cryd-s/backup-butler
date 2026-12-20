@@ -198,10 +198,10 @@ describe('errorText', () => {
 
   it('has a sentence for each code of Google Drive', () => {
     const sentences = {
-      gdrive_client_missing: 'Trag zuerst unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a \u201eGoogle Drive verbinden\u201c die Client-ID und den Clientschlüssel deines Google-Zugangs ein.',
+      gdrive_client_missing: 'Trag zuerst unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a dein Ziel in Google Drive \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel deines Google-Zugangs ein.',
       gdrive_client_not_found: 'Google kennt diese Client-ID nicht. Kopiere sie noch einmal ganz aus der Google Cloud Console (Schritt 2, \u201eZugang anlegen\u201c).',
       gdrive_client_wrong_type: 'Diese Client-ID gehört zu einem Client, der die Anmeldung mit Code nicht kann. Das ist meist der erste Client aus Schritt 1 (\u201eDesktop app\u201c). Nimm die Datei des Clients vom Typ \u201eTVs and Limited Input devices\u201c (Schritt 2, \u201eZugang anlegen\u201c).',
-      gdrive_client_refused: 'Google lehnt den Zugang der App ab. Prüf unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel und in der Google Cloud Console, ob der Client noch besteht und die \u201eGoogle Drive API\u201c eingeschaltet ist.',
+      gdrive_client_refused: 'Google lehnt den Zugang der App ab. Prüf unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a dein Ziel in Google Drive \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel und in der Google Cloud Console, ob der Client noch besteht und die \u201eGoogle Drive API\u201c eingeschaltet ist.',
       gdrive_client_in_use: 'Solange es ein Ziel in Google Drive gibt, bleibt der Google-Zugang eingetragen: Du kannst nur den Clientschlüssel derselben Client-ID ersetzen. Zum Entfernen oder für einen anderen Client entferne zuerst die Ziele in Google Drive.',
       gdrive_unreachable: 'Google Drive ist gerade nicht erreichbar. Prüf die Internetverbindung des Servers und versuch es in ein paar Minuten noch einmal.',
       gdrive_signin_not_found: 'Diese Anmeldung bei Google gilt nicht mehr: Sie ist abgelaufen, wurde durch eine neuere ersetzt, oder der Google-Zugang wurde inzwischen geändert. Wähle noch einmal \u201eBei Google anmelden\u201c.',
@@ -476,8 +476,9 @@ describe('the sentences of Google Drive', () => {
     for (const name of ['Google Drive', 'Meine Bilder 2024', 'Ziel X', 'OneDrive']) {
       expect(t.overview.reasons.signinExpiredGoogle(name).split(name)).toHaveLength(3);
       expect(t.log.steps.signin_expired_restore_google(name).split(name)).toHaveLength(3);
-      // Named once as the target; for the name "Google Drive" a second time inside the words "Google Drive API" of the sentence.
-      expect(t.log.steps.gdrive_access_refused_restore(name).split(name)).toHaveLength(name === 'Google Drive' ? 3 : 2);
+      // Named once as the target; for the name "Google Drive" two more times in the sentence itself: in the words
+      // "Google Drive API" and in the way to the access ("dein Ziel in Google Drive").
+      expect(t.log.steps.gdrive_access_refused_restore(name).split(name)).toHaveLength(name === 'Google Drive' ? 4 : 2);
     }
   });
 
@@ -534,15 +535,15 @@ describe('the sentences of Google Drive', () => {
     ['t.settings.targets.clientRefused', t.settings.targets.clientRefused, 'Zugang bei Google abgelehnt'],
     ['t.settings.targets.reSignInTextGoogle', t.settings.targets.reSignInTextGoogle, 'Melde dich mit demselben Google-Konto an wie beim Anlegen dieses Ziels.'],
     ['t.settings.targets.reSignInStillRefusedGoogle', t.settings.targets.reSignInStillRefusedGoogle, 'Google hat auch die neue Anmeldung abgelehnt. Wähle noch einmal \u201eBei Google anmelden\u201c.'],
-    ['t.settings.targets.reSignInClientRefused', t.settings.targets.reSignInClientRefused, 'Angemeldet, aber Google lehnt den Zugang der App ab. Prüf in der Google Cloud Console, ob die \u201eGoogle Drive API\u201c eingeschaltet ist und der Client noch besteht, und unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel.'],
+    ['t.settings.targets.reSignInClientRefused', t.settings.targets.reSignInClientRefused, 'Angemeldet, aber Google lehnt den Zugang der App ab. Prüf in der Google Cloud Console, ob die \u201eGoogle Drive API\u201c eingeschaltet ist und der Client noch besteht, und unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a dein Ziel in Google Drive \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel.'],
     ['t.settings.targets.testSigninExpiredGoogle', t.settings.targets.testSigninExpiredGoogle, 'Die Anmeldung bei Google ist abgelaufen. Wähle \u201eNeu anmelden\u201c.'],
-    ['t.settings.targets.testClientRefused', t.settings.targets.testClientRefused, 'Google lehnt den Zugang der App ab. Prüf unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel und in der Google Cloud Console, ob der Client noch besteht und die \u201eGoogle Drive API\u201c eingeschaltet ist. Neu anmelden hilft hier nicht.'],
+    ['t.settings.targets.testClientRefused', t.settings.targets.testClientRefused, 'Google lehnt den Zugang der App ab. Prüf unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a dein Ziel in Google Drive \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel und in der Google Cloud Console, ob der Client noch besteht und die \u201eGoogle Drive API\u201c eingeschaltet ist. Neu anmelden hilft hier nicht.'],
     ['t.settings.key.emergencyFileText', t.settings.key.emergencyFileText, 'Die Notfalldatei sagt dem Programm für den PC, wo deine Ziele liegen. Sie enthält kein Passwort; für ein Ziel in Google Drive enthält sie den Clientschlüssel deines Google-Zugangs. Heb sie zusammen mit dem Notfallschlüssel und genauso sicher auf. Das Programm findest du bei den Releases dieses Projekts. Nimm für ein Ziel in Google Drive oder in einem S3-Speicher die neueste Version; ältere zeigen es nicht.'],
     ['t.overview.reasons.signinExpiredGoogle', t.overview.reasons.signinExpiredGoogle('Meine Bilder 2024'), 'Die Anmeldung bei Google für Meine Bilder 2024 ist abgelaufen. Melde dich unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c bei Meine Bilder 2024 mit \u201eNeu anmelden\u201c neu an.'],
     ['t.log.steps.signin_expired_google', t.log.steps.signin_expired_google, 'Die Anmeldung bei Google ist abgelaufen. Es wurde nichts gesichert. Melde dich unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c mit \u201eNeu anmelden\u201c neu an.'],
     ['t.log.steps.signin_expired_restore_google', t.log.steps.signin_expired_restore_google('Meine Bilder 2024'), 'Die Anmeldung bei Google für Meine Bilder 2024 ist abgelaufen. Es wurde nichts zurückgeholt. Melde dich in der App unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c bei Meine Bilder 2024 mit \u201eNeu anmelden\u201c neu an.'],
-    ['t.log.steps.gdrive_access_refused', t.log.steps.gdrive_access_refused, 'Google lehnt den Zugang der App ab. Es wurde nichts gesichert. Prüf unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel und in der Google Cloud Console, ob der Client noch besteht und die \u201eGoogle Drive API\u201c eingeschaltet ist.'],
-    ['t.log.steps.gdrive_access_refused_restore', t.log.steps.gdrive_access_refused_restore('Meine Bilder 2024'), 'Google lehnt den Zugang der App zu Meine Bilder 2024 ab. Es wurde nichts zurückgeholt. Prüf in der App unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel und in der Google Cloud Console, ob der Client noch besteht und die \u201eGoogle Drive API\u201c eingeschaltet ist.'],
+    ['t.log.steps.gdrive_access_refused', t.log.steps.gdrive_access_refused, 'Google lehnt den Zugang der App ab. Es wurde nichts gesichert. Prüf unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a dein Ziel in Google Drive \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel und in der Google Cloud Console, ob der Client noch besteht und die \u201eGoogle Drive API\u201c eingeschaltet ist.'],
+    ['t.log.steps.gdrive_access_refused_restore', t.log.steps.gdrive_access_refused_restore('Meine Bilder 2024'), 'Google lehnt den Zugang der App zu Meine Bilder 2024 ab. Es wurde nichts zurückgeholt. Prüf in der App unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a dein Ziel in Google Drive \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel und in der Google Cloud Console, ob der Client noch besteht und die \u201eGoogle Drive API\u201c eingeschaltet ist.'],
     ['t.log.reasons.upload_limit', t.log.reasons.upload_limit, 'Google nimmt gerade nichts mehr an: Entweder sind heute schon 750 GB hochgeladen, oder es waren zu viele Anfragen in kurzer Zeit. Der nächste Lauf macht weiter.'],
     ['t.program.kindGoogleDrive', t.program.kindGoogleDrive, 'Google Drive'],
     ['t.program.gdrivePath', t.program.gdrivePath, 'Ordner in Google Drive'],
@@ -1516,6 +1517,9 @@ describe('the sentences of the state and of the notifications (Etappe 6)', () =>
     mail_busy: true, mail_protocol: true, ha_address_unknown: true, ha_unreachable: true, ha_timeout: true, ha_tls_failed: true,
     ha_cert_untrusted: true, ha_cert_name: true, ha_cert_expired: true, ha_cert_changed: true, ha_not_ha: true,
     ha_token_refused: true, ha_forbidden: true, ha_service_missing: true, ha_no_services: true, ha_error: true, expired: true,
+    telegram_address_unknown: true, telegram_unreachable: true, telegram_timeout: true, telegram_tls_failed: true,
+    telegram_token_refused: true, telegram_chat_not_found: true, telegram_blocked: true, telegram_busy: true, telegram_in_use: true,
+    telegram_no_chats: true, telegram_error: true,
   };
   const codes = Object.keys(FAILURE_CODES) as NotifyFailureCode[];
   const FACTS = {
@@ -1525,6 +1529,7 @@ describe('the sentences of the state and of the notifications (Etappe 6)', () =>
   const NOTIFY_ERROR_CODES = [
     'notify_host_missing', 'notify_port_invalid', 'notify_address_invalid', 'notify_password_in_clear', 'notify_password_missing',
     'notify_ha_address_invalid', 'notify_service_missing', 'notify_line_break', 'notify_demo_local_only', 'notify_test_running',
+    'notify_telegram_token_invalid', 'notify_telegram_chat_invalid', 'notify_demo_no_telegram',
   ] as const satisfies readonly ApiErrorCode[];
   const failureAnswers = Object.entries(t.settings.notify.answers.failures).map(([, answer]) => answer(FACTS));
   /** Every new sentence of this stage, with the answers worked out from real facts. */
@@ -1535,11 +1540,13 @@ describe('the sentences of the state and of the notifications (Etappe 6)', () =>
       t.overview.reasons.targetHostKey, t.overview.reasons.neverBackedUp, t.overview.reasons.almostFull,
       t.overview.reasons.sourceMissing, t.overview.reasons.unreadableItem, t.overview.reasons.pairWarning,
       t.overview.reasons.runWarning, t.overview.reasons.notifyFailingEmail, t.overview.reasons.notifyFailingHa,
+      t.overview.reasons.notifyFailingTelegram, t.settings.bands.channel,
       t.overview.reasons.noTargetItem, t.overview.reasons.more, t.overview.reasons.less, t.overview.neverRow, t.overview.warningRow,
       t.log.kinds.notify, t.notifyFailureShort, t.settings.notify,
       ...NOTIFY_ERROR_CODES.map((code) => t.errors.codes[code]),
     ]),
     t.log.steps.notifyNotDelivered('email', 'die Anmeldung wurde abgelehnt', 'Backup auf unraid: Testnachricht'),
+    t.log.steps.notifyNotDelivered('telegram', 'Telegram antwortet nicht', 'Backup auf unraid: Testnachricht'),
     ...failureAnswers,
   ];
 
@@ -1552,17 +1559,32 @@ describe('the sentences of the state and of the notifications (Etappe 6)', () =>
     expect(newTexts.filter((text) => wordsIn(text).length > 0)).toEqual([]);
   });
 
-  it('Token stands only in the hint to the access key of Home Assistant', () => {
+  it('Token stands only in the two hints to an access key: of Home Assistant and of the Telegram bot', () => {
     const token = /(?<![\p{L}\p{N}])Token(?![\p{L}\p{N}])/iu;
     const all = [...textsOf(t), ...failureAnswers];
-    expect(all.filter((text) => token.test(text))).toEqual([t.settings.notify.haDialog.tokenHint]);
+    expect(all.filter((text) => token.test(text))).toEqual([t.settings.notify.haDialog.tokenHint, t.settings.notify.telegramDialog.tokenHint]);
     // Home Assistant names it so itself: the hint quotes its words.
     expect(t.settings.notify.haDialog.tokenHint).toContain('Langlebige Zugangs-Token');
     expect(t.settings.notify.haDialog.token).toBe('Zugangsschlüssel');
+    // So does @BotFather, who hands out the key of a bot: the hint quotes his word, the app says „Zugangsschlüssel".
+    expect(t.settings.notify.telegramDialog.tokenHint).toContain('bei ihm heißt er „token“');
+    expect(t.settings.notify.telegramDialog.token).toBe('Zugangsschlüssel');
+    expect(t.notifyFailureShort.telegram_token_refused).toBe('Telegram lehnt den Zugangsschlüssel ab');
+  });
+
+  it('the dialog of Telegram links nowhere: no address stands in its texts', () => {
+    const texts = [
+      ...textsOf([t.settings.notify.telegram, t.settings.notify.telegramDialog]),
+      ...Object.entries(t.settings.notify.answers.failures).filter(([code]) => code.startsWith('telegram_')).map(([, answer]) => answer(FACTS)),
+    ];
+    expect(texts.length).toBeGreaterThan(20);
+    expect(texts.filter((text) => /https?:\/\/|www\./iu.test(text))).toEqual([]);
+    // The one host the app talks to is named where the server cannot find it, and nowhere as a link.
+    expect(texts.filter((text) => text.includes('telegram.org'))).toEqual(['Der Server findet api.telegram.org nicht. Prüf, ob er gerade ins Internet kommt.']);
   });
 
   it('every NotifyFailureCode has a short form and an answer', () => {
-    expect(codes).toHaveLength(32);
+    expect(codes).toHaveLength(43);
     const answers: Record<string, (f: typeof FACTS) => string> = t.settings.notify.answers.failures;
     for (const code of codes) {
       expect(t.notifyFailureShort[code], code).toMatch(/^\S.*[^.]$/u);
@@ -1767,11 +1789,12 @@ describe('the sentences of „Einfacher einrichten“ (Etappe 9)', () => {
     expect(t.bulk.holdsWith(['A', 'B', 'C', 'D', 'E', 'F'])).toBe('Mit angehalten, weil ein anderer sie braucht: A, B und 4 weitere.');
   });
 
-  it('kindLine leaves out what the kind does not have of its own', () => {
-    expect(t.settings.targets.kindLine('Docker', 'sonntags 04:00', 'behält 4 tägliche, 4 wöchentliche, 6 monatliche Stände'))
-      .toBe('Docker: sonntags 04:00, behält 4 tägliche, 4 wöchentliche, 6 monatliche Stände');
-    expect(t.settings.targets.kindLine('VMs', 'monatlich am 1. um 05:00', null)).toBe('VMs: monatlich am 1. um 05:00');
-    expect(t.settings.targets.kindLine('Ordner', null, 'behält 2 tägliche')).toBe('Ordner: behält 2 tägliche');
+  it('the lines of a kind on a card name the schedule and, apart from it, the numbers', () => {
+    expect(t.settings.targets.kindSchedule('Docker', 'sonntags 04:00')).toBe('Zeitplan für Docker: sonntags 04:00');
+    expect(t.settings.targets.kindKeeps('VMs', 4, 4, 6)).toBe('Aufbewahrung für VMs: 4 tägliche, 4 wöchentliche, 6 monatliche Stände');
+    expect(t.settings.targets.keeps(7, 4, 12)).toBe('Aufbewahrung: 7 tägliche, 4 wöchentliche, 12 monatliche Stände');
+    expect(t.settings.targets.own('täglich 05:00')).toBe('Zeitplan: täglich 05:00');
+    expect(t.settings.targets.followsOverall('täglich 03:00')).toBe('Zeitplan wie Gesamtzeitplan: täglich 03:00');
   });
 
   it('nextBackupWithAreas names the kinds in brackets', () => {
@@ -1781,7 +1804,7 @@ describe('the sentences of „Einfacher einrichten“ (Etappe 9)', () => {
 
   it('no forbidden word in t.bulk, t.targetEntries, t.settings.when and the new sentences of t.googleAccess', () => {
     const { open, copy, copied, copyByHand, chooseFile, byHand, fileRead, fileNotGoogle, fileNoSecret, savedNext, stepsAgain } = t.googleAccess;
-    const own = [t.bulk, t.targetEntries, t.settings.when, t.settings.targets.kindLine, t.overview.nextBackupWithAreas,
+    const own = [t.bulk, t.targetEntries, t.settings.when, t.settings.targets.kindSchedule, t.settings.targets.kindKeeps, t.overview.nextBackupWithAreas,
       open, copy, copied, copyByHand, chooseFile, byHand, fileRead, fileNotGoogle, fileNoSecret, savedNext, stepsAgain,
       t.googleDrive.accessFirst, t.errors.codes.bulk_confirm];
     const texts = textsOf(own);
@@ -1816,8 +1839,9 @@ describe('the sentences of „Einfacher einrichten“ (Etappe 9)', () => {
     ['t.googleWay.changes', t.googleWay.changes, 'Google ändert seine Seiten ab und zu. Sieht eine anders aus als im Bild, such den Knopf mit demselben Namen.'],
     ['t.settings.when.kindsHeading', t.settings.when.kindsHeading, 'Eigens für Ordner, Docker oder VMs'],
     ['t.settings.when.kindsIntro', t.settings.when.kindsIntro, 'Was du hier nicht änderst, folgt dem Ziel oben.'],
-    ['t.settings.when.kindSchedule', t.settings.when.kindSchedule, 'Zeitplan'],
-    ['t.settings.when.kindRetention', t.settings.when.kindRetention, 'Aufbewahrung'],
+    ['t.settings.when.titleSchedule', t.settings.when.titleSchedule('OneDrive'), 'OneDrive: Zeitplan'],
+    ['t.settings.when.titleRetention', t.settings.when.titleRetention('OneDrive'), 'OneDrive: Aufbewahrung'],
+    ['t.settings.when.wholeTarget', t.settings.when.wholeTarget, 'Für das ganze Ziel'],
     ['t.settings.when.sameAsTarget', t.settings.when.sameAsTarget, 'Wie das Ziel'],
     ['t.settings.when.ownKindSchedule', t.settings.when.ownKindSchedule, 'Eigener'],
     ['t.settings.when.ownKindRetention', t.settings.when.ownKindRetention, 'Eigene'],
@@ -1954,9 +1978,9 @@ describe('the sentences of „Einfacher einrichten“ (Etappe 9)', () => {
   });
 
   it('the way to the Google access is named as after stage 11 (P7)', () => {
-    expect(errorText('gdrive_client_missing')).toContain('\u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a \u201eGoogle Drive verbinden\u201c');
+    expect(errorText('gdrive_client_missing')).toContain('\u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a dein Ziel in Google Drive \u203a \u201eGoogle-Zugang ändern\u201c');
     expect(errorText('gdrive_client_not_found')).toContain('(Schritt 2, \u201eZugang anlegen\u201c)');
-    expect(errorText('gdrive_client_refused')).toContain('\u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a \u201eGoogle-Zugang ändern\u201c');
+    expect(errorText('gdrive_client_refused')).toContain('\u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a dein Ziel in Google Drive \u203a \u201eGoogle-Zugang ändern\u201c');
     expect(textsOf(t).concat(Object.values(t.errors.codes)).join('\n')).not.toContain('\u201eGoogle-Zugang\u201c');
   });
 });

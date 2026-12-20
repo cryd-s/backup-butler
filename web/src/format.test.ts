@@ -310,11 +310,11 @@ describe('formatStep', () => {
     ],
     [
       { code: 'gdrive_access_refused', itemName: 'ub-gdrive', data: { targetName: 'Google Drive', targetKind: 'gdrive' } },
-      'ub-gdrive \u2192 Google Drive: Google lehnt den Zugang der App ab. Es wurde nichts gesichert. Prüf unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel und in der Google Cloud Console, ob der Client noch besteht und die \u201eGoogle Drive API\u201c eingeschaltet ist.',
+      'ub-gdrive \u2192 Google Drive: Google lehnt den Zugang der App ab. Es wurde nichts gesichert. Prüf unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a dein Ziel in Google Drive \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel und in der Google Cloud Console, ob der Client noch besteht und die \u201eGoogle Drive API\u201c eingeschaltet ist.',
     ],
     [
       { code: 'gdrive_access_refused', itemName: null, data: { targetName: 'Google Drive', targetKind: 'gdrive' } },
-      'Google Drive: Google lehnt den Zugang der App ab. Es wurde nichts gesichert. Prüf unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel und in der Google Cloud Console, ob der Client noch besteht und die \u201eGoogle Drive API\u201c eingeschaltet ist.',
+      'Google Drive: Google lehnt den Zugang der App ab. Es wurde nichts gesichert. Prüf unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a dein Ziel in Google Drive \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel und in der Google Cloud Console, ob der Client noch besteht und die \u201eGoogle Drive API\u201c eingeschaltet ist.',
     ],
     [
       { code: 'backup_failed', itemName: 'Fotos', data: { reason: 'upload_limit' } },
@@ -878,6 +878,18 @@ describe('formatStep of a notification not delivered', () => {
     );
     expect(t.log.kinds.notify).toBe('Benachrichtigung');
   });
+
+  it('notify_not_delivered of Telegram names Telegram, and an unknown reason says its general short form', () => {
+    expect(formatStep(step({ channel: 'telegram', reason: 'telegram_blocked', subject: 'Backup auf unraid: Fehler' }), 'notify')).toBe(
+      'Eine Benachrichtigung über Telegram ließ sich nicht zustellen: der Bot darf in den Chat nicht schreiben. Betreff: Backup auf unraid: Fehler',
+    );
+    expect(formatStep(step({ channel: 'telegram', reason: 'expired', subject: 'S' }), 'notify')).toBe(
+      'Eine Benachrichtigung über Telegram ließ sich nicht zustellen: die App war zu lange beendet. Betreff: S',
+    );
+    expect(formatStep(step({ channel: 'telegram', reason: 'something_new', subject: 'S' }), 'notify')).toBe(
+      'Eine Benachrichtigung über Telegram ließ sich nicht zustellen: die Verbindung zu Telegram klappt nicht. Betreff: S',
+    );
+  });
 });
 
 describe('formatStep of a restore and a download', () => {
@@ -1048,7 +1060,7 @@ describe('formatStep of a restore and a download', () => {
     for (const name of ['Google Drive', 'Meine Bilder 2024', 'a']) {
       const text = formatStep(step({ code: 'gdrive_access_refused', data: { targetName: name, targetKind: 'gdrive' } }), 'restore');
       expect(text).toBe(
-        `Dokumente: Google lehnt den Zugang der App zu ${name} ab. Es wurde nichts zurückgeholt. Prüf in der App unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel und in der Google Cloud Console, ob der Client noch besteht und die \u201eGoogle Drive API\u201c eingeschaltet ist.`,
+        `Dokumente: Google lehnt den Zugang der App zu ${name} ab. Es wurde nichts zurückgeholt. Prüf in der App unter \u201eEinstellungen\u201c \u203a \u201eZiele\u201c \u203a dein Ziel in Google Drive \u203a \u201eGoogle-Zugang ändern\u201c die Client-ID und den Clientschlüssel und in der Google Cloud Console, ob der Client noch besteht und die \u201eGoogle Drive API\u201c eingeschaltet ist.`,
       );
       expect(text).not.toMatch(/\u2192|gesichert/);
     }

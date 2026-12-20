@@ -1,20 +1,24 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type {
   ApiErrorBody, ApiErrorCode, EmailChannelView, EmailInput, EmailProvider, EmailSecurity, HaChannelView, HaInput, HaServicesResult,
-  NotifyChannelKind, NotifyChoices, NotifyTestResult, NotifyView,
+  NotifyChannelKind, NotifyChoices, NotifyTestResult, NotifyView, TelegramChannelView, TelegramChatsResult, TelegramInput,
 } from '../api-types.ts';
+import { TELEGRAM_CHAT_LABEL_MAX, TELEGRAM_MAX_CHATS } from '../limits.ts';
 import type { ChannelConfig, Channels } from '../notify/channel.ts';
 import type { Notifier } from '../notify/notifier.ts';
-import { internalErrorLine, listLimitOf, sendLimited, sendLimitOf } from '../notify/outbox.ts';
+import { chatsLimitOf, internalErrorLine, listLimitOf, sendLimited, sendLimitOf } from '../notify/outbox.ts';
+import { TELEGRAM_CHAT_ID, TELEGRAM_TOKEN } from '../notify/telegram.ts';
 import { languageOf, type Lang } from '../language.ts';
 import { notifyTextsFor } from '../notify/texts-lang.ts';
 import type { NotifySecretName, NotifySecrets } from '../secrets/notify.ts';
 import { DEFAULT_CHOICES, type NotifyStore, type StoredChannel } from '../store/notify.ts';
 import type { AppDeps } from './app.ts';
 
-// The routes of „Benachrichtigungen" (Design 11, 14 with N3): the two channels, their choices, a test, the list of Home
-// Assistant. Behind the sign-in like every route under /api. A secret is only ever written to its file (NotifySecrets);
-// an answer says only whether one is set, and an unexpected error is logged by its name only (NAMED_ERRORS).
+// The routes of „Benachrichtigungen" (Design 11, 14 with N3): the three channels, their choices, a test, the list of Home
+// Assistant, the chats of a Telegram bot. Behind the sign-in like every route under /api. A secret is only ever written
+// to its file (NotifySecrets); an answer says only whether one is set, and an unexpected error is logged by its name
+// only (NAMED_ERRORS). For Telegram that matters twice: its token is part of the address the sender calls, so no error
+// and no failure of a sender is ever passed on beyond its code.
 
 const NAMED_ERRORS = { config: { logErrorNameOnly: true } };
 
@@ -33,7 +37,7 @@ const SECURITIES: ReadonlySet<string> = new Set<EmailSecurity>(['tls', 'starttls
 const CHOICE_KEYS = ['enabled', 'onErrors', 'onWarnings', 'afterRuns', 'weekly'] as const satisfies readonly (keyof NotifyChoices)[];
 /** Design 17: in the demo the app sends only here. */
 const DEMO_HOSTS: ReadonlySet<string> = new Set(['127.0.0.1', 'localhost']);
-const SECRET_OF: Record<NotifyChannelKind, NotifySecretName> = { email: 'email-password', ha: 'ha-token' };
+const SECRET_OF: Record<NotifyChannelKind, NotifySecretName> = { email: 'email-password', ha: 'ha-token', telegram: 'telegram-token' };
 /** As X509Certificate.fingerprint256: 32 bytes in upper-case hex, joined by ':'. */
 const FINGERPRINT = /^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/;
 /** Design 10.1 „Adressen": one address, ASCII, local@domain, no space, `<`, `>` or comma, at most 254 characters. */
@@ -54,7 +58,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function kindOf(value: unknown): NotifyChannelKind | null {
-  return value === 'email' || value === 'ha' ? value : null;
+  return value === 'email' || value === 'ha' || value === 'telegram' ? value : null;
 }
 
 function validAddress(text: string): boolean {
@@ -170,6 +174,33 @@ function haInputOf(body: unknown, tokenStoredFor: (address: string) => boolean, 
   };
 }
 
+/**
+ * TelegramInput checked, or the refusal of the first field that is wrong. `tokenStored` says whether a stored token may
+ * stand in for a missing one: only where the channel is stored too (the host is always Telegram's, so there is no
+ * „other server" as for the two other channels). The token and the chat ID must have the form Telegram gives them: the
+ * token becomes part of the path that is called. In the demo nothing goes to Telegram at all.
+ */
+function telegramInputOf(body: unknown, tokenStored: boolean, demo: boolean): TelegramInput | Refusal {
+  if (!isRecord(body)) return no('invalid_input', 'token');
+  const wrong = typesOf(body, ['chatId'], ['token', 'chatLabel']);
+  if (wrong !== null) return wrong;
+  const broken = lineBreakIn(body, ['token', 'chatId', 'chatLabel']);
+  if (broken !== null) return broken;
+  if (demo) return no('notify_demo_no_telegram', 'token');
+  const token = (body.token as string | undefined)?.trim();
+  if (token === undefined ? !tokenStored : !TELEGRAM_TOKEN.test(token)) return no('notify_telegram_token_invalid', 'token');
+  const chatId = (body.chatId as string).trim();
+  if (!TELEGRAM_CHAT_ID.test(chatId)) return no('notify_telegram_chat_invalid', 'chatId');
+  const chatLabel = chatLabelOf(body.chatLabel);
+  return { chatId, chatLabel, ...(token === undefined ? {} : { token }) };
+}
+
+/** The name of a chat as it is shown: one line, trimmed, cut; '' without one. */
+function chatLabelOf(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  return Array.from(value.replace(/\s+/g, ' ').trim()).slice(0, TELEGRAM_CHAT_LABEL_MAX).join('').trim();
+}
+
 function isRefusal<T extends object>(value: T | Refusal): value is Refusal {
   return 'refused' in value;
 }
@@ -190,14 +221,14 @@ export function registerNotifyRoutes(app: FastifyInstance, deps: AppDeps & { not
     }
   }
 
-  function viewOf(channel: StoredChannel): EmailChannelView | HaChannelView {
+  function viewOf(channel: StoredChannel): EmailChannelView | HaChannelView | TelegramChannelView {
     const state = {
       ...channel.choices, lastOkAt: channel.lastOkAt, failingSince: channel.failingSince, lastFailure: channel.lastFailure,
       waiting: notify.store.outbox(channel.kind).length, pinnedCert: channel.pinnedCert,
     };
-    return channel.kind === 'email'
-      ? { ...state, ...channel.settings, passwordSet: secretSet('email-password') }
-      : { ...state, ...channel.settings, tokenSet: secretSet('ha-token') };
+    if (channel.kind === 'email') return { ...state, ...channel.settings, passwordSet: secretSet('email-password') };
+    if (channel.kind === 'ha') return { ...state, ...channel.settings, tokenSet: secretSet('ha-token') };
+    return { ...state, ...channel.settings, tokenSet: secretSet('telegram-token') };
   }
 
   const changed = () => deps.events.emit({ type: 'changed', what: 'notify' });
@@ -258,9 +289,11 @@ export function registerNotifyRoutes(app: FastifyInstance, deps: AppDeps & { not
   app.get('/api/notify', NAMED_ERRORS, async (): Promise<NotifyView> => {
     const email = notify.store.channel('email');
     const ha = notify.store.channel('ha');
+    const telegram = notify.store.channel('telegram');
     return {
       email: email === null ? null : viewOf(email) as EmailChannelView,
       ha: ha === null ? null : viewOf(ha) as HaChannelView,
+      telegram: telegram === null ? null : viewOf(telegram) as TelegramChannelView,
       demo: deps.demo,
     };
   });
@@ -290,6 +323,18 @@ export function registerNotifyRoutes(app: FastifyInstance, deps: AppDeps & { not
     const secret = token ?? (same ? storedToken : null);
     const pin = pinnedCert !== undefined ? pinnedCert : same ? before?.pinnedCert ?? null : null;
     const saved = await saveInOrder('ha', before, { now: secret, was: storedToken }, () => notify.store.saveChannel('ha', settings, pin));
+    return viewOf(saved);
+  });
+
+  app.put('/api/notify/telegram', NAMED_ERRORS, async (request, reply) => {
+    const before = notify.store.channel('telegram');
+    const storedToken = notify.secrets.get('telegram-token');
+    const input = telegramInputOf(request.body, storedToken !== null && before !== null, deps.demo);
+    if (isRefusal(input)) return refuse(reply, input);
+    const { token, ...settings } = input;
+    // telegramInputOf took a missing token only where a stored one belongs to the stored channel.
+    const secret = token ?? storedToken;
+    const saved = await saveInOrder('telegram', before, { now: secret, was: storedToken }, () => notify.store.saveChannel('telegram', settings));
     return viewOf(saved);
   });
 
@@ -387,6 +432,54 @@ export function registerNotifyRoutes(app: FastifyInstance, deps: AppDeps & { not
       kind: 'ha', settings, token: token ?? (same ? storedToken : null) ?? '',
       pinnedCert: pinnedCert === undefined ? (same ? stored?.pinnedCert ?? null : null) : pinnedCert,
     }), stored?.choices ?? DEFAULT_CHOICES.ha);
+  });
+
+  app.post('/api/notify/telegram/test', NAMED_ERRORS, async (request, reply) => {
+    const stored = notify.store.channel('telegram');
+    const storedToken = notify.secrets.get('telegram-token');
+    if (request.body === undefined || request.body === null) {
+      if (stored === null || stored.kind !== 'telegram') return notFound(reply);
+      if (deps.demo) return refuse(reply, no('notify_demo_no_telegram', 'token'));
+      return runTest('telegram', reply, () => ({ kind: 'telegram', settings: stored.settings, token: storedToken ?? '' }), stored.choices);
+    }
+    const input = telegramInputOf(request.body, storedToken !== null && stored !== null, deps.demo);
+    if (isRefusal(input)) return refuse(reply, input);
+    const { token, ...settings } = input;
+    return runTest('telegram', reply, () => ({ kind: 'telegram', settings, token: token ?? storedToken ?? '' }), stored?.choices ?? DEFAULT_CHOICES.telegram);
+  });
+
+  /**
+   * „Chat finden": the chats that wrote to the bot. With the typed token, or with the stored one when the field is
+   * empty and the channel is stored. Only looks: nothing is stored, and the answer holds the ID and the name of each
+   * chat or the code of a failure, nothing else the sender handed over.
+   */
+  app.post('/api/notify/telegram/chats', NAMED_ERRORS, async (request, reply): Promise<unknown> => {
+    const body = request.body ?? {};
+    if (!isRecord(body)) return refuse(reply, no('invalid_input', 'token'));
+    const wrong = typesOf(body, [], ['token']);
+    if (wrong !== null) return refuse(reply, wrong);
+    const broken = lineBreakIn(body, ['token']);
+    if (broken !== null) return refuse(reply, broken);
+    if (deps.demo) return refuse(reply, no('notify_demo_no_telegram', 'token'));
+    const typed = (body.token as string | undefined)?.trim();
+    const token = typed ?? (notify.store.channel('telegram') === null ? null : notify.secrets.get('telegram-token'));
+    if (token === null || !TELEGRAM_TOKEN.test(token)) return refuse(reply, no('notify_telegram_token_invalid', 'token'));
+    const limit = notify.sendLimitMs ?? chatsLimitOf();
+    let timer: NodeJS.Timeout | undefined;
+    const timeUp = new Promise<TelegramChatsResult>((resolve) => {
+      timer = setTimeout(() => resolve({ ok: false, failure: { code: 'telegram_timeout' } }), limit);
+      timer.unref();
+    });
+    try {
+      const result = await Promise.race([notify.channels.telegramChats(token), timeUp]);
+      if (!result.ok) return { ok: false, failure: { code: result.failure.code } } satisfies TelegramChatsResult;
+      return {
+        ok: true,
+        chats: result.chats.slice(0, TELEGRAM_MAX_CHATS).map((one) => ({ id: String(one.id), label: chatLabelOf(one.label) })),
+      } satisfies TelegramChatsResult;
+    } finally {
+      clearTimeout(timer);
+    }
   });
 
   app.post('/api/notify/ha/services', NAMED_ERRORS, async (request, reply): Promise<unknown> => {

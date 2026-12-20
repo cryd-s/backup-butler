@@ -819,6 +819,7 @@ export function createConnectService(deps: ConnectDeps): ConnectService {
     try {
       if (document.secrets.notify.emailPassword !== undefined) deps.notifySecrets.set('email-password', document.secrets.notify.emailPassword);
       if (document.secrets.notify.haToken !== undefined) deps.notifySecrets.set('ha-token', document.secrets.notify.haToken);
+      if (document.secrets.notify.telegramToken !== undefined) deps.notifySecrets.set('telegram-token', document.secrets.notify.telegramToken);
     } catch (err) {
       log(`Verbinden: die Zugänge der Benachrichtigungen ließen sich nicht übernehmen: ${nameOf(err)}`);
     }

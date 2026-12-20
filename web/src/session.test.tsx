@@ -22,7 +22,7 @@ function mockState(partial: Partial<StateResponse>) {
     emergencyKeyConfirmed: false,
     firstTargetAdded: false,
     connectAllowed: false,
-    connectHint: false,
+    connectHint: false, assistantOpen: false,
     ...partial,
   });
 }
@@ -70,6 +70,12 @@ describe('Gate', () => {
     render(gate);
     expect(await screen.findByText('APP')).toBeInTheDocument();
     expect(screen.queryByText('SETUP-BACKUP')).not.toBeInTheDocument();
+  });
+  it('keeps the backup step while the assistant of the first start is open, also with a target', async () => {
+    mockState({ setupDone: true, loggedIn: true, ...backupSetUp, assistantOpen: true });
+    render(gate);
+    expect(await screen.findByText('SETUP-BACKUP')).toBeInTheDocument();
+    expect(screen.queryByText('APP')).not.toBeInTheDocument();
   });
   it('tells the caller of refresh whether the state could be loaded, and keeps the old one meanwhile', async () => {
     let refreshNow: () => Promise<ApiFailure | null> = async () => null;

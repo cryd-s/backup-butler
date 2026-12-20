@@ -775,7 +775,9 @@ export function registerTargetRoutes(app: FastifyInstance, deps: AppDeps, log: (
     }
     deps.settings.set(FIRST_TARGET_ADDED, '1');
     tickFirstTarget(target);
-    return reply.code(201).send(await viewOf(target, true));
+    // The set-up has just opened the target and noted what it found (noteSetUp): a check of its own would have restic
+    // open it twice more, a second or two the person at the form waits for. Without a note, the check as before.
+    return reply.code(201).send(await viewOf(target, true, deps.targetService.knownHealth(target.id)?.health));
   });
 
   // „Neu anmelden": a finished sign-in for a target in OneDrive or in Google Drive, each at its own service. Only the

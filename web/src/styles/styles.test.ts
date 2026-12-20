@@ -390,6 +390,16 @@ describe('the style files', () => {
     expect(top).toMatch(/gap:\s*0 var\(--s8\);/);
   });
 
+  it('„Projekt unterstützen“ stands in the flow at the end of the page and is never fixed to the window', () => {
+    // Fixed in the bottom right corner it lay on the buttons of the bar that sticks to the bottom of „Wiederherstellen“
+    // (.rs-bar), on every window too narrow to leave room beside the page (seen in a picture, 20.12.2026).
+    if (!files.includes('shell.css')) return;
+    const rules = rulesOf(cssOf('shell.css')).filter((rule) => rule.selector.endsWith('.shell-support'));
+    expect(rules.length).toBeGreaterThan(0);
+    for (const rule of rules) expect(rule.body).not.toMatch(/position:\s*(fixed|sticky|absolute)/);
+    for (const rule of rules) expect(rule.body).not.toMatch(/z-index/);
+  });
+
   it('one break for the layout: every @media with a max-width is 699.98px, and tokens.css has none (P3, E11-6)', () => {
     const offending = texts.flatMap(({ file, css }) =>
       [...css.matchAll(/@media[^{]*max-width:\s*([\d.]+px)/g)].filter((match) => match[1] !== '699.98px').map((match) => `${file}: ${match[0]}`),

@@ -13,7 +13,8 @@ once a minute and shows the answer. It cannot start, change or delete anything i
 ### What you get
 
 - A dashboard card, `custom:backup-butler-card`, that shows all of it at a glance: one sentence on how things stand,
-  every folder, container and VM with the destinations it goes to, and how full each destination is.
+  every folder, container and VM with the destinations it goes to, and how full each destination is and how much
+  of it is still free.
 - One device "Backup Butler" for the app: the status in the app's own words (everything backed up, attention, error,
   not everything backed up yet, nothing backed up yet), a problem sensor, a running sensor, the last and the next
   backup, and the amount of protected data.
@@ -107,7 +108,7 @@ die App einmal pro Minute und zeigt die Antwort. Starten, ändern oder löschen 
 ### Was du bekommst
 
 - Eine Karte fürs Dashboard, `custom:backup-butler-card`, die alles auf einen Blick zeigt: ein Satz zum Stand, jeder
-  Ordner, Container und jede VM mit ihren Zielen, und wie voll jedes Ziel ist.
+  Ordner, Container und jede VM mit ihren Zielen, und wie voll jedes Ziel ist und wie viel dort noch frei ist.
 - Ein Gerät „Backup Butler“ für die App: den Stand in den Worten der App (alles gesichert, Achtung, Fehler, noch nicht
   alles gesichert, noch nichts gesichert), einen Problem-Sensor, einen Läuft-Sensor, das letzte und das nächste Backup
   und die Menge der gesicherten Daten.

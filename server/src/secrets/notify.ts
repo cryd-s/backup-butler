@@ -2,12 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ensurePrivateDir, readPrivateFile, writePrivateFile } from '../store/private-files.ts';
 
-// The secrets of the notifications (Design 13): the password of the mail server and the access key of Home Assistant,
-// each a file readable by root alone in a folder only root enters. Never in the database, the log, or an answer.
+// The secrets of the notifications (Design 13): the password of the mail server, the access key of Home Assistant and
+// the bot token of Telegram, each a file readable by root alone in a folder only root enters. Never in the database,
+// the log, or an answer.
 
-export type NotifySecretName = 'email-password' | 'ha-token';
+export type NotifySecretName = 'email-password' | 'ha-token' | 'telegram-token';
 
-const NAMES: ReadonlySet<string> = new Set<NotifySecretName>(['email-password', 'ha-token']);
+const NAMES: ReadonlySet<string> = new Set<NotifySecretName>(['email-password', 'ha-token', 'telegram-token']);
 
 /** The message names no value. */
 function checkName(name: NotifySecretName): void {

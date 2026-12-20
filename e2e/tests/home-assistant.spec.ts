@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { chromium, expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { finishAssistant } from './first-start.ts';
 import { HA_ZIP_PATH, installCommand } from '../../web/src/ha-integration.ts';
 import { t } from '../../web/src/strings.ts';
 
@@ -52,14 +53,14 @@ async function signIn(): Promise<void> {
   await page.getByLabel('Passwort wiederholen').fill(PASSWORD);
   await page.getByRole('button', { name: 'Konto anlegen' }).click();
   await page.getByRole('button', { name: 'Neu einrichten' }).click();
-  await expect(page.getByText('Schritt 1 von 3')).toBeVisible();
+  await expect(page.getByText('Schritt 1 von 5')).toBeVisible();
   await page.getByLabel('Backup-Passwort', { exact: true }).fill('anderes-passwort-2');
   await page.getByLabel('Backup-Passwort wiederholen').fill('anderes-passwort-2');
   await page.getByRole('button', { name: 'Weiter' }).click();
-  await expect(page.getByText('Schritt 2 von 3')).toBeVisible();
+  await expect(page.getByText('Schritt 2 von 5')).toBeVisible();
   await page.getByLabel('Ich habe den Schlüssel gesichert.').check();
   await page.getByRole('button', { name: 'Weiter' }).click();
-  await expect(page.getByText('Schritt 3 von 3')).toBeVisible();
+  await expect(page.getByText('Schritt 3 von 5')).toBeVisible();
   await page.getByRole('button', { name: 'Ordner wählen' }).click();
   const picker = page.getByRole('dialog', { name: 'Ordner wählen' });
   await picker.getByRole('button', { name: 'ziel', exact: true }).click();
@@ -67,6 +68,7 @@ async function signIn(): Promise<void> {
   await picker.getByRole('button', { name: 'Diesen Ordner nehmen' }).click();
   await expect(picker).toHaveCount(0);
   await page.getByRole('button', { name: 'Ziel anlegen' }).click();
+  await finishAssistant(page);
   await expect(page.getByRole('heading', { name: t.overview.health.idle })).toBeVisible({ timeout: 30_000 });
 }
 

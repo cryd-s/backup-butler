@@ -15,7 +15,8 @@ import { handlerOf, isHandledKind } from '../targets/kind-handler.ts';
 import { isPathKind } from '../targets/kinds.ts';
 import type { AppDeps } from './app.ts';
 import {
-  type AttemptGate, type CheckPassword, createAttemptGate, EMERGENCY_KEY_CONFIRMED, fieldOf, sendTooManyAttempts,
+  type AttemptGate, type CheckPassword, createAttemptGate, EMERGENCY_KEY_CONFIRMED, fieldOf, FIRST_TARGET_ADDED,
+  sendTooManyAttempts, SETUP_ASSISTANT_OPEN,
 } from './auth-routes.ts';
 
 // The session guard protects every route here, and the request header every
@@ -95,7 +96,20 @@ export function registerSetupRoutes(
     if (!deps.secrets.hasBackupPassword()) {
       return reply.code(409).send({ error: { code: 'backup_password_required' } } satisfies ApiErrorBody);
     }
+    // The first confirmation on an installation without a target is the first start: its assistant opens (targets, what
+    // goes where, the schedule of each target). Never a second time, and never where a target exists or once existed.
+    const firstStart =
+      deps.settings.get(EMERGENCY_KEY_CONFIRMED) === null &&
+      deps.settings.get(FIRST_TARGET_ADDED) === null &&
+      deps.targets.list().length === 0;
     deps.settings.set(EMERGENCY_KEY_CONFIRMED, '1');
+    if (firstStart) deps.settings.set(SETUP_ASSISTANT_OPEN, '1');
+    return reply.code(204).send();
+  });
+
+  /** „Fertig“ of the assistant of the first start: it is closed and never opens again. Closing what is closed is no error. */
+  app.post('/api/setup/assistant/done', NAMED_ERRORS, async (_request, reply) => {
+    deps.settings.delete(SETUP_ASSISTANT_OPEN);
     return reply.code(204).send();
   });
 

@@ -41,6 +41,8 @@ const KEY = generateEmergencyKey(() => Buffer.alloc(32, 7));
 const OTHER_KEY = generateEmergencyKey(() => Buffer.alloc(32, 9));
 const BOX_CONF = 'geheimer-box-zugang-abc';
 const HA_TOKEN = 'test-ha-token-abc';
+// Made up, in the form of a bot token of Telegram.
+const TELEGRAM_TOKEN = '000000:TEST-kein-echter-Schluessel';
 const FIRST_REPO = 'a'.repeat(64);
 const BOX_REPO = 'b'.repeat(64);
 const DRIVE_REPO = 'c'.repeat(64);
@@ -462,6 +464,8 @@ describe('connect', () => {
     expect(secrets.read(ids.box, 'ssh-key')).toBe('test-ssh-schluessel-abc');
     expect(secrets.read(ids.box, 'rclone.conf')).toContain(`key_file = ${secrets.file(ids.box, 'ssh-key')}`);
     expect(new NotifySecrets(dir).get('ha-token')).toBe(HA_TOKEN);
+    // No Telegram in this document: no token file appears.
+    expect(new NotifySecrets(dir).get('telegram-token')).toBeNull();
     // The log of the run: one entry connect with the step connected.
     const runs = deps.runs.list(10);
     expect(runs.map((run) => run.kind)).toEqual(['connect']);
@@ -494,6 +498,29 @@ describe('connect', () => {
     expect(deps.settings.get('emergency_key_confirmed')).toBe('1');
     expect(deps.settings.get('first_target_added')).toBe('1');
     expect(db.prepare('select count(*) as n from target_checks').get()).toEqual({ n: 3 });
+  });
+
+  it('a channel of Telegram is taken over with its bot token, as Home Assistant with its access key: the token into its own file only', async () => {
+    const withTelegram = structuredClone(document);
+    withTelegram.tables.notify_channels!.push({
+      kind: 'telegram', enabled: 1, on_errors: 1, on_warnings: 1, after_runs: 0, weekly: 0,
+      settings: JSON.stringify({ chatId: '4711', chatLabel: 'Testchat' }), pinned_cert: null,
+    });
+    withTelegram.secrets.notify.telegramToken = TELEGRAM_TOKEN;
+    restic.document = JSON.stringify(withTelegram);
+    const found = await connect.open({ target: local(), secret: PASSWORD });
+    await connect.key(found.connectId, KEY);
+    await connect.finish(found.connectId, { withoutSettings: false }, NOW);
+    const secrets = new NotifySecrets(dir);
+    expect(secrets.get('telegram-token')).toBe(TELEGRAM_TOKEN);
+    expect(secrets.get('ha-token')).toBe(HA_TOKEN);
+    expect(new NotifyStore(db).channel('telegram')).toMatchObject({
+      kind: 'telegram', settings: { chatId: '4711', chatLabel: 'Testchat' }, choices: { enabled: true }, pinnedCert: null,
+    });
+    // Nowhere else: no table, no line of the log, no step of the run holds it.
+    const tables = (db.prepare("select name from sqlite_master where type = 'table'").all() as { name: string }[]).map((row) => row.name);
+    expect(JSON.stringify(tables.map((name) => db.prepare(`select * from "${name}"`).all()))).not.toContain(TELEGRAM_TOKEN);
+    expect(logs.join('\n')).not.toContain(TELEGRAM_TOKEN);
   });
 
   it('a document of schema 12 connects with no row in target_kinds', async () => {

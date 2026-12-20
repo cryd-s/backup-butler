@@ -184,6 +184,15 @@ export const HA_TOTAL_MS = 15_000;
 export const HA_MAX_BODY_BYTES = 1_048_576;
 /** The longest message sent to Home Assistant, in characters (Design 8.7). */
 export const HA_MESSAGE_MAX = 1000;
+/** Telegram: the connection, the whole request, the largest answer read („Chat finden"), as for Home Assistant. */
+export const TELEGRAM_CONNECT_MS = 10_000;
+export const TELEGRAM_TOTAL_MS = 15_000;
+export const TELEGRAM_MAX_BODY_BYTES = 1_048_576;
+/** The longest text sent to Telegram, in characters; Telegram itself takes 4096. */
+export const TELEGRAM_MESSAGE_MAX = 4000;
+/** The most chats „Chat finden" offers, and the longest name of one, in characters. */
+export const TELEGRAM_MAX_CHATS = 20;
+export const TELEGRAM_CHAT_LABEL_MAX = 80;
 /** At most this many names in a line of a message, then „und n weitere" (Design 8.2). */
 export const MESSAGE_MAX_NAMES = 10;
 /** Die tägliche Prüfung: nur wenn 25 Stunden lang weder ein Lauf noch eine Prüfung das Ziel erreicht hat (ZD10). */

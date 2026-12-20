@@ -63,27 +63,32 @@ function rhythmHint(schedule: Schedule | null, daily: string, area: string | nul
   return null;
 }
 
+/** Which of the two windows of a target: when it is backed up, or how many states it keeps. */
+export type WhenPart = 'schedule' | 'retention';
+
 /**
- * „<Ziel>: wann und wie lange": the target's own rhythm or the overall schedule, and how many states it keeps; below them
- * the same for each of the three kinds, open (Etappe 9): „Wie das Ziel" or an own schedule, „Wie das Ziel" or own numbers.
- * `overall` is the stored overall schedule (null when it cannot be read). When a number gets smaller, saving asks first,
- * naming the entries that follow the smaller numbers; any change of a field takes the question back. Everything goes in
- * one PATCH. Mounted only while open.
+ * Two windows of a target, apart since 20.12.2026 (the owner: the rotation must stand apart from the schedule and be
+ * set per target). „<Ziel>: Zeitplan": the target's own rhythm or the overall schedule, below it the same choice for each
+ * of the three kinds („Wie das Ziel" or an own schedule). „<Ziel>: Aufbewahrung": how many states the target keeps, below
+ * it „Wie das Ziel" or own numbers for each kind. A window shows and sends only its own half; the other half stays as it
+ * is stored. `overall` is the stored overall schedule (null when it cannot be read). When a number gets smaller, saving
+ * asks first, naming the entries that follow the smaller numbers; any change of a field takes the question back. One
+ * PATCH. Mounted only while open.
  */
 export function TargetWhenDialog(props: {
+  part: WhenPart;
   target: TargetView;
   overall: Schedule | null;
   onSaved(): void;
   onClose(): void;
 }): React.JSX.Element {
-  const { target, overall } = props;
+  const { target, overall, part } = props;
   const texts = t.settings.when;
   const { refresh } = useSession();
   const formId = useId();
   const prefix = useId();
   const scheduleId = `${prefix}-schedule`;
-  const scheduleHeading = useId();
-  const retentionHeading = useId();
+  const wholeHeading = useId();
   const kindsHeading = useId();
   const groupName = useId();
   const [follows, setFollows] = useState(target.schedule === null);
@@ -128,14 +133,17 @@ export function TargetWhenDialog(props: {
   const shownSchedule = refused ? found : {};
 
   const fromValues = scheduleFromValues(schedule);
-  // What the hint speaks of: the rhythm in force with the choice as it stands (nothing while the fields are wrong).
-  const inForce: Schedule | null = follows ? overall : Object.keys(found).length > 0 ? null : (fromValues as Schedule);
+  // What the hint speaks of. In the window of the schedule: the rhythm in force with the choice as it stands (nothing
+  // while the fields are wrong). In the window of the numbers: the rhythm the target has.
+  const inForce: Schedule | null =
+    part === 'retention' ? target.effectiveSchedule : follows ? overall : Object.keys(found).length > 0 ? null : (fromValues as Schedule);
 
+  // Only the half this window shows can be wrong.
   const kindFound = (kind: AreaKind) => {
     const state = kinds[kind];
     return {
-      schedule: state.scheduleOwn ? scheduleErrors(state.schedule) : ({} as ScheduleFieldErrors),
-      retention: state.retentionOwn ? retentionErrors(state.retention) : {},
+      schedule: part === 'schedule' && state.scheduleOwn ? scheduleErrors(state.schedule) : ({} as ScheduleFieldErrors),
+      retention: part === 'retention' && state.retentionOwn ? retentionErrors(state.retention) : {},
     };
   };
 
@@ -183,14 +191,15 @@ export function TargetWhenDialog(props: {
   async function save(event: FormEvent): Promise<void> {
     event.preventDefault();
     if (busy) return;
-    const wrongRetention = Object.keys(retentionFound).length > 0;
+    const wrongSchedule = part === 'schedule' && Object.keys(found).length > 0;
+    const wrongRetention = part === 'retention' && Object.keys(retentionFound).length > 0;
     const wrongKinds = KINDS.some((kind) => {
       const own = kindFound(kind);
       return Object.keys(own.schedule).length > 0 || Object.keys(own.retention).length > 0;
     });
-    if (Object.keys(found).length > 0 || wrongRetention || wrongKinds) {
+    if (wrongSchedule || wrongRetention || wrongKinds) {
       setRefused(true);
-      if (focusFirstWrongScheduleField(scheduleId, found)) return;
+      if (wrongSchedule && focusFirstWrongScheduleField(scheduleId, found)) return;
       if (wrongRetention) {
         const field = KEYS.find((key) => retentionFound[key] !== undefined) ?? 'daily';
         document.getElementById(`${prefix}-retention-numbers-${field}`)?.focus();
@@ -207,26 +216,27 @@ export function TargetWhenDialog(props: {
       }
       return;
     }
-    if (!asking && followersOfSmaller().length > 0) {
+    // Only numbers that get smaller remove states; the window of the schedule changes none.
+    if (part === 'retention' && !asking && followersOfSmaller().length > 0) {
       setAsking(true);
       return;
     }
     setError(null);
     setBusy(true);
+    // Only this window's half is sent; what is left out stays as it is stored (the server takes each field alone).
     const perKind: TargetKindsPatch = {};
     for (const kind of KINDS) {
       const state = kinds[kind];
-      perKind[kind] = {
-        schedule: state.scheduleOwn ? scheduleFromValues(state.schedule) : null,
-        retention: state.retentionOwn ? numbersOf(state.retention) : null,
-      };
+      perKind[kind] =
+        part === 'schedule'
+          ? { schedule: state.scheduleOwn ? scheduleFromValues(state.schedule) : null }
+          : { retention: state.retentionOwn ? numbersOf(state.retention) : null };
     }
     try {
-      await patchTarget(target.id, {
-        schedule: follows ? null : fromValues,
-        retention: numbersOf(retention),
-        kinds: perKind,
-      });
+      await patchTarget(
+        target.id,
+        part === 'schedule' ? { schedule: follows ? null : fromValues, kinds: perKind } : { retention: numbersOf(retention), kinds: perKind },
+      );
     } catch (caught) {
       const failure = caught instanceof ApiFailure ? caught : new ApiFailure(0, 'unknown');
       setError(errorText(failure.code, failure.retryAfterSeconds));
@@ -239,11 +249,12 @@ export function TargetWhenDialog(props: {
     props.onClose();
   }
 
-  const hint = rhythmHint(inForce, retention.daily, null);
+  // The numbers the sentence names: the typed ones in their own window, the stored ones in the window of the schedule.
+  const hint = rhythmHint(inForce, part === 'retention' ? retention.daily : String(target.retention.daily), null);
 
   return (
     <Dialog
-      title={texts.title(target.name)}
+      title={part === 'schedule' ? texts.titleSchedule(target.name) : texts.titleRetention(target.name)}
       open
       onClose={props.onClose}
       footer={
@@ -259,60 +270,62 @@ export function TargetWhenDialog(props: {
       }
     >
       <form id={formId} className="ov-area-form" noValidate onSubmit={(event) => void save(event)}>
-        <section className="ov-area-part" aria-labelledby={scheduleHeading}>
-          <h3 className="ov-area-heading" id={scheduleHeading}>
-            {texts.schedule}
+        <section className="ov-area-part" aria-labelledby={wholeHeading}>
+          <h3 className="ov-area-heading" id={wholeHeading}>
+            {texts.wholeTarget}
           </h3>
-          <div role="radiogroup" aria-labelledby={scheduleHeading} className="ov-choices">
-            <label className="ov-choice">
-              <input
-                type="radio"
-                className="ov-radio"
-                name={groupName}
-                checked={follows}
-                onChange={() => change(() => setFollows(true))}
+          {part === 'schedule' ? (
+            <>
+              <div role="radiogroup" aria-labelledby={wholeHeading} className="ov-choices">
+                <label className="ov-choice">
+                  <input
+                    type="radio"
+                    className="ov-radio"
+                    name={groupName}
+                    checked={follows}
+                    onChange={() => change(() => setFollows(true))}
+                  />
+                  <span className="ov-choice-text">
+                    <span className="ov-choice-name">{texts.followOverall(overallRhythm)}</span>
+                  </span>
+                </label>
+                <label className="ov-choice">
+                  <input
+                    type="radio"
+                    className="ov-radio"
+                    name={groupName}
+                    checked={!follows}
+                    onChange={() => change(() => setFollows(false))}
+                  />
+                  <span className="ov-choice-text">
+                    <span className="ov-choice-name">{texts.ownSchedule}</span>
+                  </span>
+                </label>
+              </div>
+              {!follows && (
+                <ScheduleFields
+                  values={schedule}
+                  errors={shownSchedule}
+                  stored={target.schedule}
+                  now={openedAt}
+                  onChange={(next) => change(() => setSchedule(next))}
+                  idPrefix={scheduleId}
+                />
+              )}
+              {hint !== null && <p className="ov-hint">{hint}</p>}
+            </>
+          ) : (
+            <>
+              <RetentionFields
+                values={retention}
+                errors={shownRetention}
+                onChange={(next) => change(() => setRetention(next))}
+                idPrefix={`${prefix}-retention`}
               />
-              <span className="ov-choice-text">
-                <span className="ov-choice-name">{texts.followOverall(overallRhythm)}</span>
-              </span>
-            </label>
-            <label className="ov-choice">
-              <input
-                type="radio"
-                className="ov-radio"
-                name={groupName}
-                checked={!follows}
-                onChange={() => change(() => setFollows(false))}
-              />
-              <span className="ov-choice-text">
-                <span className="ov-choice-name">{texts.ownSchedule}</span>
-              </span>
-            </label>
-          </div>
-          {!follows && (
-            <ScheduleFields
-              values={schedule}
-              errors={shownSchedule}
-              stored={target.schedule}
-              now={openedAt}
-              onChange={(next) => change(() => setSchedule(next))}
-              idPrefix={scheduleId}
-            />
+              {hint !== null && <p className="ov-hint">{hint}</p>}
+              {ownAbove.length > 0 && <p className="ov-hint">{texts.ownNumbersHave(ownAbove.join(', '))}</p>}
+            </>
           )}
-        </section>
-
-        <section className="ov-area-part" aria-labelledby={retentionHeading}>
-          <h3 className="ov-area-heading" id={retentionHeading}>
-            {texts.retention}
-          </h3>
-          <RetentionFields
-            values={retention}
-            errors={shownRetention}
-            onChange={(next) => change(() => setRetention(next))}
-            idPrefix={`${prefix}-retention`}
-          />
-          {hint !== null && <p className="ov-hint">{hint}</p>}
-          {ownAbove.length > 0 && <p className="ov-hint">{texts.ownNumbersHave(ownAbove.join(', '))}</p>}
         </section>
 
         <section className="ov-area-part" aria-labelledby={kindsHeading}>
@@ -323,19 +336,20 @@ export function TargetWhenDialog(props: {
           {KINDS.map((kind) => (
             <KindPart
               key={kind}
+              part={part}
               kind={kind}
               view={target.kinds[kind]}
               state={kinds[kind]}
               errors={refused ? kindFound(kind) : { schedule: {}, retention: {} }}
               hint={(() => {
                 const state = kinds[kind];
-                if (!state.retentionOwn) return null;
-                const rhythm: Schedule | null = state.scheduleOwn
-                  ? Object.keys(scheduleErrors(state.schedule)).length > 0
-                    ? null
-                    : (scheduleFromValues(state.schedule) as Schedule)
-                  : inForce;
-                return rhythmHint(rhythm, state.retention.daily, t.overview.areas[kind]);
+                const view = target.kinds[kind];
+                const area = t.overview.areas[kind];
+                // Own numbers: what they mean with the rhythm in force for the kind.
+                if (part === 'retention') return state.retentionOwn ? rhythmHint(view.effectiveSchedule, state.retention.daily, area) : null;
+                // An own schedule: what the numbers in force for the kind mean with it (nothing while a field is wrong).
+                if (!state.scheduleOwn || Object.keys(scheduleErrors(state.schedule)).length > 0) return null;
+                return rhythmHint(scheduleFromValues(state.schedule) as Schedule, String(view.effectiveRetention.daily), area);
               })()}
               now={openedAt}
               idPrefix={`${prefix}-${kind}`}
@@ -362,8 +376,9 @@ export function TargetWhenDialog(props: {
   );
 }
 
-/** The part of one kind: its schedule and its numbers, each „Wie das Ziel" or its own. */
+/** The part of one kind in a window: its schedule, or its numbers, „Wie das Ziel" or its own. */
 function KindPart(props: {
+  part: WhenPart;
   kind: AreaKind;
   view: TargetView['kinds'][AreaKind];
   state: KindState;
@@ -376,90 +391,47 @@ function KindPart(props: {
   onRetention(own: boolean): void;
   onRetentionValues(values: RetentionValues): void;
 }): React.JSX.Element {
-  const { kind, view, state, idPrefix } = props;
+  const { part, kind, view, state, idPrefix } = props;
   const texts = t.settings.when;
-  const area = t.overview.areas[kind];
   const headingId = useId();
-  const scheduleLabel = useId();
-  const retentionLabel = useId();
-  const scheduleGroup = useId();
-  const retentionGroup = useId();
+  const group = useId();
+  const own = part === 'schedule' ? state.scheduleOwn : state.retentionOwn;
+  const choose = part === 'schedule' ? props.onSchedule : props.onRetention;
   return (
     <section className="st-kind" aria-labelledby={headingId}>
       <h4 className="st-kind-heading" id={headingId}>
-        {area}
+        {t.overview.areas[kind]}
       </h4>
-      <p className="st-kind-label" id={scheduleLabel}>
-        {texts.kindSchedule}
-      </p>
-      <div role="radiogroup" aria-labelledby={`${headingId} ${scheduleLabel}`} className="ov-choices">
+      <div role="radiogroup" aria-labelledby={headingId} className="ov-choices">
         <label className="ov-choice">
-          <input
-            type="radio"
-            className="ov-radio"
-            name={scheduleGroup}
-            checked={!state.scheduleOwn}
-            onChange={() => props.onSchedule(false)}
-          />
+          <input type="radio" className="ov-radio" name={group} checked={!own} onChange={() => choose(false)} />
           <span className="ov-choice-text">
             <span className="ov-choice-name">{texts.sameAsTarget}</span>
           </span>
         </label>
         <label className="ov-choice">
-          <input
-            type="radio"
-            className="ov-radio"
-            name={scheduleGroup}
-            checked={state.scheduleOwn}
-            onChange={() => props.onSchedule(true)}
-          />
+          <input type="radio" className="ov-radio" name={group} checked={own} onChange={() => choose(true)} />
           <span className="ov-choice-text">
-            <span className="ov-choice-name">{texts.ownKindSchedule}</span>
+            <span className="ov-choice-name">{part === 'schedule' ? texts.ownKindSchedule : texts.ownKindRetention}</span>
           </span>
         </label>
       </div>
-      {state.scheduleOwn && (
-        <ScheduleFields
-          values={state.schedule}
-          errors={props.errors.schedule}
-          stored={view.schedule}
-          now={props.now}
-          onChange={props.onScheduleValues}
-          idPrefix={`${idPrefix}-schedule`}
-        />
+      {part === 'schedule' && state.scheduleOwn && (
+        <>
+          <ScheduleFields
+            values={state.schedule}
+            errors={props.errors.schedule}
+            stored={view.schedule}
+            now={props.now}
+            onChange={props.onScheduleValues}
+            idPrefix={`${idPrefix}-schedule`}
+          />
+          {/* A VM is shut down for its backup: an own, more frequent schedule shuts it down more often. */}
+          {kind === 'vms' && <p className="ov-hint">{texts.vmHint}</p>}
+          {props.hint !== null && <p className="ov-hint">{props.hint}</p>}
+        </>
       )}
-      {/* A VM is shut down for its backup: an own, more frequent schedule shuts it down more often. */}
-      {kind === 'vms' && state.scheduleOwn && <p className="ov-hint">{texts.vmHint}</p>}
-      <p className="st-kind-label" id={retentionLabel}>
-        {texts.kindRetention}
-      </p>
-      <div role="radiogroup" aria-labelledby={`${headingId} ${retentionLabel}`} className="ov-choices">
-        <label className="ov-choice">
-          <input
-            type="radio"
-            className="ov-radio"
-            name={retentionGroup}
-            checked={!state.retentionOwn}
-            onChange={() => props.onRetention(false)}
-          />
-          <span className="ov-choice-text">
-            <span className="ov-choice-name">{texts.sameAsTarget}</span>
-          </span>
-        </label>
-        <label className="ov-choice">
-          <input
-            type="radio"
-            className="ov-radio"
-            name={retentionGroup}
-            checked={state.retentionOwn}
-            onChange={() => props.onRetention(true)}
-          />
-          <span className="ov-choice-text">
-            <span className="ov-choice-name">{texts.ownKindRetention}</span>
-          </span>
-        </label>
-      </div>
-      {state.retentionOwn && (
+      {part === 'retention' && state.retentionOwn && (
         <>
           <RetentionFields
             values={state.retention}

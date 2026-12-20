@@ -63,7 +63,7 @@ class FakeEventSource extends EventTarget {
 const signedIn: StateResponse = {
   setupDone: true, loggedIn: true, demo: false, username: 'chef', version: '0.1.0',
   setupCodeNeeded: false,
-  backupPasswordSet: true, emergencyKeyConfirmed: true, firstTargetAdded: true, connectAllowed: false, connectHint: false,
+  backupPasswordSet: true, emergencyKeyConfirmed: true, firstTargetAdded: true, connectAllowed: false, connectHint: false, assistantOpen: false,
 };
 const signedOut: StateResponse = { ...signedIn, loggedIn: false, username: null };
 

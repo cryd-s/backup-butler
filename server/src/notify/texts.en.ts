@@ -85,6 +85,8 @@ const box = {
     `Email notifications haven’t been arriving ${sinceDay(days)}. Under “Settings” › “Notifications” you can see what is wrong.`,
   notifyFailingHa: (days: number) =>
     `Notifications to Home Assistant haven’t been arriving ${sinceDay(days)}. Under “Settings” › “Notifications” you can see what is wrong.`,
+  notifyFailingTelegram: (days: number) =>
+    `Notifications over Telegram haven’t been arriving ${sinceDay(days)}. Under “Settings” › “Notifications” you can see what is wrong.`,
   noTargetItem: (item: string) => `${item} is turned on but has no destination selected. Open ${item} and choose “${whereAndHowLong}”.`,
   checkFailed: (target: string) =>
     `The monthly check found damaged parts in ${target}. Under “Settings” › “Destinations” you can see what to do now.`,
@@ -132,7 +134,9 @@ function reasonText(reason: StatusReason, now: Date): string {
     case 'run_warning': return box.runWarning(dayWord(reason.at, now), formatTimeOfDay(reason.at));
     case 'container_paused': return box.containerPaused(reason.name);
     case 'vm_paused': return box.vmPaused(reason.name);
-    case 'notify_failing': return reason.channel === 'email' ? box.notifyFailingEmail(reason.days) : box.notifyFailingHa(reason.days);
+    case 'notify_failing':
+      return reason.channel === 'email' ? box.notifyFailingEmail(reason.days)
+        : reason.channel === 'ha' ? box.notifyFailingHa(reason.days) : box.notifyFailingTelegram(reason.days);
     case 'no_target': return box.noTargetItem(reason.item);
     case 'nothing_on': return box.nothingOn;
     case 'setup_no_target':
@@ -181,9 +185,9 @@ function doneText(reason: StatusReason): string | null {
     case 'shrunk':
       return `Everything is OK again with ${reason.item}.`;
     case 'notify_failing':
-      return reason.channel === 'email'
-        ? 'Email notifications are arriving again.'
-        : 'Notifications to Home Assistant are arriving again.';
+      return reason.channel === 'email' ? 'Email notifications are arriving again.'
+        : reason.channel === 'ha' ? 'Notifications to Home Assistant are arriving again.'
+          : 'Notifications over Telegram are arriving again.';
     case 'run_warning':
     case 'no_target':
     case 'nothing_on':
@@ -371,7 +375,7 @@ export const notifyTextsEn: NotifyTexts = {
   test: {
     intro: (kind) =>
       `You asked for this message under “Settings” › “Notifications” with “Send test”. It arrived: ${
-        kind === 'email' ? 'Email notifications work.' : 'Notifications to Home Assistant work.'}`,
+        kind === 'email' ? 'Email notifications work.' : kind === 'ha' ? 'Notifications to Home Assistant work.' : 'Notifications over Telegram work.'}`,
     choices: (list): string => {
       const ticked = CHOICE_ORDER.filter((choice) => list.includes(choice)).map((choice) => CHOICE_WORDS[choice]);
       return ticked.length === 0 ? testNone : `You get messages: ${joinNames(ticked)}.`;

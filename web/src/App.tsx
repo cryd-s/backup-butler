@@ -2,6 +2,7 @@ import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-qu
 import { useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { ApiFailure } from './api.ts';
+import { SupportLink } from './components/SupportLink.tsx';
 import { TopBar } from './components/TopBar.tsx';
 import { ServerEventsProvider } from './events.ts';
 import { GoogleSetup } from './pages/GoogleSetup.tsx';
@@ -58,6 +59,7 @@ function SignedIn() {
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
             </main>
+            <SupportLink />
           </div>
         </BrowserRouter>
       </ServerEventsProvider>
@@ -65,10 +67,25 @@ function SignedIn() {
   );
 }
 
+/**
+ * The backup setup with the assistant of the first start. Its steps ask the server as the pages of the app do (the
+ * targets, the overview, the Google access of a target form), so they get a query client of their own; it goes with
+ * the setup, and the app starts with a fresh one.
+ */
+function BackupSetup() {
+  const { refresh } = useSession();
+  const [client] = useState(() => createQueryClient(() => void refresh()));
+  return (
+    <QueryClientProvider client={client}>
+      <SetupBackup />
+    </QueryClientProvider>
+  );
+}
+
 export function App() {
   return (
     <SessionProvider>
-      <Gate setup={<Setup />} login={<Login />} setupBackup={<SetupBackup />}>
+      <Gate setup={<Setup />} login={<Login />} setupBackup={<BackupSetup />}>
         <SignedIn />
       </Gate>
     </SessionProvider>

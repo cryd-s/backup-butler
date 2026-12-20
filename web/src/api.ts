@@ -48,6 +48,9 @@ import type {
   SuggestionsResponse,
   TargetAccessInput,
   TargetAccessResponse,
+  TelegramChannelView,
+  TelegramChatsResult,
+  TelegramInput,
   TargetKindsPatch,
   TargetView,
   VmEstimate,
@@ -216,6 +219,11 @@ export function setBackupPassword(password: string): Promise<EmergencyKeyRespons
 
 export async function confirmEmergencyKey(): Promise<void> {
   await request('POST', '/api/setup/emergency-key/confirm', {});
+}
+
+/** „Fertig" in the assistant of the first start: the state says `assistantOpen: false` from now on. Calling it again changes nothing. */
+export async function finishSetupAssistant(): Promise<void> {
+  await request('POST', '/api/setup/assistant/done', {});
 }
 
 /** The whole answer: the key, and where each target is (never a password). */
@@ -629,7 +637,9 @@ export function saveHaChannel(input: HaInput): Promise<HaChannelView> {
 }
 
 /** Changes the switch or the four ticks of a channel; the others stay as they are. */
-export function setNotifyChoices(kind: NotifyChannelKind, patch: Partial<NotifyChoices>): Promise<EmailChannelView | HaChannelView> {
+export function setNotifyChoices(
+  kind: NotifyChannelKind, patch: Partial<NotifyChoices>,
+): Promise<EmailChannelView | HaChannelView | TelegramChannelView> {
   return request('PATCH', `/api/notify/${segment(kind)}`, patch);
 }
 
@@ -652,4 +662,18 @@ export function testHaChannel(input?: HaInput): Promise<NotifyTestResult> {
 /** The targets for messages Home Assistant knows; without a token the stored one is used. */
 export function loadHaServices(body: { address: string; token?: string; pinnedCert?: string | null }): Promise<HaServicesResult> {
   return request('POST', '/api/notify/ha/services', body);
+}
+
+/** The bot token goes in the body, never in an address; without one the stored token stays. */
+export function saveTelegramChannel(input: TelegramInput): Promise<TelegramChannelView> {
+  return request('PUT', '/api/notify/telegram', input);
+}
+
+export function testTelegramChannel(input?: TelegramInput): Promise<NotifyTestResult> {
+  return request('POST', '/api/notify/telegram/test', input);
+}
+
+/** „Chat finden": the chats that wrote to the bot, the one that wrote last first; without a token the stored one is used. */
+export function findTelegramChats(body: { token?: string }): Promise<TelegramChatsResult> {
+  return request('POST', '/api/notify/telegram/chats', body);
 }

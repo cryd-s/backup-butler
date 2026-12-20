@@ -30,7 +30,7 @@ Under the hood it uses [restic](https://restic.net/) for the backups and [rclone
 - **Restore without the server.** A restore program for Windows, macOS and Linux reads your backups even when the server is dead. No commands needed. You download it [here](#download-the-restore-program).
 - **Emergency key.** The app creates a second key for your backups and asks you to print it or keep it away from the server. With your backups and either the backup password or this key, you get your data back.
 - **Monthly check.** Once a month the app reads the structure of every backup and a sample of the stored data back from the destination, and tells you if something is damaged.
-- **Notifications** by email (through your own mailbox) and to Home Assistant, for example on your phone: on errors, on warnings, after each backup and as a weekly summary.
+- **Notifications** by email (through your own mailbox), to Home Assistant and through your own Telegram bot, for example on your phone: on errors, on warnings, after each backup and as a weekly summary.
 
 ## Status: beta
 
@@ -64,9 +64,10 @@ When the container runs, open `http://<your server>:8484/` in your browser.
 2. Create your account. The page asks for a code first: the app writes it to its log at every start. In the **Docker** tab, click the icon of the container and open its log; the bottom line counts. There is only this one account.
 3. Set the **backup password**. It encrypts all your backups.
 4. Print the **emergency key** or save it in a safe place, not on this server.
-5. Create your first destination: an empty folder, preferably on a different disk than your data.
-6. On the page **Overview**, turn on the folders, Docker containers and VMs you want backed up and choose where and when.
-7. Click **Back up now** once. Then open the page **Restore** and bring one file back, to see that it works.
+5. Create your destinations: for the first one an empty folder, preferably on a different disk than your data. You can add more right away, or later under **Settings**.
+6. Choose what is backed up and where it goes: add folders, tick Docker containers and VMs, and tick the destinations for each kind. You can change all of it later on the page **Overview**.
+7. Set a schedule for each destination. How many old versions a destination keeps is set later, under **Settings**, **Destinations**, your destination, **How long to keep**.
+8. On the page **Overview**, click **Back up now** once. Then open the page **Restore** and bring one file back, to see that it works.
 
 Good to know: a Docker container is stopped while it is backed up and started again afterwards; a VM is shut down and started again. Choose the schedule with that in mind.
 

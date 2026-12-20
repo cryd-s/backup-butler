@@ -159,7 +159,7 @@ export async function startProgramServer(core: ProgramCore, opts: ProgramServerO
 
   app.get('/api/state', async (): Promise<StateResponse> => ({
     setupDone: true, setupCodeNeeded: false, loggedIn: true, demo: false, username: null, version: core.state().version,
-    backupPasswordSet: true, emergencyKeyConfirmed: true, firstTargetAdded: true, connectAllowed: false, connectHint: false,
+    backupPasswordSet: true, emergencyKeyConfirmed: true, firstTargetAdded: true, connectAllowed: false, connectHint: false, assistantOpen: false,
   }));
 
   app.get('/api/program/state', async (): Promise<ProgramState> => core.state());

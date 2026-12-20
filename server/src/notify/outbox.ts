@@ -1,5 +1,5 @@
 import type { NotifyChannelKind, NotifyFailureCode } from '../api-types.ts';
-import { HA_TOTAL_MS, NOTIFY_GIVE_UP_MS, NOTIFY_RETRY_OFFSETS_MS, NOTIFY_TICK_MS, SMTP_TOTAL_MS } from '../limits.ts';
+import { HA_TOTAL_MS, NOTIFY_GIVE_UP_MS, NOTIFY_RETRY_OFFSETS_MS, NOTIFY_TICK_MS, SMTP_TOTAL_MS, TELEGRAM_TOTAL_MS } from '../limits.ts';
 import type { RunEvents } from '../runs/events.ts';
 import type { NotifySecrets } from '../secrets/notify.ts';
 import type { NotifyStore, OutboxRow, StoredChannel } from '../store/notify.ts';
@@ -10,7 +10,7 @@ import { languageOfBody } from './texts-lang.ts';
 
 // The outbox (Design 9.1): every message is a row of notify_outbox until it is delivered or given up. One pass every
 // NOTIFY_TICK_MS and right after each enqueue (kick); the rows of one channel go one after another, oldest first, the
-// two channels side by side. Never throws, never waits for anything of a run; a send has a hard limit of its own.
+// channels side by side. Never throws, never waits for anything of a run; a send has a hard limit of its own.
 
 /** Above the senders' own total limits: a send that never settles ends here as a timeout. */
 const SEND_MARGIN_MS = 5_000;
@@ -26,7 +26,7 @@ export interface OutboxDeps {
   now?: () => Date;
   /** setInterval (unref) unless a test says otherwise. */
   setTicker?: (callback: () => void, ms: number) => () => void;
-  /** The hard limit of one send; SMTP_TOTAL_MS and HA_TOTAL_MS plus a margin unless a test says otherwise. */
+  /** The hard limit of one send; SMTP_TOTAL_MS, HA_TOTAL_MS and TELEGRAM_TOTAL_MS plus a margin unless a test says otherwise. */
   sendLimitMs?: Partial<Record<NotifyChannelKind, number>>;
 }
 
@@ -42,8 +42,9 @@ export function internalErrorLine(error: unknown): string {
   return `Benachrichtigungen: interner Fehler ${name.replace(/\s+/g, ' ')}`;
 }
 
-const TIMEOUT: Record<NotifyChannelKind, NotifyFailureCode> = { email: 'mail_timeout', ha: 'ha_timeout' };
-const BROKEN: Record<NotifyChannelKind, NotifyFailureCode> = { email: 'mail_protocol', ha: 'ha_error' };
+const TIMEOUT: Record<NotifyChannelKind, NotifyFailureCode> = { email: 'mail_timeout', ha: 'ha_timeout', telegram: 'telegram_timeout' };
+const BROKEN: Record<NotifyChannelKind, NotifyFailureCode> = { email: 'mail_protocol', ha: 'ha_error', telegram: 'telegram_error' };
+const TOTAL_MS: Record<NotifyChannelKind, number> = { email: SMTP_TOTAL_MS, ha: HA_TOTAL_MS, telegram: TELEGRAM_TOTAL_MS };
 
 /**
  * `send` with a hard limit: a send that has not settled after `ms` counts as a timeout, one that throws as broken. Only
@@ -67,12 +68,17 @@ export async function sendLimited(send: () => Promise<SendResult>, kind: NotifyC
 
 /** The default hard limit of one send of a channel. */
 export function sendLimitOf(kind: NotifyChannelKind): number {
-  return (kind === 'email' ? SMTP_TOTAL_MS : HA_TOTAL_MS) + SEND_MARGIN_MS;
+  return TOTAL_MS[kind] + SEND_MARGIN_MS;
 }
 
 /** The hard limit of „Liste laden": two calls of Home Assistant one after the other (GET /api/, GET /api/services). */
 export function listLimitOf(): number {
   return 2 * HA_TOTAL_MS + SEND_MARGIN_MS;
+}
+
+/** The hard limit of „Chat finden": one call of Telegram (getUpdates). */
+export function chatsLimitOf(): number {
+  return TELEGRAM_TOTAL_MS + SEND_MARGIN_MS;
 }
 
 export class Outbox {
@@ -207,7 +213,11 @@ export class Outbox {
       };
     }
     // Without a token Home Assistant refuses: the sender says so with its own code.
-    return { kind: 'ha', settings: channel.settings, token: this.deps.secrets.get('ha-token') ?? '', pinnedCert: channel.pinnedCert };
+    if (channel.kind === 'ha') {
+      return { kind: 'ha', settings: channel.settings, token: this.deps.secrets.get('ha-token') ?? '', pinnedCert: channel.pinnedCert };
+    }
+    // Without a token the sender of Telegram refuses before any call (telegram_token_refused).
+    return { kind: 'telegram', settings: channel.settings, token: this.deps.secrets.get('telegram-token') ?? '' };
   }
 
   /** The first message after given-up ones says how many did not arrive (Design 8.2 „Nach einem Ausfall"). */

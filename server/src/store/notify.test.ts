@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { EmailSettings, HaSettings, StatusReason } from '../api-types.ts';
+import type { EmailSettings, HaSettings, StatusReason, TelegramSettings } from '../api-types.ts';
 import { createDocumentSource, EXPORT_TABLES, NEVER_EXPORTED } from '../app-settings/document.ts';
 import { openDatabase } from './db.ts';
 import { DEFAULT_CHOICES, NotifyStore } from './notify.ts';
@@ -16,6 +16,7 @@ const EMAIL: EmailSettings = {
   from: 'backup@example.org', to: 'owner@example.org',
 };
 const HA: HaSettings = { address: 'http://127.0.0.1:8123', service: 'mobile_app_testhandy', serviceLabel: 'Handy-App: testhandy' };
+const TELEGRAM: TelegramSettings = { chatId: '4711', chatLabel: 'Testchat' };
 
 function reason(key: string, code: 'overdue' | 'docker_unreachable' = 'docker_unreachable'): StatusReason {
   return code === 'overdue'
@@ -51,6 +52,7 @@ describe('NotifyStore', () => {
     expect(DEFAULT_CHOICES).toEqual({
       email: { enabled: true, onErrors: true, onWarnings: true, afterRuns: false, weekly: true },
       ha: { enabled: true, onErrors: true, onWarnings: true, afterRuns: false, weekly: false },
+      telegram: { enabled: true, onErrors: true, onWarnings: true, afterRuns: false, weekly: false },
     });
     expect(store.saveChannel('ha', HA, 'AB:CD').choices).toEqual(DEFAULT_CHOICES.ha);
 
@@ -66,6 +68,28 @@ describe('NotifyStore', () => {
     expect(store.channel('email')).toEqual(changed);
     expect(store.channels().map((c) => c.kind)).toEqual(['email', 'ha']);
     expect(store.channel('ha')).toMatchObject({ kind: 'ha', settings: HA, pinnedCert: 'AB:CD' });
+  });
+
+  it('saveChannel takes Telegram as a third channel, after the two others, never with a pinned certificate', () => {
+    expect(store.channel('telegram')).toBeNull();
+    const saved = store.saveChannel('telegram', TELEGRAM);
+    expect(saved).toEqual({
+      kind: 'telegram', settings: TELEGRAM, choices: DEFAULT_CHOICES.telegram, pinnedCert: null,
+      lastOkAt: null, failingSince: null, lastFailure: null, updatedAt: '2026-12-10T08:00:00.000Z',
+    });
+    store.saveChannel('ha', HA, null);
+    store.saveChannel('email', EMAIL, null);
+    expect(store.channels().map((c) => c.kind)).toEqual(['email', 'ha', 'telegram']);
+    store.setChoices('telegram', { weekly: true });
+    store.gaveUp('telegram', '2026-12-10T08:30:00.000Z', 'telegram_blocked');
+    clock = new Date('2026-12-10T09:00:00.000Z');
+    expect(store.saveChannel('telegram', { chatId: '-100815', chatLabel: '' })).toEqual({
+      kind: 'telegram', settings: { chatId: '-100815', chatLabel: '' }, pinnedCert: null,
+      choices: { ...DEFAULT_CHOICES.telegram, weekly: true },
+      lastOkAt: null, failingSince: '2026-12-10T08:30:00.000Z', lastFailure: 'telegram_blocked', updatedAt: '2026-12-10T09:00:00.000Z',
+    });
+    store.removeChannel('telegram');
+    expect(store.channels().map((c) => c.kind)).toEqual(['email', 'ha']);
   });
 
   it('setChoices changes only what is given and is null for a channel not set up', () => {
@@ -259,11 +283,16 @@ describe('NotifyStore', () => {
   it('settings never hold a password or a token', () => {
     const withSecret = { ...EMAIL, password: 'test-passwort-123' } as EmailSettings;
     const withToken = { ...HA, token: 'test-schluessel-abc' } as HaSettings;
+    const withBotToken = { ...TELEGRAM, token: '000000:TEST-kein-echter-Schluessel' } as TelegramSettings;
     store.saveChannel('email', withSecret, null);
     store.saveChannel('ha', withToken, null);
+    store.saveChannel('telegram', withBotToken);
     const rows = JSON.stringify(db.prepare('select * from notify_channels').all());
     expect(rows).not.toContain('test-passwort-123');
     expect(rows).not.toContain('test-schluessel-abc');
+    expect(rows).not.toContain('000000');
+    expect(rows).not.toContain('TEST-kein-echter');
+    expect(store.channel('telegram')!.settings).toEqual(TELEGRAM);
     expect(store.channel('email')!.settings).toEqual(EMAIL);
     expect(store.channel('ha')!.settings).toEqual(HA);
   });

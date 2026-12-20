@@ -116,6 +116,8 @@ export const overviewPart: Pick<
         `Email notifications haven’t been arriving ${sinceDayEn(days)}. Under “Settings” › “Notifications” you can see what is wrong.`,
       notifyFailingHa: (days: number) =>
         `Notifications to Home Assistant haven’t been arriving ${sinceDayEn(days)}. Under “Settings” › “Notifications” you can see what is wrong.`,
+      notifyFailingTelegram: (days: number) =>
+        `Notifications over Telegram haven’t been arriving ${sinceDayEn(days)}. Under “Settings” › “Notifications” you can see what is wrong.`,
       noTargetItem: (item: string) =>
         `${item} is turned on but has no destination selected. Open ${item} and choose “${whereAndHowLongText}”.`,
       // Emergency and care (stage 7, Design 4.9). `day` as at runWarning (formatDayWord), `clock` formatTimeOfDay.
@@ -550,6 +552,17 @@ export const overviewPart: Pick<
     ha_service_missing: 'Home Assistant no longer knows the destination',
     ha_no_services: 'the connection to Home Assistant doesn’t work',
     ha_error: 'the connection to Home Assistant doesn’t work',
+    telegram_address_unknown: 'the connection to Telegram doesn’t work',
+    telegram_unreachable: 'Telegram isn’t answering',
+    telegram_timeout: 'Telegram isn’t answering in time',
+    telegram_tls_failed: 'the connection to Telegram doesn’t work',
+    telegram_token_refused: 'Telegram refuses the bot token',
+    telegram_chat_not_found: 'Telegram doesn’t know the chat',
+    telegram_blocked: 'the bot isn’t allowed to write to the chat',
+    telegram_busy: 'Telegram is busy',
+    telegram_in_use: 'the connection to Telegram doesn’t work',
+    telegram_no_chats: 'the connection to Telegram doesn’t work',
+    telegram_error: 'the connection to Telegram doesn’t work',
     expired: 'the app was shut down for too long',
   } satisfies Record<NotifyFailureCode, string>,
   excludeFolders: {

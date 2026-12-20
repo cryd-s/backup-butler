@@ -5,6 +5,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from '@playwright/test';
 import type { Browser, Page } from '@playwright/test';
+import { finishAssistant } from './first-start.ts';
 import type { ConnectFound, Overview, TargetView } from '@api';
 import { formatDate } from '../../web/src/format.ts';
 import { PROGRAM_RELEASES_ADDRESS, PROGRAM_RELEASES_URL, PROGRAM_SYSTEMS, programDownloadUrl } from '../../web/src/program-downloads.ts';
@@ -185,18 +186,18 @@ test.describe('emergency', () => {
     // 1. Account, „Neu einrichten", backup password, key, the target „Lokale Platte" in the demo's folder `ziel`.
     await makeAccount(a);
     await a.getByRole('button', { name: t.connect.choiceNew }).click();
-    await expect(a.getByText('Schritt 1 von 3')).toBeVisible();
+    await expect(a.getByText('Schritt 1 von 5')).toBeVisible();
     await a.getByLabel('Backup-Passwort', { exact: true }).fill(BACKUP_PASSWORD);
     await a.getByLabel('Backup-Passwort wiederholen').fill(BACKUP_PASSWORD);
     await a.getByRole('button', { name: 'Weiter' }).click();
-    await expect(a.getByText('Schritt 2 von 3')).toBeVisible();
+    await expect(a.getByText('Schritt 2 von 5')).toBeVisible();
     // 52 characters in 13 groups of 4: B needs it in step B of connecting.
     const key = a.getByText(/^[0-9A-Z]{4}(-[0-9A-Z]{4}){12}$/);
     await expect(key).toBeVisible();
     emergencyKey = (await key.textContent())!.trim();
     await a.getByLabel('Ich habe den Schlüssel gesichert.').check();
     await a.getByRole('button', { name: 'Weiter' }).click();
-    await expect(a.getByText('Schritt 3 von 3')).toBeVisible();
+    await expect(a.getByText('Schritt 3 von 5')).toBeVisible();
     await a.getByRole('button', { name: 'Ordner wählen' }).click();
     const picker = a.getByRole('dialog', { name: 'Ordner wählen' });
     await picker.getByRole('button', { name: 'ziel', exact: true }).click();
@@ -204,6 +205,7 @@ test.describe('emergency', () => {
     await picker.getByRole('button', { name: 'Diesen Ordner nehmen' }).click();
     await expect(picker).toHaveCount(0);
     await a.getByRole('button', { name: 'Ziel anlegen' }).click();
+    await finishAssistant(a);
     await expect(a.getByRole('heading', { name: 'Noch nichts gesichert' })).toBeVisible({ timeout: 30_000 });
 
     // One folder, „Jetzt sichern": the run saves the app's settings into the target at its end.

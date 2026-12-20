@@ -230,29 +230,69 @@ describe('entries', () => {
 });
 
 describe('destinations', () => {
-  it('shows a bar and "used of total" when the size is known', () => {
+  /** One destination of the fixture with other sizes. */
+  function withSizes(index: number, sizes: Partial<HaStatus['destinations'][number]>): HTMLElement {
+    const destinations = fixture.destinations.map((d, i) => (i === index ? { ...d, ...sizes } : d));
+    return all(mount({ show: ['destinations'] }, { ...fixture, destinations }), '.dest')[index]!;
+  }
+
+  it('says how much is still free of the total, with a bar and what the backups take', () => {
     const el = mount({ show: ['destinations'] });
     const rows = all(el, '.dest');
     expect(rows.map((r) => r.querySelector('.name')!.textContent)).toEqual(['Storage Box', 'OneDrive', 'USB-Platte']);
     const box = rows[0]!;
-    expect(box.querySelector('.size')!.textContent).toBe('612\u00a0GB von 1\u00a0TB');
-    expect(box.querySelector('[role="meter"]')!.getAttribute('aria-valuenow')).toBe('61');
-    expect(box.textContent).toContain('heute um 03:12');
+    expect(box.querySelector('.size')!.textContent).toBe('388\u00a0GB frei von 1\u00a0TB');
+    const meter = box.querySelector('[role="meter"]')!;
+    expect(meter.getAttribute('aria-valuenow')).toBe('61');
+    expect(meter.getAttribute('aria-label')).toBe('388\u00a0GB frei von 1\u00a0TB');
+    expect(box.querySelector('.held')!.textContent).toBe('Backups: 612\u00a0GB');
+    expect(box.querySelector('.when')!.textContent).toContain('heute um 03:12');
+  });
+
+  it('fills the bar by how full the destination is, not by what the backups take', () => {
+    // Other files lie on the destination too: the backups take 89,2 GB, but only 133 GB of 512,1 GB are free.
+    const row = withSizes(0, { usedBytes: 89_200_000_000, freeBytes: 133_000_000_000, totalBytes: 512_100_000_000 });
+    expect(row.querySelector('.size')!.textContent).toBe('133\u00a0GB frei von 512,1\u00a0GB');
+    expect(row.querySelector('[role="meter"]')!.getAttribute('aria-valuenow')).toBe('74');
+    expect(row.querySelector('.held')!.textContent).toBe('Backups: 89,2\u00a0GB');
+  });
+
+  it('says the free space also when the size of the backups is not known', () => {
+    const row = withSizes(0, { usedBytes: null });
+    expect(row.querySelector('.size')!.textContent).toBe('388\u00a0GB frei von 1\u00a0TB');
+    expect(row.querySelector('[role="meter"]')!.getAttribute('aria-valuenow')).toBe('61');
+    expect(row.querySelector('.held')).toBeNull();
+  });
+
+  it('stays at "used of total" when the destination does not tell its free space', () => {
+    const row = withSizes(0, { freeBytes: null });
+    expect(row.querySelector('.size')!.textContent).toBe('612\u00a0GB von 1\u00a0TB');
+    expect(row.querySelector('[role="meter"]')!.getAttribute('aria-valuenow')).toBe('61');
+    expect(row.querySelector('.held')).toBeNull();
   });
 
   it('shows only the used size without total, and no bar', () => {
     const usb = all(mount({ show: ['destinations'] }), '.dest')[2]!;
     expect(usb.querySelector('.size')!.textContent).toBe('21,5\u00a0GB belegt');
     expect(usb.querySelector('[role="meter"]')).toBeNull();
+    expect(usb.querySelector('.held')).toBeNull();
+  });
+
+  it('never reads a total into an S3 destination: only what it holds, and no bar', () => {
+    const row = withSizes(0, { kind: 's3' });
+    expect(row.querySelector('.size')!.textContent).toBe('612\u00a0GB belegt');
+    expect(row.querySelector('[role="meter"]')).toBeNull();
+    expect(row.querySelector('.held')).toBeNull();
   });
 
   it('shows nothing about the size when nothing is known, and English words in English', () => {
-    const destinations = fixture.destinations.map((d) => ({ ...d, usedBytes: null, totalBytes: null, lastSuccessAt: null }));
+    const destinations = fixture.destinations.map((d) => ({ ...d, usedBytes: null, freeBytes: null, totalBytes: null, lastSuccessAt: null }));
     const el = mount({ show: ['destinations'] }, { ...fixture, destinations }, 'en');
     expect(el.shadowRoot!.querySelector('.size')).toBeNull();
     expect(text(el, '.dest .when')).toBe('nothing written yet');
     const en = all(mount({ show: ['destinations'] }, fixture, 'en'), '.dest')[0]!;
-    expect(en.querySelector('.size')!.textContent).toBe('612\u00a0GB of 1\u00a0TB');
+    expect(en.querySelector('.size')!.textContent).toBe('388\u00a0GB free of 1\u00a0TB');
+    expect(en.querySelector('.held')!.textContent).toBe('Backups: 612\u00a0GB');
   });
 });
 

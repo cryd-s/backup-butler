@@ -82,7 +82,7 @@ describe('main: Benachrichtigungen', () => {
       const cookie = created.headers.get('set-cookie')!.split(';', 1)[0]!;
       const res = await fetch(`${base}/api/notify`, { headers: { cookie } });
       expect(res.status).toBe(200);
-      expect(await res.json()).toEqual({ email: null, ha: null, demo: false });
+      expect(await res.json()).toEqual({ email: null, ha: null, telegram: null, demo: false });
 
       // One notifier and one outbox, both started after the scheduler; the notifier reads the state through the
       // overview and is quiet only when the queue is idle and the crash list empty.

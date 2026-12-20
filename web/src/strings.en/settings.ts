@@ -29,6 +29,8 @@ export const settingsPart: Pick<Texts, 'settings'> = {
       channel: {
         email: { on: 'Email on', off: 'Email off', none: 'Email not set up', failing: 'Email isn’t arriving' },
         ha: { on: 'Home Assistant on', off: 'Home Assistant off', none: 'Home Assistant not set up', failing: 'Home Assistant isn’t arriving' },
+        /** Named in the line only once Telegram is set up. */
+        telegram: { on: 'Telegram on', off: 'Telegram off', none: 'Telegram not set up', failing: 'Telegram isn’t arriving' },
       },
       securityOk: 'Backup password set · Emergency key confirmed',
       securityKeyOpen: 'Backup password set · Emergency key not confirmed yet',
@@ -43,18 +45,22 @@ export const settingsPart: Pick<Texts, 'settings'> = {
       title: 'Schedule by type',
       target: 'Destination',
       not: 'not',
-      likeTarget: 'same as the destination',
+      /** A type without times of its own runs at its destination's: the destination by name, then those times. */
+      likeTarget: (target: string, times: string) => `${target} · ${times}`,
+      /** The same read out, where the name of the cell has said the destination already (`cell`). */
+      likeTargetSpoken: (times: string) => `${times}, the destination’s times`,
       cell: (area: string, target: string, text: string) => `${area} to ${target}: ${text}`,
       lead: 'You set your own schedules for a destination or a type under “Destinations”.',
       toTable: 'To the table “Schedule by type”',
     },
     /** Etappe 11: the entry to the Google access among the targets (T5.4). */
-    googleEntry: { connect: 'Connect Google Drive', change: 'Change Google access' },
+    googleEntry: { change: 'Change Google access' },
     targets: {
       title: 'Destinations',
-      /** Etappe 9: `rhythm` or `keeps` is null when the kind has nothing of its own there. */
-      kindLine: (area: string, rhythm: string | null, keeps: string | null) =>
-        `${area}: ${[rhythm, keeps].filter((part) => part !== null).join(', ')}`,
+      /** Lines of a card for a kind with something of its own: its schedule, and apart from it its numbers. */
+      kindSchedule: (area: string, rhythm: string) => `Schedule for ${area}: ${rhythm}`,
+      kindKeeps: (area: string, d: number, w: number, m: number) =>
+        `How long to keep for ${area}: ${d} daily, ${w} weekly, ${m} monthly versions`,
       reachable: 'reachable',
       unreachable: 'not reachable',
       /** Etappe 13 (A4): behind the state of a target while a new check of it is out; the card shows the last one. */
@@ -101,11 +107,11 @@ export const settingsPart: Pick<Texts, 'settings'> = {
       overallSchedule: 'Overall schedule',
       /** The stored schedule cannot be read: no rhythm to name. */
       scheduleUnreadable: 'can’t be read, please set it again',
-      followsOverall: (rhythm: string) => `same as the overall schedule: ${rhythm}`,
-      own: (rhythm: string) => `own: ${rhythm}`,
+      followsOverall: (rhythm: string) => `Schedule same as the overall schedule: ${rhythm}`,
+      own: (rhythm: string) => `Schedule: ${rhythm}`,
       uploadLimit: (mbit: string) => `Upload at most ${mbit}`,
       noUploadLimit: 'Upload without limit',
-      keeps: (d: number, w: number, m: number) => `keeps ${d} daily, ${w} weekly, ${m} monthly versions`,
+      keeps: (d: number, w: number, m: number) => `How long to keep: ${d} daily, ${w} weekly, ${m} monthly versions`,
       ownNumbersHas: (names: string) => `has its own numbers: ${names}`,
       space: (used: string, free: string) => `used ${used}, free ${free}`,
       spaceFreeUnknown: (used: string) => `used ${used}, free: unknown`,
@@ -135,9 +141,9 @@ export const settingsPart: Pick<Texts, 'settings'> = {
       clientRefused: 'Access refused by Google',
       reSignInTextGoogle: 'Sign in with the same Google account you used when you created this destination.',
       reSignInStillRefusedGoogle: 'Google refused the new sign-in as well. Choose “Sign in with Google” again.',
-      reSignInClientRefused: 'Signed in, but Google refuses the app’s access. In the Google Cloud Console, check that the “Google Drive API” is turned on and that the client still exists, and check the client ID and the client secret under “Settings” › “Destinations” › “Change Google access”.',
+      reSignInClientRefused: 'Signed in, but Google refuses the app’s access. In the Google Cloud Console, check that the “Google Drive API” is turned on and that the client still exists, and check the client ID and the client secret under “Settings” › “Destinations” › your Google Drive destination › “Change Google access”.',
       testSigninExpiredGoogle: 'The sign-in with Google has expired. Choose “Sign in again”.',
-      testClientRefused: 'Google refuses the app’s access. Check the client ID and the client secret under “Settings” › “Destinations” › “Change Google access”, and check in the Google Cloud Console that the client still exists and the “Google Drive API” is turned on. Signing in again doesn’t help here.',
+      testClientRefused: 'Google refuses the app’s access. Check the client ID and the client secret under “Settings” › “Destinations” › your Google Drive destination › “Change Google access”, and check in the Google Cloud Console that the client still exists and the “Google Drive API” is turned on. Signing in again doesn’t help here.',
       newTargetDefaults: (rhythm: string) =>
         `Backs up like the overall schedule (${rhythm}) and keeps 7 daily, 4 weekly, 12 monthly versions. You can change that afterwards in the list.`,
       pruneDeferred: (target: string) => `Clean-up postponed: a first upload is still running in “${target}”.`,
@@ -218,11 +224,13 @@ export const settingsPart: Pick<Texts, 'settings'> = {
     },
     /** The dialog "<destination>: when and how long". */
     when: {
-      title: (target: string) => `${target}: when and how long`,
-      schedule: 'Schedule',
+      /** Two windows since 20.12.2026: when a destination is backed up, and how many versions it keeps. */
+      titleSchedule: (target: string) => `${target}: Schedule`,
+      titleRetention: (target: string) => `${target}: How long to keep`,
+      /** The heading of the upper part of either window; the lower part is for the kinds. */
+      wholeTarget: 'For the whole destination',
       followOverall: (rhythm: string) => `Same as the overall schedule: ${rhythm}`,
       ownSchedule: 'Own',
-      retention: 'How long to keep',
       /** Monday first; the plural of the day for "the last 7 Sundays". */
       weekdayPlurals: ['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'],
       /** `adverb`: the word of rhythm.weekdays (“Mondays”), so the sentence says “only on Mondays”. */
@@ -240,8 +248,6 @@ export const settingsPart: Pick<Texts, 'settings'> = {
       kindsIntro: 'What you don’t change here follows the destination above.',
       /** Under the own schedule of the VMs: the app shuts a VM down for its backup. */
       vmHint: 'For their backup the app shuts a VM down. If you back up VMs more often here, this can happen more often.',
-      kindSchedule: 'Schedule',
-      kindRetention: 'How long to keep',
       sameAsTarget: 'Same as the destination',
       ownKindSchedule: 'Own',
       ownKindRetention: 'Own',
@@ -431,6 +437,18 @@ export const settingsPart: Pick<Texts, 'settings'> = {
         remove: 'Remove',
         cancel: 'Cancel',
       },
+      telegram: {
+        title: 'Telegram',
+        intro: 'The app sends a message through your own Telegram bot, for example to your phone.',
+        setUp: 'Set up',
+        switchLabel: 'Notifications over Telegram',
+        /** `chatLabel`: the name Telegram gave for the chat; '' when the chat ID was typed by hand. */
+        line: (chatLabel: string, chatId: string) =>
+          chatLabel === '' ? `To chat ${chatId} via Telegram` : `To the chat “${chatLabel}” via Telegram`,
+        removeAsk: 'Remove notifications over Telegram? The settings and the bot token will be deleted.',
+        remove: 'Remove',
+        cancel: 'Cancel',
+      },
       choices: {
         onErrors: 'On errors',
         onWarnings: 'On warnings',
@@ -453,6 +471,8 @@ export const settingsPart: Pick<Texts, 'settings'> = {
         remove: 'Remove …',
         save: 'Save',
         loadList: 'Load list',
+        findChat: 'Find chat',
+        finding: 'Searching …',
         trust: 'Trust this certificate',
         trustNew: 'Trust the new certificate',
       },
@@ -526,12 +546,40 @@ export const settingsPart: Pick<Texts, 'settings'> = {
         /** Under the field when no token is typed and none can be used. */
         tokenMissing: 'Enter the access token from Home Assistant.',
       },
+      /** "Set up Telegram": the bot token, and the chat the messages go to. */
+      telegramDialog: {
+        title: 'Set up Telegram',
+        titleChange: 'Change Telegram',
+        token: 'Bot token',
+        /** How to get a bot: the one text with Telegram's own words. */
+        tokenHint:
+          'In Telegram, write to @BotFather and send it /newbot. It asks for a name for your bot and at the end gives you the bot token.',
+        tokenStored: 'A bot token is stored. Leave empty to keep it.',
+        /** Under the field when no token is typed and none is stored. */
+        tokenMissing: 'Enter the bot token from @BotFather.',
+        chat: 'Chat',
+        chatHint:
+          'Open your bot in Telegram and send it any message; if it is to be a group, add the bot to it. Then choose “Find chat”.',
+        chatId: 'Chat ID',
+        chatIdHint: '“Find chat” fills it in for you. Enter it by hand only if you already know the number of the chat.',
+        /** Under the field when no chat is chosen and no chat ID typed. */
+        chatMissing: 'Choose “Find chat” or enter the chat ID.',
+        /** Under the dialog while the app runs as a demo: nothing goes to Telegram. */
+        demoHint: 'In the demo the app sends nothing to Telegram.',
+      },
       /** The answers of "Send test" and "Load list" (Design 11.4); the facts come from the fields. */
       answers: {
         emailSent: 'Sent. The mail server accepted the message; look in your mailbox, also in the spam folder.',
         haSent: (serviceLabel: string) =>
           `Sent. Home Assistant accepted the message; it should appear at ${serviceLabel} shortly.`,
         servicesFound: (n: number) => (n === 1 ? '1 destination for messages found.' : `${n} destinations for messages found.`),
+        telegramSent: (chatLabel: string, chatId: string) =>
+          `Sent. Telegram accepted the message; it should appear in ${chatLabel === '' ? `chat ${chatId}` : `the chat “${chatLabel}”`} shortly.`,
+        /** After "Find chat"; `chosen`: the name of the chat that wrote last (its ID when it has no name). */
+        chatsFound: (n: number, chosen: string) =>
+          n === 1
+            ? `1 chat found: ${chosen}.`
+            : `${n} chats found. ${chosen} is selected, it was written to last; under “Chat” you can choose another one.`,
         /** After "Trust this certificate", by the button the answer came from. */
         trustedTest: 'The app now trusts this certificate. Press “Send test” once more. It is saved with “Save”.',
         trustedList: 'The app now trusts this certificate. Press “Load list” once more. It is saved with “Save”.',
@@ -583,6 +631,23 @@ export const settingsPart: Pick<Texts, 'settings'> = {
           ha_no_services: () =>
             'Home Assistant knows no destination for messages. Set up the Home Assistant app on your phone; after that it appears in the list.',
           ha_error: () => 'Home Assistant reported an error. Try again later.',
+          telegram_address_unknown: () => 'The server can’t find api.telegram.org. Check whether it can reach the internet right now.',
+          telegram_unreachable: () => 'Telegram isn’t answering. Is the server connected to the internet right now? Some networks block Telegram.',
+          telegram_timeout: () => 'Telegram didn’t answer in time. Try again in a moment.',
+          telegram_tls_failed: () =>
+            'The encrypted connection to Telegram couldn’t be made. Check the date and time of the server; some networks filter such connections.',
+          telegram_token_refused: () =>
+            'Telegram refuses the bot token. Copy it from @BotFather once more, completely, from the number at the start to the last character.',
+          telegram_chat_not_found: () =>
+            'Telegram doesn’t know this chat. Send the bot a message and look for the chat again with “Find chat”.',
+          telegram_blocked: () =>
+            'The bot isn’t allowed to write to this chat. Open the bot in Telegram and press “Start”; in a group it has to be a member.',
+          telegram_busy: () => 'Telegram isn’t accepting more messages from this bot right now. Try again in a few minutes.',
+          telegram_in_use: () =>
+            'Another program already uses this bot, so the app can’t read its chats. Create a bot of its own for the app with @BotFather, or enter the chat ID by hand.',
+          telegram_no_chats: () =>
+            'Nobody has written to the bot in the last 24 hours. Open it in Telegram, send it any message and choose “Find chat” once more.',
+          telegram_error: () => 'Telegram reported an error. Try again later.',
         } satisfies Record<Exclude<NotifyFailureCode, 'expired'>, (f: NotifyFacts) => string>,
       },
       /** Under the dialogs while the app runs as a demo (Design 17). */

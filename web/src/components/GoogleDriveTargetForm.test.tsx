@@ -2,6 +2,7 @@ import type { ConnectionTestResponse, GoogleSignInStartResponse, TargetView } fr
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiFailure,
@@ -93,11 +94,14 @@ const press = (name: string) => user.click(button(name));
 function open(props: { targets?: TargetView[]; note?: string; onBusy?(busy: boolean): void } = {}) {
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <QueryClientProvider client={client}>
-      <main>
-        <GoogleDriveTargetForm targets={props.targets ?? []} note={props.note} onAdded={onAdded} onDone={onDone} onBusy={props.onBusy} />
-      </main>
-    </QueryClientProvider>,
+    // The form links to the page of the Google access: a link needs a router around it.
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <main>
+          <GoogleDriveTargetForm targets={props.targets ?? []} note={props.note} onAdded={onAdded} onDone={onDone} onBusy={props.onBusy} />
+        </main>
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
 }
 
@@ -192,6 +196,40 @@ describe('GoogleDriveTargetForm', () => {
     expect(document.body.innerHTML).not.toContain(CLIENT_SECRET);
   });
 
+  // The way to the Google access stands where Google Drive is chosen, not as a button of its own in the settings.
+  it('names the stored Google access under the fields and links to its page', async () => {
+    open();
+    await screen.findByLabelText('Name');
+    const line = screen.getByText(t.googleAccess.current(CLIENT_ID), { exact: false });
+    const link = within(line).getByRole('link', { name: 'Google-Zugang ändern' });
+    expect(link).toHaveAttribute('href', '/einstellungen/google');
+    // After the fields: the target is what the form is about.
+    expect(screen.getByLabelText('Name').compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  // The assistant of the first start stands outside the app: no router, and the settings cannot be reached yet.
+  it('leaves the line of the Google access out where the settings cannot be reached, and needs no router then', async () => {
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <main>
+          <GoogleDriveTargetForm targets={[]} accessLink={false} onAdded={onAdded} onDone={onDone} />
+        </main>
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByLabelText('Name')).toHaveValue('Google Drive');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByText(t.googleAccess.current(CLIENT_ID), { exact: false })).not.toBeInTheDocument();
+    expect(button(texts.signIn)).toBeInTheDocument();
+  });
+
+  it('has no link to the Google access while it asks for it', async () => {
+    vi.mocked(getGoogleClient).mockResolvedValue({ clientId: null });
+    open();
+    await screen.findByText(texts.accessFirst);
+    expect(screen.queryByRole('link', { name: 'Google-Zugang ändern' })).not.toBeInTheDocument();
+  });
+
   it('has the fields of Google Drive and says what the app sees', async () => {
     open();
     expect(await screen.findByLabelText('Name')).toHaveValue('Google Drive');
@@ -215,9 +253,9 @@ describe('GoogleDriveTargetForm', () => {
     expect(screen.getByText('Angemeldet bei Google.')).toBeInTheDocument();
     expect(await screen.findByText('Verbunden. 15 GB, davon 9,4 GB frei.')).toBeInTheDocument();
     expect(screen.getByText(texts.folderNew)).toBeInTheDocument();
-    // The steps are done: no code, no link.
+    // The steps are done: no code, and no link but the one to the Google access.
     expect(screen.queryByText(USER_CODE)).not.toBeInTheDocument();
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/einstellungen/google']);
     expect(document.body.textContent).not.toMatch(NOT_GOOGLE);
 
     await press(remote.submit);

@@ -61,7 +61,7 @@ describe('setup and login', () => {
     const res = await app.inject({ method: 'GET', url: '/api/state' });
     expect(res.json()).toEqual({
       setupDone: false, loggedIn: false, demo: false, username: null, version: '0.1.0',
-      backupPasswordSet: false, emergencyKeyConfirmed: false, firstTargetAdded: false, connectAllowed: false, connectHint: false,
+      backupPasswordSet: false, emergencyKeyConfirmed: false, firstTargetAdded: false, connectAllowed: false, connectHint: false, assistantOpen: false,
       setupCodeNeeded: false,
     });
   });
@@ -176,7 +176,7 @@ describe('state', () => {
     const res = await app.inject({ method: 'GET', url: '/api/state' });
     expect(res.json()).toEqual({
       setupDone: true, loggedIn: false, demo: false, username: null, version: '0.1.0',
-      backupPasswordSet: false, emergencyKeyConfirmed: false, firstTargetAdded: false, connectAllowed: false, connectHint: false,
+      backupPasswordSet: false, emergencyKeyConfirmed: false, firstTargetAdded: false, connectAllowed: false, connectHint: false, assistantOpen: false,
       setupCodeNeeded: false,
     });
   });

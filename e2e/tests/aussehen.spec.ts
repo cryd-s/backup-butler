@@ -3,6 +3,7 @@ import { randomFillSync } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { finishAssistant } from './first-start.ts';
 
 // The pictures of the look (design A11): every page and every dialog the demo reaches, at 1360 and at 390 px, into
 // e2e/shots/aussehen/<name>-1360.png and -390.png (the folder is not committed). Only with UB_SHOTS=1 (its own project
@@ -389,16 +390,16 @@ test('aussehen: pictures of every page and dialog the demo reaches', async ({ pa
   await expect(page.getByRole('button', { name: 'Neu einrichten' })).toBeVisible();
   await shoot(page, 'einrichten-wahl');
   await page.getByRole('button', { name: 'Neu einrichten' }).click();
-  await expect(page.getByText('Schritt 1 von 3')).toBeVisible();
+  await expect(page.getByText('Schritt 1 von 5')).toBeVisible();
   await shoot(page, 'einrichten-passwort');
   await page.getByLabel('Backup-Passwort', { exact: true }).fill(BACKUP_PASSWORD);
   await page.getByLabel('Backup-Passwort wiederholen').fill(BACKUP_PASSWORD);
   await page.getByRole('button', { name: 'Weiter' }).click();
-  await expect(page.getByText('Schritt 2 von 3')).toBeVisible();
+  await expect(page.getByText('Schritt 2 von 5')).toBeVisible();
   await shoot(page, 'einrichten-schluessel');
   await page.getByLabel('Ich habe den Schlüssel gesichert.').check();
   await page.getByRole('button', { name: 'Weiter' }).click();
-  await expect(page.getByText('Schritt 3 von 3')).toBeVisible();
+  await expect(page.getByText('Schritt 3 von 5')).toBeVisible();
   await shoot(page, 'einrichten-ziel');
   await page.getByRole('button', { name: 'Ordner wählen' }).click();
   const picker = page.getByRole('dialog', { name: 'Ordner wählen' });
@@ -408,6 +409,7 @@ test('aussehen: pictures of every page and dialog the demo reaches', async ({ pa
   await picker.getByRole('button', { name: 'Diesen Ordner nehmen' }).click();
   await expect(picker).toHaveCount(0);
   await page.getByRole('button', { name: 'Ziel anlegen' }).click();
+  await finishAssistant(page);
   await expect(page.getByRole('heading', { name: 'Noch nichts gesichert' })).toBeVisible({ timeout: 30_000 });
   await page.waitForTimeout(500);
   await shoot(page, 'uebersicht-leer');
@@ -635,7 +637,7 @@ test('aussehen: pictures of every page and dialog the demo reaches', async ({ pa
 
   // Etappe 11 (T9.4): the way to the Google access, one picture per station of its track.
   await maybe(page, 'google', async () => {
-    await page.getByRole('link', { name: 'Google Drive verbinden' }).click();
+    await page.goto('/einstellungen/google');
     const track = page.getByRole('list', { name: 'Die vier Schritte' });
     await expect(track.getByRole('button')).toHaveCount(4, { timeout: 30_000 });
     for (let n = 1; n <= 4; n++) {

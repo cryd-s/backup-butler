@@ -118,6 +118,8 @@ const box = {
     `Benachrichtigungen per E-Mail kommen ${sinceDay(days)} nicht an. Unter „Einstellungen“ › „Benachrichtigungen“ steht, woran es liegt.`,
   notifyFailingHa: (days: number) =>
     `Benachrichtigungen an Home Assistant kommen ${sinceDay(days)} nicht an. Unter „Einstellungen“ › „Benachrichtigungen“ steht, woran es liegt.`,
+  notifyFailingTelegram: (days: number) =>
+    `Benachrichtigungen über Telegram kommen ${sinceDay(days)} nicht an. Unter „Einstellungen“ › „Benachrichtigungen“ steht, woran es liegt.`,
   noTargetItem: (item: string) => `${item} ist eingeschaltet, hat aber kein Ziel angehakt. Öffne ${item} und wähle „${whereAndHowLong}“.`,
   // Notfall und Pflege (Etappe 7, Design 4.9). `day` as at runWarning: „heute", „gestern" or „am 3.12.".
   checkFailed: (target: string) =>
@@ -166,7 +168,9 @@ function reasonText(reason: StatusReason, now: Date): string {
     case 'run_warning': return box.runWarning(dayWord(reason.at, now), formatTimeOfDay(reason.at));
     case 'container_paused': return box.containerPaused(reason.name);
     case 'vm_paused': return box.vmPaused(reason.name);
-    case 'notify_failing': return reason.channel === 'email' ? box.notifyFailingEmail(reason.days) : box.notifyFailingHa(reason.days);
+    case 'notify_failing':
+      return reason.channel === 'email' ? box.notifyFailingEmail(reason.days)
+        : reason.channel === 'ha' ? box.notifyFailingHa(reason.days) : box.notifyFailingTelegram(reason.days);
     case 'no_target': return box.noTargetItem(reason.item);
     case 'nothing_on': return box.nothingOn;
     case 'setup_no_target':
@@ -216,9 +220,9 @@ function doneText(reason: StatusReason): string | null {
     case 'shrunk':
       return `Bei ${reason.item} ist wieder alles in Ordnung.`;
     case 'notify_failing':
-      return reason.channel === 'email'
-        ? 'Benachrichtigungen per E-Mail kommen wieder an.'
-        : 'Benachrichtigungen an Home Assistant kommen wieder an.';
+      return reason.channel === 'email' ? 'Benachrichtigungen per E-Mail kommen wieder an.'
+        : reason.channel === 'ha' ? 'Benachrichtigungen an Home Assistant kommen wieder an.'
+          : 'Benachrichtigungen über Telegram kommen wieder an.';
     case 'run_warning':
     case 'no_target':
     case 'nothing_on':
@@ -439,7 +443,8 @@ export const notifyTexts = {
   test: {
     intro: (kind: NotifyChannelKind) =>
       `Diese Nachricht hast du unter „Einstellungen“ › „Benachrichtigungen“ mit „Test senden“ angefordert. Sie ist angekommen: ${
-        kind === 'email' ? 'Die E-Mail-Benachrichtigungen funktionieren.' : 'Die Benachrichtigungen an Home Assistant funktionieren.'}`,
+        kind === 'email' ? 'Die E-Mail-Benachrichtigungen funktionieren.'
+          : kind === 'ha' ? 'Die Benachrichtigungen an Home Assistant funktionieren.' : 'Die Benachrichtigungen über Telegram funktionieren.'}`,
     /** The ticked choices in the order of the card; nothing ticked: `none`. */
     choices: (list: readonly NotifyChoice[]): string => {
       const ticked = CHOICE_ORDER.filter((choice) => list.includes(choice)).map((choice) => CHOICE_WORDS[choice]);

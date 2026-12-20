@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type {
-  EmailSettings, HaSettings, NotifyChannelKind, NotifyChoices, NotifyFailureCode, ReasonLevel, StatusReason,
+  EmailSettings, HaSettings, NotifyChannelKind, NotifyChoices, NotifyFailureCode, ReasonLevel, StatusReason, TelegramSettings,
 } from '../api-types.ts';
 
 // The tables of schema 10 (Design 6): the channels, what each was told, what the evaluations saw, the outbox, and the
@@ -12,11 +12,14 @@ interface StoredChannelBase {
 }
 export type StoredChannel =
   | (StoredChannelBase & { kind: 'email'; settings: EmailSettings })
-  | (StoredChannelBase & { kind: 'ha'; settings: HaSettings });
+  | (StoredChannelBase & { kind: 'ha'; settings: HaSettings })
+  | (StoredChannelBase & { kind: 'telegram'; settings: TelegramSettings });
 /** ZD36, Frage 3: was ein neu gespeicherter Weg bekommt. */
 export const DEFAULT_CHOICES: Record<NotifyChannelKind, NotifyChoices> = {
   email: { enabled: true, onErrors: true, onWarnings: true, afterRuns: false, weekly: true },
   ha: { enabled: true, onErrors: true, onWarnings: true, afterRuns: false, weekly: false },
+  // As Home Assistant: a message on a phone, so no weekly overview unless it is ticked.
+  telegram: { enabled: true, onErrors: true, onWarnings: true, afterRuns: false, weekly: false },
 };
 /** silent (Etappe 8, Design 1.2): told without a message of its own; such a row never gets an „Erledigt". */
 export interface ToldRow { key: string; level: ReasonLevel; toldAt: string; silent: boolean }
@@ -54,6 +57,10 @@ function emailSettingsOf(s: EmailSettings): EmailSettings {
 function haSettingsOf(s: HaSettings): HaSettings {
   return { address: s.address, service: s.service, serviceLabel: s.serviceLabel };
 }
+/** Both as texts, whatever the row holds (a document not written by this app): the sender checks the form of the ID. */
+function telegramSettingsOf(s: TelegramSettings): TelegramSettings {
+  return { chatId: typeof s.chatId === 'string' ? s.chatId : '', chatLabel: typeof s.chatLabel === 'string' ? s.chatLabel : '' };
+}
 
 function toChannel(row: ChannelRow): StoredChannel {
   const base: StoredChannelBase = {
@@ -65,9 +72,10 @@ function toChannel(row: ChannelRow): StoredChannel {
     lastOkAt: row.last_ok_at, failingSince: row.failing_since, lastFailure: row.last_failure, updatedAt: row.updated_at,
   };
   // Damaged JSON throws, on purpose.
-  return row.kind === 'email'
-    ? { ...base, kind: 'email', settings: emailSettingsOf(JSON.parse(row.settings) as EmailSettings) }
-    : { ...base, kind: 'ha', settings: haSettingsOf(JSON.parse(row.settings) as HaSettings) };
+  if (row.kind === 'email') return { ...base, kind: 'email', settings: emailSettingsOf(JSON.parse(row.settings) as EmailSettings) };
+  if (row.kind === 'ha') return { ...base, kind: 'ha', settings: haSettingsOf(JSON.parse(row.settings) as HaSettings) };
+  // Telegram's certificate is never pinned: whatever the column holds (a document not written by this app) is not used.
+  return { ...base, pinnedCert: null, kind: 'telegram', settings: telegramSettingsOf(JSON.parse(row.settings) as TelegramSettings) };
 }
 
 function toOutbox(row: OutboxDbRow): OutboxRow {
@@ -91,7 +99,7 @@ export class NotifyStore {
     return row ? toChannel(row) : null;
   }
 
-  /** E-mail first, then Home Assistant. */
+  /** E-mail first, then Home Assistant, then Telegram. */
   channels(): StoredChannel[] {
     const rows = this.db.prepare(`select ${CHANNEL_COLUMNS} from notify_channels order by kind`).all() as unknown as ChannelRow[];
     return rows.map(toChannel);
@@ -100,9 +108,13 @@ export class NotifyStore {
   /** Neu: mit DEFAULT_CHOICES; vorhanden: nur settings und pinnedCert. */
   saveChannel(kind: 'email', settings: EmailSettings, pinnedCert: string | null): StoredChannel;
   saveChannel(kind: 'ha', settings: HaSettings, pinnedCert: string | null): StoredChannel;
-  saveChannel(kind: NotifyChannelKind, settings: EmailSettings | HaSettings, pinnedCert: string | null): StoredChannel {
+  /** Telegram has no certificate to pin. */
+  saveChannel(kind: 'telegram', settings: TelegramSettings): StoredChannel;
+  saveChannel(kind: NotifyChannelKind, settings: EmailSettings | HaSettings | TelegramSettings, pinnedCert: string | null = null): StoredChannel {
     const text = JSON.stringify(
-      kind === 'email' ? emailSettingsOf(settings as EmailSettings) : haSettingsOf(settings as HaSettings),
+      kind === 'email' ? emailSettingsOf(settings as EmailSettings)
+        : kind === 'ha' ? haSettingsOf(settings as HaSettings)
+          : telegramSettingsOf(settings as TelegramSettings),
     );
     const at = this.now().toISOString();
     const choices = DEFAULT_CHOICES[kind];

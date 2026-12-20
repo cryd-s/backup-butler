@@ -104,6 +104,21 @@ describe('targets with restic', { timeout: 120_000 }, () => {
     expect((await get(app, '/api/targets', cookie)).json()[0]).toMatchObject({ id: res.json().id, reachable: true });
   });
 
+  // restic hashes a password for about a second each time it opens a target: the set-up has opened it, and the answer
+  // (and the list right after it) must not wait for two more openings.
+  it('answers for a new target from what the set-up found, without a check of its own', async () => {
+    await openWithRestic();
+    const check = vi.spyOn(t.targetService, 'check');
+    const shared = vi.spyOn(t.targetService, 'checkShared');
+    const res = await post(app, '/api/targets', { name: 'Lokale Platte', location: folder('disk1', 'backup') }, cookie);
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({ reachable: true, freeBytes: expect.any(Number), totalBytes: expect.any(Number) });
+    expect(res.json().checkedAt).toEqual(expect.any(String));
+    expect((await get(app, '/api/targets', cookie)).json()[0]).toMatchObject({ id: res.json().id, reachable: true });
+    expect(check).not.toHaveBeenCalled();
+    expect(shared).not.toHaveBeenCalled();
+  });
+
   it('reports the three new facts only to a signed-in person', async () => {
     await openWithRestic();
     expect((await post(app, '/api/setup/emergency-key/confirm', undefined, cookie)).statusCode).toBe(204);
@@ -272,9 +287,12 @@ describe('adding a target', () => {
       const res = await post(app, '/api/targets', { name: 'Lokale Platte', location: place }, cookie);
       expect(res.statusCode).toBe(500);
       expect(res.json()).toEqual({ error: { code: 'internal_error' } });
-      expect(t.lines).toHaveLength(1);
-      expect(t.lines[0]).toMatch(/^Ziel ließ sich nicht anlegen: not_installed, /);
-      expect(t.lines[0]).toContain('ENOENT');
+      // First how far the steps came and how long they took (never the place), then why it failed.
+      expect(t.lines).toHaveLength(2);
+      expect(t.lines[0]).toMatch(/^Ziel anlegen \(lokal\): abgebrochen nach \d+,\d s \(Ordner prüfen \d+,\d s, Vorlage \d+,\d s, einrichten \d+,\d s\)$/);
+      expect(t.lines[0]).not.toContain(place);
+      expect(t.lines[1]).toMatch(/^Ziel ließ sich nicht anlegen: not_installed, /);
+      expect(t.lines[1]).toContain('ENOENT');
       expect(t.targets.list()).toEqual([]);
       expect(t.areas.get('folders').targetIds).toEqual([]);
       expect(await firstTargetAdded()).toBe(false);

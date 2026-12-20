@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiFailure, getGoogleClient, getOverview, getState } from './api.ts';
 import { App, createQueryClient } from './App.tsx';
 import { t } from './strings.ts';
+import { SUPPORT_URL } from './support.ts';
 import { demoFixture, emptyFixture } from './test/overview-fixture.ts';
 import { rememberSectionsOpen } from './test/sections.ts';
 
@@ -20,7 +21,7 @@ vi.mock('./api.ts', async (importOriginal) => ({
 const signedIn: StateResponse = {
   setupDone: true, loggedIn: true, demo: true, username: 'chef', version: '0.1.0',
   setupCodeNeeded: false,
-  backupPasswordSet: true, emergencyKeyConfirmed: true, firstTargetAdded: true, connectAllowed: false, connectHint: false,
+  backupPasswordSet: true, emergencyKeyConfirmed: true, firstTargetAdded: true, connectAllowed: false, connectHint: false, assistantOpen: false,
 };
 const demoHint = 'Demo-Modus: Alles hier ist Beispiel. Deine echten Daten bleiben unberührt.';
 
@@ -43,9 +44,10 @@ describe('App when signed in', () => {
     const main = screen.getByRole('main');
     expect(main).toHaveClass('shell-main');
     expect(main).toContainElement(screen.getByRole('heading', { level: 1, name: 'Übersicht' }));
-    // The demo hint stands between the bar and the page.
+    // The demo hint stands between the bar and the page; after the page the link „Projekt unterstützen“.
     const shell = container.querySelector('.shell')!;
-    expect([...shell.children].map((child) => child.className)).toEqual(['top', 'shell-demo', 'shell-main']);
+    expect([...shell.children].map((child) => child.className)).toEqual(['top', 'shell-demo', 'shell-main', 'shell-support']);
+    expect(screen.getByRole('link', { name: 'Projekt unterstützen (öffnet einen neuen Tab)' })).toHaveAttribute('href', SUPPORT_URL);
     expect(screen.getByText(demoHint)).toHaveClass('shell-demo');
     expect(container.querySelector('.shell-rail, .shell-content')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Menü' })).toBeNull();

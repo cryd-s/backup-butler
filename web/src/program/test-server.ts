@@ -14,7 +14,7 @@ export const never = (): Promise<Response> => new Promise(() => undefined);
 
 export const SESSION: StateResponse = {
   setupDone: true, setupCodeNeeded: false, loggedIn: true, demo: false, username: null, version: '0.3.0',
-  backupPasswordSet: true, emergencyKeyConfirmed: true, firstTargetAdded: true, connectAllowed: false, connectHint: false,
+  backupPasswordSet: true, emergencyKeyConfirmed: true, firstTargetAdded: true, connectAllowed: false, connectHint: false, assistantOpen: false,
 };
 export const NOTHING_OPEN: ProgramState = { version: '0.3.0', open: null, restoring: null, lastRun: null };
 

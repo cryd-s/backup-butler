@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { finishAssistant } from './first-start.ts';
 
 /** Both widths of the click-through: the wide layout, then the narrow one, then back. */
 async function shots(page: Page, name: string): Promise<void> {
@@ -40,11 +41,11 @@ test('first backup: setup, a folder, a backup to the first target, the log, the 
 
   // 2. Set up anew (Etappe 7: the choice before the backup password), the backup password, then the emergency key.
   await page.getByRole('button', { name: 'Neu einrichten' }).click();
-  await expect(page.getByText('Schritt 1 von 3')).toBeVisible();
+  await expect(page.getByText('Schritt 1 von 5')).toBeVisible();
   await page.getByLabel('Backup-Passwort', { exact: true }).fill('anderes-passwort-2');
   await page.getByLabel('Backup-Passwort wiederholen').fill('anderes-passwort-2');
   await page.getByRole('button', { name: 'Weiter' }).click();
-  await expect(page.getByText('Schritt 2 von 3')).toBeVisible();
+  await expect(page.getByText('Schritt 2 von 5')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Notfallschlüssel sichern' })).toBeVisible();
   // 52 characters in 13 groups of 4.
   await expect(page.getByText(/^[0-9A-Z]{4}(-[0-9A-Z]{4}){12}$/)).toBeVisible();
@@ -53,8 +54,8 @@ test('first backup: setup, a folder, a backup to the first target, the log, the 
   await page.getByRole('button', { name: 'Weiter' }).click();
 
   // 3. The first target, in a folder made in the dialog: in the empty share Medien, with „Neuer Ordner".
-  await expect(page.getByText('Schritt 3 von 3')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Erstes Ziel anlegen' })).toBeVisible();
+  await expect(page.getByText('Schritt 3 von 5')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Ziele anlegen' })).toBeVisible();
   await page.getByRole('button', { name: 'Ordner wählen' }).click();
   const picker = page.getByRole('dialog', { name: 'Ordner wählen' });
   const newFolder = picker.getByRole('button', { name: 'Neuer Ordner' });
@@ -80,7 +81,9 @@ test('first backup: setup, a folder, a backup to the first target, the log, the 
   await expect(picker).toHaveCount(0);
   await expect(page.getByLabel('Ordner', { exact: true })).toHaveText(/[\\/]user[\\/]Medien[\\/]unraid-backup$/);
   await page.getByRole('button', { name: 'Ziel anlegen' }).click();
+  await finishAssistant(page);
 
+  // (The assistant of the first start went on without a folder and without a schedule of its own: finishAssistant.)
   // The overview: set up, no folder yet; the first target is the folders' target by itself.
   await expect(page.getByRole('heading', { name: 'Noch nichts gesichert' })).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Demo-Modus: Alles hier ist Beispiel. Deine echten Daten bleiben unberührt.')).toBeVisible();

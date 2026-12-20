@@ -64,7 +64,7 @@ vi.mock('../session.tsx', () => ({
   useSession: () => ({
     state: {
       setupDone: true, loggedIn: true, demo: false, username: 'chef', version: '0.1.0', setupCodeNeeded: false,
-      backupPasswordSet: true, emergencyKeyConfirmed: true, firstTargetAdded: true, connectAllowed: false, connectHint: false,
+      backupPasswordSet: true, emergencyKeyConfirmed: true, firstTargetAdded: true, connectAllowed: false, connectHint: false, assistantOpen: false,
     },
     refresh: vi.fn(),
   }),
@@ -106,7 +106,7 @@ beforeEach(() => {
   formProps.last = null;
   vi.mocked(getTargets).mockResolvedValue([]);
   vi.mocked(getGeneralSettings).mockResolvedValue({ catchUpMissed: true, language: 'de' });
-  vi.mocked(getNotify).mockResolvedValue({ email: null, ha: null, demo: false });
+  vi.mocked(getNotify).mockResolvedValue({ email: null, ha: null, telegram: null, demo: false });
   vi.mocked(getHaKey).mockResolvedValue({ exists: false, createdAt: null, lastUsedAt: null, integrationVersion: null });
   vi.mocked(getDefaultSchedule).mockResolvedValue({ schedule: { kind: 'daily', time: '03:00' } });
   vi.mocked(getGoogleClient).mockResolvedValue({ clientId: null });

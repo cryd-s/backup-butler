@@ -110,6 +110,16 @@
   padding: var(--s24) var(--page-side) var(--s48);
 }
 
+/* „Projekt unterstützen": at the end of every page, on the right, in a line as wide as the page's content. It stands in
+   the flow and is never fixed to the window: in the corner it lay on the buttons of the bar that sticks to the bottom
+   of „Wiederherstellen" (.rs-bar) wherever the window left no room beside the page. */
+.shell-support {
+  display: flex;
+  justify-content: flex-end;
+  width: min(calc(100% - 2 * var(--page-side)), calc(var(--page-max) - 2 * var(--page-side)));
+  margin: 0 auto var(--s16);
+}
+
 /* Demo hint: information, not a state, so no state colour; as wide as the page's content. */
 .shell-demo {
   width: min(calc(100% - 2 * var(--page-side)), calc(var(--page-max) - 2 * var(--page-side)));

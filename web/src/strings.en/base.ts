@@ -195,10 +195,10 @@ export const errorCodeTexts: Record<ApiErrorCode, string> = {
   onedrive_no_drive: 'For this Microsoft account the app finds no OneDrive it can use: none, or several. Sign in with another account.',
   signin_other_account: 'You signed in with a different Microsoft account than when you created this destination. Sign in with the account whose OneDrive holds the folder.',
   onedrive_unreachable: 'OneDrive isn’t reachable right now. Check the internet connection of the server and try again in a few minutes.',
-  gdrive_client_missing: 'First enter the client ID and the client secret of your Google access under “Settings” › “Destinations” › “Connect Google Drive”.',
+  gdrive_client_missing: 'First enter the client ID and the client secret of your Google access under “Settings” › “Destinations” › your Google Drive destination › “Change Google access”.',
   gdrive_client_not_found: 'Google doesn’t know this client ID. Copy it again in full from the Google Cloud Console (step 2, “Create access”).',
   gdrive_client_wrong_type: 'This client ID belongs to a client that can’t sign in with a code. That is usually the first client from step 1 (“Desktop app”). Use the file of the client of type “TVs and Limited Input devices” (step 2, “Create access”).',
-  gdrive_client_refused: 'Google refuses the access of the app. Under “Settings” › “Destinations” › “Change Google access”, check the client ID and the client secret, and in the Google Cloud Console check that the client still exists and the “Google Drive API” is turned on.',
+  gdrive_client_refused: 'Google refuses the access of the app. Under “Settings” › “Destinations” › your Google Drive destination › “Change Google access”, check the client ID and the client secret, and in the Google Cloud Console check that the client still exists and the “Google Drive API” is turned on.',
   gdrive_client_in_use: 'As long as there is a destination in Google Drive, the Google access stays entered: you can only replace the client secret of the same client ID. To remove it or to use another client, first remove the destinations in Google Drive.',
   gdrive_unreachable: 'Google Drive isn’t reachable right now. Check the internet connection of the server and try again in a few minutes.',
   gdrive_signin_not_found: 'This sign-in with Google is no longer valid: it has expired, was replaced by a newer one, or the Google access was changed in the meantime. Choose “Sign in with Google” again.',
@@ -242,6 +242,11 @@ export const errorCodeTexts: Record<ApiErrorCode, string> = {
   notify_line_break: 'A field contains a line break. Enter each value on one line.',
   notify_test_running: 'A test is already running. Wait until it is done.',
   notify_demo_local_only: 'In the demo the app only sends to 127.0.0.1.',
+  // Telegram: under the field "Bot token" or "Chat ID" of the dialog.
+  notify_telegram_token_invalid:
+    'That doesn’t look like a bot token: digits, a colon, then letters and digits. Copy it from @BotFather once more, completely.',
+  notify_telegram_chat_invalid: 'That isn’t a chat ID. It is a number, for groups with a minus in front. The easiest way is “Find chat”.',
+  notify_demo_no_telegram: 'In the demo the app sends nothing to Telegram.',
   // Emergency and care (Etappe 7): Connect (Design 3.6, table "Errors"), Check (Design 8), the rest P11.
   connect_wrong_secret:
     'The backup can’t be opened with this password or key. Check whether you made a typo. For the emergency key only letters and digits count.',
@@ -368,6 +373,8 @@ export const basePart: Pick<Texts, 'app' | 'common' | 'nav' | 'shell' | 'setup' 
   },
   shell: {
     demoHint: 'Demo mode: everything here is an example. Your real data is untouched.',
+    support: 'Support this project',
+    supportHint: 'The app is free. If you like, you can support its development through PayPal; it is voluntary, and nobody gets more for it.',
   },
   setup: {
     title: 'Create account',
