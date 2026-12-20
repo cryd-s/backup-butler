@@ -548,13 +548,14 @@ export const setupPart: Pick<
   },
   /** Many items at once (Etappe 9, Design 8 and 10). Lists of names: at most four in full (R13); one name has its own form. */
   bulk: {
-    select: 'Select several',
     selectAll: 'Select all',
     selected: (n: number) => `${n} selected`,
     pick: (name: string) => `Select ${name}`,
     on: 'Turn on',
     off: 'Turn off',
     targets: 'Destinations …',
+    clear: 'Clear selection',
+    /** Closes the window "What goes to <destination>?" (TargetEntriesDialog). */
     done: 'Done',
     /** "3 folders", "1 container", "2 VMs", "1 VM". */
     count: (n: number, kind: AreaKind) =>
@@ -584,10 +585,10 @@ export const setupPart: Pick<
         : `For the backup to ${target}, the app shuts down these VMs and starts them again afterwards: ${shortNames(names)}.`,
     folderUpload: (names: string[], target: string, size: string, speed: string, duration: string, measured: boolean) =>
       names.length === 1
-        ? `The first backup uploads ${names[0]} (${size}) to ${target}. At ${measured ? 'about' : 'no more than'} ${speed}, that takes ${duration} in one go. Other backups still run in the meantime; the upload makes room for them.`
-        : `The first backup uploads ${shortNames(names)} to ${target}, ${size} in total. At ${measured ? 'about' : 'no more than'} ${speed}, that takes ${duration} in one go. Other backups still run in the meantime; the upload makes room for them.`,
+        ? `The first backup uploads ${names[0]} (${size}) to ${target}. At ${measured ? 'about' : 'no more than'} ${speed}, that takes ${duration} in one go. Other backups still run in the meantime: the upload pauses for them and continues afterwards.`
+        : `The first backup uploads ${shortNames(names)} to ${target}, ${size} in total. At ${measured ? 'about' : 'no more than'} ${speed}, that takes ${duration} in one go. Other backups still run in the meantime: the upload pauses for them and continues afterwards.`,
     folderUploadNoTime: (names: string[], target: string) =>
-      `The first backup uploads all of ${shortNames(names)} to ${target}. How long it takes depends on your connection. Other backups still run in the meantime; the upload makes room for them.`,
+      `The first backup uploads ${shortNames(names)} to ${target}. How long it takes depends on your connection. Other backups still run in the meantime: the upload pauses for them and continues afterwards.`,
     firstCopies: (target: string, names: string[]) =>
       names.length === 1
         ? `The first copy to ${target} uploads all of ${names[0]} once. ${names[0]} keeps running meanwhile.`

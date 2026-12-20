@@ -81,7 +81,7 @@ describe('FirstUploadConfirm', () => {
     renderConfirm(refusal(null, null));
     expect(
       screen.getByText(
-        'Wie lange das erste Backup von Nextcloud zu Storage Box dauert, weiß die App erst nach dem ersten Backup in ein Ziel im Haus. So lange ist Nextcloud aus. Sichere Nextcloud zuerst auf ein Ziel im Haus.',
+        'Das erste Backup von Nextcloud zu Storage Box hält Nextcloud an, und wie lange, weiß die App noch nicht. Danach dauert es meist nur Minuten. Pflicht ist ein Ziel im Haus nicht, aber besser: Dann steht Nextcloud nur, bis er dort gesichert ist, und hochgeladen wird danach, während er wieder läuft.',
       ),
     ).toBeInTheDocument();
   });
@@ -105,7 +105,7 @@ describe('FirstUploadConfirm', () => {
     vi.mocked(patchContainer).mockRejectedValueOnce(refusal(null, null, 'Hetzner')).mockRejectedValueOnce(new ApiFailure(500, 'unknown'));
     renderConfirm(refusal(12_000_000_000, 10));
     await userEvent.click(screen.getByRole('button', { name: 'Trotzdem anhaken' }));
-    expect(await screen.findByText(/zu Hetzner dauert/)).toBeInTheDocument();
+    expect(await screen.findByText(/zu Hetzner hält Nextcloud an, und wie lange, weiß die App noch nicht/)).toBeInTheDocument();
     expect(onDone).not.toHaveBeenCalled();
     await userEvent.click(screen.getByRole('button', { name: 'Trotzdem anhaken' }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();

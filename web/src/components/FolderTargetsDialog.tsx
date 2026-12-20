@@ -61,7 +61,10 @@ function uploadQuestion(item: OverviewItem, target: TargetView): string {
   const size = item.sizeBytes;
   const limitRate = target.uploadLimitMbit === null ? null : target.uploadLimitMbit * BYTES_PER_MBIT;
   const rates = [limitRate, target.measuredBytesPerSecond].filter((rate): rate is number => rate !== null && rate > 0);
-  if (size === null) return `${texts.confirmUploadNoSize(target.name)} ${texts.confirmUploadUnknown} ${texts.confirmUploadOthers}`;
+  // Some subfolders deselected: „den ganzen Ordner“ would be wrong (beta, 20.12.2026).
+  const sub = item.subfolders;
+  const picked = sub !== null && sub.selected < sub.total ? sub : null;
+  if (size === null) return `${texts.confirmUploadNoSize(target.name, picked)} ${texts.confirmUploadUnknown} ${texts.confirmUploadOthers}`;
   if (rates.length === 0) {
     return `${texts.confirmUploadSize(formatBytes(size), target.name)} ${texts.confirmUploadUnknown} ${texts.confirmUploadOthers}`;
   }

@@ -12,6 +12,16 @@ import { isInternetKind } from '../targets/kinds.ts';
 
 type Upload = NonNullable<PairState['upload']>;
 
+/**
+ * Whether two lists of the subfolders a folder leaves out name the same ones, in any order (`Item.excluded`). What an
+ * attempt counted (bytes done, the total) belongs to the list it was made with.
+ */
+export function sameChoice(a: readonly string[], b: readonly string[]): boolean {
+  if (a.length !== b.length) return false;
+  const names = new Set(a);
+  return b.every((name) => names.has(name));
+}
+
 /** Over the internet and not complete: begun or never tried. */
 export function isFirstUpload(target: Pick<Target, 'kind'>, pair: PairState | null): boolean {
   return isInternetKind(target.kind) && pair?.firstComplete !== true;
@@ -115,7 +125,7 @@ export class UploadProgress {
   }
 
   /** Writes the progress now; limit: also upload_rate = null. Each reason but 'minute' ends the attempt or a pause of it. */
-  flush(reason: 'minute' | 'yield' | 'limit' | 'cancel' | 'error' | 'end'): void {
+  flush(reason: 'minute' | 'yield' | 'limit' | 'choice' | 'cancel' | 'error' | 'end'): void {
     const at = this.now().getTime();
     const patch: { doneBytes: number; totalBytes: number | null; progressAt: string | null; rateBytesPerSecond?: number | null } = {
       doneBytes: this.mark, totalBytes: this.total, progressAt: this.progressAt,

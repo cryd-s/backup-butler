@@ -87,6 +87,32 @@ describe('PairStore', () => {
     expect(pairs.get(item.id, t)!.upload).toEqual({ doneBytes: 400, totalBytes: null, rateBytesPerSecond: 10, progressAt: '2026-12-01T12:00:00.000Z' });
   });
 
+  // Beta, 20.12.2026: a tester picked 1 of 24 subfolders after a first attempt and still read „132 MB von 8 GB“.
+  it('restartUploads: the first uploads of a folder that began and did not end count anew; a complete or never begun one stays', () => {
+    const [begun, complete, never, other] = [addTarget('t1', 'storagebox'), addTarget('t2', 'storagebox'), addTarget('t3', 'storagebox'), addTarget('t4', 'storagebox')];
+    const item = items.addFolder('/mnt/user/a', [], [begun, complete, never, other]);
+    const second = items.addFolder('/mnt/user/b', [], [begun]);
+    for (const t of [begun, complete, never, other]) pairs.ensure(item.id, t);
+    pairs.ensure(second.id, begun);
+    const counted = { doneBytes: 132, totalBytes: 8000, rateBytesPerSecond: 10, progressAt: '2026-12-01T12:00:00.000Z' };
+    for (const t of [begun, complete, other]) pairs.setUpload(item.id, t, counted);
+    pairs.update(item.id, complete, { firstComplete: true });
+    pairs.setUpload(second.id, begun, counted);
+    const at = '2026-12-20T16:00:00.000Z';
+    // Only the pair named.
+    expect(pairs.restartUploads(item.id, at, begun)).toBe(1);
+    expect(pairs.get(item.id, begun)!.upload).toEqual({ doneBytes: 0, totalBytes: null, rateBytesPerSecond: 10, progressAt: at });
+    expect(pairs.get(item.id, other)!.upload).toEqual(counted);
+    // All of the folder: the one left and the one just restarted; never the complete one, the one never begun, another folder's.
+    expect(pairs.restartUploads(item.id, at)).toBe(2);
+    expect(pairs.get(item.id, other)!.upload).toEqual({ doneBytes: 0, totalBytes: null, rateBytesPerSecond: 10, progressAt: at });
+    expect(pairs.get(item.id, complete)!.upload).toEqual(counted);
+    expect(pairs.get(item.id, never)!.upload).toBeNull();
+    expect(pairs.get(second.id, begun)!.upload).toEqual(counted);
+    // A folder without such a pair, or an unknown one: nothing, and no error.
+    expect(pairs.restartUploads('unbekannt', at)).toBe(0);
+  });
+
   it('lists the pairs of an item and of a target, and removes one', () => {
     const t1 = addTarget('t1', 'local');
     const t2 = addTarget('t2', 'storagebox');

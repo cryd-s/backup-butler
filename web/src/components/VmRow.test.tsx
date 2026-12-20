@@ -74,6 +74,25 @@ describe('VmRow', () => {
     expect(screen.getByText(t.vms.row.isNew)).toBeInTheDocument();
   });
 
+  it('says behind the name whether the VM runs, backed up or not; nothing for one Unraid no longer has or does not tell of (beta 20.12.2026)', () => {
+    const word = () => document.querySelector('.it-tags .dk-run')?.textContent ?? null;
+    const states = [
+      ['running', 'läuft'], ['off', 'gestoppt'], ['paused', 'pausiert'], ['suspended', 'schläft'], ['shutting_down', 'fährt herunter'], ['crashed', 'abgestürzt'],
+    ] as const;
+    for (const [state, text] of states) {
+      renderRow(vmItem({ enabled: false, vm: { state } }));
+      expect(word()).toBe(text);
+      cleanup();
+    }
+    for (const state of ['gone', 'unknown'] as const) {
+      renderRow(vmItem({ vm: { state } }));
+      expect(word()).toBeNull();
+      cleanup();
+    }
+    renderRow(vmItem({ vm: { state: 'running' } }));
+    expect(document.querySelector('.dk-run')).not.toHaveClass('dk-run-off');
+  });
+
   it('paused, suspended, managed save, start failed, restore incomplete sentences', async () => {
     renderRow(vmItem({ vm: { state: 'paused' } }));
     expect(screen.getByText(t.vms.row.paused)).toBeInTheDocument();

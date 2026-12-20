@@ -409,6 +409,15 @@ describe('POST /api/entries/bulk', () => {
     expect(w.items.get(docs.id)!.targetIds).toEqual([w.home.id]);
   });
 
+  it('a folder whose subfolders changed since its size was measured is asked about without a size', async () => {
+    await open();
+    const docs = folder('Dokumente', [w.home.id]);
+    w.items.setSourceState(docs.id, { lastSizeBytes: 1_000 });
+    w.settings.set(`size-outdated:${docs.id}`, '1');
+    const asked = planOf(await bulk({ changes: [{ entry: { kind: 'folders', id: docs.id }, addTargetIds: [w.box.id] }] }));
+    expect(asked.folderUploads).toEqual([{ targetName: 'Storage Box', names: ['Dokumente'], sizeBytes: null, uploadLimitMbit: 20, measuredBytesPerSecond: null }]);
+  });
+
   it('the shared preselection changes between the question and the yes: 409 again, nothing written (R2-M4)', async () => {
     await open();
     const { home, box } = w;

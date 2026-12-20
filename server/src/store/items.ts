@@ -6,6 +6,7 @@ import { AreaStore } from './areas.ts';
 import { inSavepoint } from './db.ts';
 import { PairStore } from './pairs.ts';
 import { shrinkExpectedKey } from './shrink-expected.ts';
+import { sizeOutdatedKey } from './size-outdated.ts';
 import { AlreadyAddedError } from './targets.ts';
 
 export interface Item {
@@ -173,6 +174,8 @@ export class ItemStore {
     if (Number(result.changes) === 0) throw new Error(`Unknown item ${id}`);
     // Etappe 16: and the mark of a shrink it expected, a row of the settings without a key of its own to cascade.
     this.db.prepare('delete from settings where key = ?').run(shrinkExpectedKey(id));
+    // Beta, 20.12.2026: and the mark that its size was measured with other subfolders.
+    this.db.prepare('delete from settings where key = ?').run(sizeOutdatedKey(id));
   }
 
   sourceState(id: string): SourceState {

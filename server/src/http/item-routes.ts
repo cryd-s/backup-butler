@@ -5,11 +5,13 @@ import { folderToBackUp, isAppdataShare, PathError, readSubfolders } from '../fs
 import { LIMITS, limitSignal, limitStruck, TimeLimitError } from '../limits.ts';
 import { type FolderFacts, folderFacts, folderItemView, itemParts, subfolderFacts } from '../overview/real.ts';
 import { kindTagOf, ResticError } from '../restic/client.ts';
+import { sameChoice } from '../runs/first-upload.ts';
 import { YieldTimeoutError } from '../runs/queue.ts';
 import { locksSuspect, resticDetail } from '../runs/runner.ts';
 import { isDeepExclusion, type Item } from '../store/items.ts';
 import { retentionOf } from '../store/retention.ts';
 import { noteShrinkExpected } from '../store/shrink-expected.ts';
+import { sizeOutdatedKey } from '../store/size-outdated.ts';
 import { AlreadyAddedError, type Target } from '../store/targets.ts';
 import { compareRunOrder } from '../targets/kinds.ts';
 import type { TargetHealth } from '../targets/service.ts';
@@ -309,6 +311,14 @@ export function registerItemRoutes(app: FastifyInstance, deps: AppDeps, log: (li
     const changed = deps.items.update(item.id, { enabled, excluded: next });
     // Etappe 16: more left out, so the next backup may be much smaller without anything being wrong.
     if (next !== undefined) noteShrinkExpected(deps.settings, item.id, item.excluded, next);
+    if (next !== undefined && !sameChoice(next, item.excluded)) {
+      // The size of the last backup is that of the old choice: no estimate any more (store/size-outdated.ts).
+      deps.settings.set(sizeOutdatedKey(item.id), '1');
+      // Beta, 20.12.2026: a first upload under way was measured with the old choice. Its size must not stand any
+      // longer („132 MB von 8 GB" with one subfolder ticked), and a backup that works right now starts anew.
+      if (deps.pairs.restartUploads(item.id, new Date().toISOString()) > 0) deps.events.emit({ type: 'changed', what: 'overview' });
+      deps.queue.choiceChanged(item.id);
+    }
     return folderItemView(changed, itemParts(deps, changed, new Date()), facts);
   });
 

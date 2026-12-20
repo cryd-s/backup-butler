@@ -23,7 +23,7 @@ import { RunEvents } from './events.ts';
 import { ReadGate } from '../restore/gate.ts';
 import { SettingsStore } from '../store/settings.ts';
 import {
-  ABORT_BY_LIMIT, ABORT_BY_STOP, ABORT_BY_YIELD, CLEAN_UP_HOLD_AFTER_WINDOW_MS, cleanUpHeldBack, GENERAL_EXCLUDES, LOCKS_SUSPECT_SETTING, locksSuspect,
+  ABORT_BY_CHOICE, ABORT_BY_LIMIT, ABORT_BY_STOP, ABORT_BY_YIELD, CLEAN_UP_HOLD_AFTER_WINDOW_MS, cleanUpHeldBack, GENERAL_EXCLUDES, LOCKS_SUSPECT_SETTING, locksSuspect,
   MAX_UNREADABLE_STEPS_PER_ITEM, runBackup, SHRINK_GUARD_MIN_BYTES, type RunnerDeps,
 } from './runner.ts';
 import { legacyState, legacySetState } from '../store/legacy-state.test-helper.ts';
@@ -1150,6 +1150,45 @@ describe('runBackup', () => {
       expect(steps(runId).at(-1)).toMatchObject({ itemName: 'Dokumente', level: 'warning', code: 'retention_paused',
         data: { sizeBytes: 49_999_999, previousBytes: 100_000_000 } });
       expect(legacyState(items, a.id)).toMatchObject({ lastResult: 'warning', lastWarning: 'shrunk', lastSizeBytes: 49_999_999, holdBytes: 100_000_000 });
+    });
+
+    describe('a size measured with other subfolders (Beta, 20.12.2026)', () => {
+      let settings: SettingsStore;
+      const key = (item: Item): string => `size-outdated:${item.id}`;
+
+      beforeEach(() => {
+        settings = new SettingsStore(db);
+      });
+
+      it('a stored backup with the subfolders stored now clears the mark', async () => {
+        const a = folder('medien', ['Alt']); before(a, 100_000_000);
+        settings.set(key(a), '1');
+        settings.set(`shrink-expected:${a.id}`, '1');
+        backup.mockResolvedValueOnce(outcome({ totalBytes: 10_000_000 }));
+        expect(await run(all, { shrinkExpected: settings })).toBe('ok');
+        expect(items.sourceState(a.id).lastSizeBytes).toBe(10_000_000);
+        expect(settings.get(key(a))).toBeNull();
+      });
+
+      it('the mark stays when the subfolders changed while the backup ran: its size is that of the old ones', async () => {
+        const a = folder('medien', ['Alt']);
+        settings.set(key(a), '1');
+        backup.mockImplementationOnce(async () => {
+          items.update(a.id, { excluded: ['Alt', 'Roh'] });
+          return outcome({ totalBytes: 10_000_000 });
+        });
+        expect(await run(all, { shrinkExpected: settings })).toBe('ok');
+        expect(items.sourceState(a.id).lastSizeBytes).toBe(10_000_000);
+        expect(settings.get(key(a))).toBe('1');
+      });
+
+      it('a backup that fails clears nothing', async () => {
+        const a = folder('medien');
+        settings.set(key(a), '1');
+        backup.mockRejectedValueOnce(new Error('kaputt'));
+        await run(all, { shrinkExpected: settings });
+        expect(settings.get(key(a))).toBe('1');
+      });
     });
 
     describe('a shrink the person expects (Etappe 16)', () => {
@@ -3238,10 +3277,12 @@ describe('runBackup', () => {
       it('reports each backup to `working`, and nothing of the clean-up', async () => {
         due(box);
         expect(await runWithChange(() => targets.setUploadLimit(box.id, 40))).toBe('ok');
+        // A folder is told with what it leaves out, so that the queue can end its backup when that changes.
+        const folder = { id: fotos.id, excluded: [] };
         expect(working.mock.calls.map(([, now]) => now)).toEqual([
-          { targetId: local.id, limitKib: null }, null,
-          { targetId: box.id, limitKib: null }, null,
-          { targetId: box.id, limitKib: 4882 }, null,
+          { targetId: local.id, limitKib: null, folder }, null,
+          { targetId: box.id, limitKib: null, folder }, null,
+          { targetId: box.id, limitKib: 4882, folder }, null,
         ]);
         expect(working.mock.calls.every(([id]) => id === runId)).toBe(true);
         // Nothing is reported once the clean-up begins.
@@ -3323,7 +3364,7 @@ describe('runBackup', () => {
         expect(toBox()).toHaveLength(1);
         expect(toBox()[0]![0]).toMatchObject({ limitUploadKib: 4882 });
         expect(toBox()[0]![4]).toBe(LIMITS.silenceMs({ kind: 'storagebox', uploadLimitMbit: 40 }));
-        expect(working.mock.calls[0]![1]).toEqual({ targetId: box.id, limitKib: 4882 });
+        expect(working.mock.calls[0]![1]).toEqual({ targetId: box.id, limitKib: 4882, folder: { id: fotos.id, excluded: [] } });
         expect(steps(runId).find((s) => s.code === 'backup_done')!.data).toMatchObject({ uploadLimitMbit: 40 });
       });
 
@@ -3406,6 +3447,97 @@ describe('runBackup', () => {
       });
     });
 
+    // Beta, 20.12.2026: the subfolders a folder backs up change while it is backed up (a tester picked 1 of 24 and the
+    // upload went on with all of them). The queue aborts the signal `working` gave with ABORT_BY_CHOICE; the run backs
+    // the same pair up once more with the folder as it is stored now.
+    describe('when the subfolders of the folder change during its backup', () => {
+      let choice: AbortController | null;
+      let working: Mock<NonNullable<RunnerDeps['working']>>;
+      let held: number;
+      const toBox = (): Parameters<Backup>[] => backup.mock.calls.filter(([repo]) => repo.location === BOX);
+
+      beforeEach(() => {
+        choice = null;
+        held = 0;
+        working = vi.fn((_id, now) => {
+          choice = now === null ? null : new AbortController();
+          return choice?.signal ?? null;
+        });
+        backup.mockImplementation(async (repo, request, _onProgress, signal) => {
+          calls.push({ repo, request });
+          if (repo.location === BOX && held > 0) {
+            held -= 1;
+            await new Promise<void>((resolve) => {
+              if (signal?.aborted === true) resolve();
+              signal?.addEventListener('abort', () => resolve(), { once: true });
+            });
+            throw cancelledError();
+          }
+          return outcome();
+        });
+      });
+
+      /** The folder Fotos; `change` happens once the backup to the box waits, then the signal strikes. */
+      async function runWithChange(change: () => void): ReturnType<typeof run> {
+        held = 1;
+        const done = run({ kind: 'item', itemId: fotos.id }, 'manual', { working });
+        await vi.waitFor(() => expect(toBox()).toHaveLength(1));
+        change();
+        choice!.abort(ABORT_BY_CHOICE);
+        return done;
+      }
+
+      it('tells `working` which folder it backs up and what it leaves out', async () => {
+        items.update(fotos.id, { excluded: ['Alt'] });
+        expect(await run({ kind: 'item', itemId: fotos.id }, 'manual', { working })).toBe('ok');
+        expect(working.mock.calls.map(([, now]) => now).filter((now) => now !== null)).toEqual([
+          expect.objectContaining({ targetId: local.id, folder: { id: fotos.id, excluded: ['Alt'] } }),
+          expect.objectContaining({ targetId: box.id, folder: { id: fotos.id, excluded: ['Alt'] } }),
+        ]);
+      });
+
+      it('restarts the same pair with the subfolders left out now, says so once, and keeps the run\u2019s result', async () => {
+        expect(await runWithChange(() => items.update(fotos.id, { excluded: ['Alt', 'Roh'] }))).toBe('ok');
+        expect(toBox()).toHaveLength(2);
+        expect(toBox()[0]![1].excludes).toEqual([...GENERAL_EXCLUDES]);
+        expect(toBox()[1]![1].excludes).toEqual([
+          escapeExclude(path.join(fotos.ref, 'Alt')), escapeExclude(path.join(fotos.ref, 'Roh')), ...GENERAL_EXCLUDES,
+        ]);
+        // The second attempt is told with what it works: a further change is measured against it.
+        expect(working.mock.calls.map(([, now]) => now).filter((now) => now !== null).at(-1)).toMatchObject({
+          targetId: box.id, folder: { id: fotos.id, excluded: ['Alt', 'Roh'] },
+        });
+        expect(steps(runId).filter((s) => s.code === 'choice_changed')).toEqual([expect.objectContaining({
+          level: 'info', itemName: 'Fotos', data: { targetName: 'Storage Box' },
+        })]);
+        expect(codes(runId).filter((c) => c === 'backup_done')).toHaveLength(2);
+        expect(codes(runId)).not.toContain('backup_failed');
+        expect(codes(runId)).not.toContain('cancelled');
+        expect(codes(runId)).not.toContain('limit_changed');
+        expect(pairs.get(fotos.id, box.id)).toMatchObject({ lastResult: 'ok', firstComplete: true });
+        expect(runs.get(runId)).toMatchObject({ result: 'ok', itemCount: 2 });
+      });
+
+      it('passes the folder over without a failure when it was switched off meanwhile', async () => {
+        expect(await runWithChange(() => items.update(fotos.id, { enabled: false, excluded: ['Alt'] }))).toBe('ok');
+        expect(toBox()).toHaveLength(1);
+        expect(codes(runId)).not.toContain('backup_failed');
+        expect(codes(runId)).not.toContain('choice_changed');
+      });
+
+      it('a cancel of the run while the signal strikes is a cancel, not a restart', async () => {
+        held = 1;
+        const done = run({ kind: 'item', itemId: fotos.id }, 'manual', { working });
+        await vi.waitFor(() => expect(toBox()).toHaveLength(1));
+        items.update(fotos.id, { excluded: ['Alt'] });
+        controller.abort();
+        choice!.abort(ABORT_BY_CHOICE);
+        expect(await done).toBe('cancelled');
+        expect(toBox()).toHaveLength(1);
+        expect(codes(runId)).not.toContain('choice_changed');
+      });
+    });
+
     // The first upload of Fotos to the box (S1 to S10): the queue is imitated by `uploading`, whose signal it aborts
     // with ABORT_BY_YIELD to make room, and by `tried`.
     describe('a first upload over the internet', () => {
@@ -3453,6 +3585,75 @@ describe('runBackup', () => {
           return yieldController?.signal ?? null;
         });
         tried = vi.fn();
+      });
+
+      // Beta, 20.12.2026: a tester picked 1 of 24 subfolders after a first attempt, and the row went on saying
+      // „132 MB von 8 GB“: what an attempt counted belongs to the subfolders it was made with.
+      describe('and the subfolders of the folder change', () => {
+        let choice: AbortController | null;
+        const working: NonNullable<RunnerDeps['working']> = (_id, now) => {
+          choice = now === null ? null : new AbortController();
+          return choice?.signal ?? null;
+        };
+
+        it('the upload begins anew with the subfolders left out now and counts from 0', async () => {
+          begin({ doneBytes: 5 * GB, totalBytes: 8 * GB });
+          const seen: unknown[] = [];
+          toBox(async (status, signal) => {
+            seen.push(upload());
+            if (seen.length === 1) {
+              status(6 * GB, 8 * GB);
+              items.update(fotos.id, { excluded: ['Alt'] });
+              choice!.abort(ABORT_BY_CHOICE);
+              return endedBy(signal);
+            }
+            status(1 * GB, 1 * GB);
+            return outcome();
+          });
+          expect(await start(undefined, undefined, { working })).toBe('ok');
+          expect(seen).toHaveLength(2);
+          expect(seen[0]).toMatchObject({ doneBytes: 5 * GB, totalBytes: 8 * GB });
+          expect(seen[1]).toMatchObject({ doneBytes: 0, totalBytes: null });
+          const boxCalls = calls.filter((call) => call.repo.location === BOX);
+          expect(boxCalls[1]!.request.excludes).toEqual([escapeExclude(path.join(fotos.ref, 'Alt')), ...GENERAL_EXCLUDES]);
+          expect(steps(runId).filter((s) => s.code === 'choice_changed')).toEqual([expect.objectContaining({
+            level: 'info', itemName: 'Fotos', data: { targetName: 'Storage Box' },
+          })]);
+          expect(codes(runId)).not.toContain('upload_paused');
+          expect(pairs.get(fotos.id, box.id)).toMatchObject({ firstComplete: true, lastResult: 'ok' });
+        });
+
+        it('an upload that makes room after the change keeps nothing of what the old choice counted', async () => {
+          toBox(async (status, signal) => {
+            status(132, 8000);
+            items.update(fotos.id, { excluded: ['Alt'] });
+            makeRoom();
+            return endedBy(signal);
+          });
+          expect(await start()).toBe('ok');
+          expect(upload()).toMatchObject({ doneBytes: 0, totalBytes: null });
+          expect(pairs.get(fotos.id, box.id)).toMatchObject({ firstComplete: false });
+        });
+
+        it('an upload that fails after the change keeps nothing of the old count either', async () => {
+          toBox(async (status) => {
+            status(132, 8000);
+            items.update(fotos.id, { excluded: ['Alt'] });
+            throw new ResticError('backup', 'other', null, '');
+          });
+          expect(await start()).toBe('error');
+          expect(upload()).toMatchObject({ doneBytes: 0, totalBytes: null });
+        });
+
+        it('without a change an upload that makes room keeps its count', async () => {
+          toBox(async (status, signal) => {
+            status(132, 8000);
+            makeRoom();
+            return endedBy(signal);
+          });
+          expect(await start()).toBe('ok');
+          expect(upload()).toMatchObject({ doneBytes: 132, totalBytes: 8000 });
+        });
       });
 
       it('marks a pair as begun before its first upload', async () => {

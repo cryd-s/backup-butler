@@ -199,6 +199,14 @@ export function DurationFact(props: { seconds: number | null }): React.JSX.Eleme
   );
 }
 
+/**
+ * The word behind the name: whether the container runs (beta, 20.12.2026: which ones run is what decides which to back
+ * up). Nothing for one Docker no longer has or does not tell the state of.
+ */
+function runWord(state: ContainerFacts['state']): string | null {
+  return state === 'gone' || state === 'unknown' ? null : t.docker.row.run[state];
+}
+
 /** What the entry says under its name, in words, one note per line: the state of the container and what is odd about its setting. */
 function notesOf(item: OverviewItem, container: ContainerFacts): ReactNode[] {
   const texts = t.docker.row;
@@ -232,7 +240,7 @@ export function ContainerRow(props: {
   onNeeds(): void;
   onDeleteAside(view: SetAsideView): void;
   onAsk(patch: ContainerPatch, failure: ApiFailure): void;
-  /** The tick of „Mehrere auswählen“ in front of the name (Etappe 9); absent outside the selection. */
+  /** The tick to pick several in front of the name (Etappe 9); absent in an area without anything to pick. */
   pick?: ItemProps['pick'];
 }) {
   const { item, container } = props;
@@ -292,9 +300,11 @@ export function ContainerRow(props: {
   const notes = notesOf(item, container);
   const canRemove = hasRow && !container.own && (!item.enabled || gone);
   const { state, last, extra } = entryLook(item, enabled, props.now, props.hasRhythm);
+  const run = runWord(container.state);
   const tags =
-    container.own || container.isNew ? (
+    run !== null || container.own || container.isNew ? (
       <>
+        {run !== null && <span className={container.state === 'running' ? 'dk-run' : 'dk-run dk-run-off'}>{run}</span>}
         {container.own && <span className="dk-tag">{t.docker.row.own}</span>}
         {container.isNew && <span className="dk-tag dk-tag-new">{t.docker.row.isNew}</span>}
       </>

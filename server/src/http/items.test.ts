@@ -589,6 +589,98 @@ describe('changing an entry', () => {
     });
   });
 
+  // Beta, 20.12.2026: a first upload that stands at „132 MB von 8 GB" must not keep the size of the old choice.
+  describe('a first upload that is under way while the subfolders change', () => {
+    const AT = '2026-12-20T10:00:00.000Z';
+
+    /** Dokumente with a pair whose first upload stands at 132 of 8000 (bytes). */
+    async function begun(excluded: string[] = []): Promise<{ id: string; targetId: string }> {
+      const id = await add(docs, excluded);
+      const targetId = stored('Platte').id;
+      t.items.update(id, { targetIds: [targetId] });
+      t.pairs.ensure(id, targetId);
+      t.pairs.setUpload(id, targetId, { doneBytes: 132, totalBytes: 8000, progressAt: AT, rateBytesPerSecond: 50 });
+      return { id, targetId };
+    }
+
+    it('counts anew, tells the queue and the pages when the list really changes', async () => {
+      const { id, targetId } = await begun();
+      const told = vi.spyOn(t.queue, 'choiceChanged');
+      const seen: unknown[] = [];
+      t.events.on((event) => seen.push(event));
+      expect((await patch(app, `/api/items/${id}`, { excluded: ['Downloads', 'Scans'] }, cookie)).statusCode).toBe(200);
+      expect(t.pairs.get(id, targetId)!.upload).toMatchObject({ doneBytes: 0, totalBytes: null });
+      expect(told).toHaveBeenCalledExactlyOnceWith(id);
+      expect(seen).toContainEqual({ type: 'changed', what: 'overview' });
+    });
+
+    it('counts anew for a deeper folder left out too', async () => {
+      const { id, targetId } = await begun();
+      const told = vi.spyOn(t.queue, 'choiceChanged');
+      expect((await patch(app, `/api/items/${id}`, { excludedPaths: ['Steuer/2020'] }, cookie)).statusCode).toBe(200);
+      expect(t.pairs.get(id, targetId)!.upload).toMatchObject({ doneBytes: 0, totalBytes: null });
+      expect(told).toHaveBeenCalledExactlyOnceWith(id);
+    });
+
+    it('keeps the count when only the switch changes or the same names come again', async () => {
+      const { id, targetId } = await begun(['Downloads', 'Scans']);
+      const told = vi.spyOn(t.queue, 'choiceChanged');
+      expect((await patch(app, `/api/items/${id}`, { enabled: false }, cookie)).statusCode).toBe(200);
+      expect((await patch(app, `/api/items/${id}`, { excluded: ['Scans', 'Downloads'] }, cookie)).statusCode).toBe(200);
+      expect(t.pairs.get(id, targetId)!.upload).toMatchObject({ doneBytes: 132, totalBytes: 8000 });
+      expect(told).not.toHaveBeenCalled();
+    });
+
+    it('leaves a pair alone whose first upload is complete', async () => {
+      const { id, targetId } = await begun();
+      t.pairs.update(id, targetId, { firstComplete: true });
+      expect((await patch(app, `/api/items/${id}`, { excluded: ['Scans'] }, cookie)).statusCode).toBe(200);
+      expect(t.pairs.get(id, targetId)!.upload).toMatchObject({ doneBytes: 132, totalBytes: 8000 });
+    });
+  });
+
+  // Beta, 20.12.2026: the size of the last backup is no estimate for the next one once the subfolders changed.
+  describe('the size of a folder whose subfolders changed', () => {
+    const mark = (id: string): string | null => t.settings.get(`size-outdated:${id}`);
+    const shown = async (id: string): Promise<number | null | undefined> =>
+      ((await overview()).areas[0]!.items as { id: string; sizeBytes?: number | null }[]).find((item) => item.id === id)?.sizeBytes;
+
+    it('is not told any more, in the answer and in the overview, until a backup measures it again', async () => {
+      const id = await add(docs);
+      t.items.setSourceState(id, { lastSizeBytes: 8000, holdBytes: null });
+      expect(await shown(id)).toBe(8000);
+      const res = await patch(app, `/api/items/${id}`, { excluded: ['Downloads', 'Scans'] }, cookie);
+      expect(res.json()).toMatchObject({ id, sizeBytes: null });
+      expect(await shown(id)).toBeNull();
+      expect(mark(id)).toBe('1');
+      // What is stored stays: the guard against a shrunken backup compares with it.
+      expect(t.items.sourceState(id).lastSizeBytes).toBe(8000);
+    });
+
+    it('is not told any more when more is ticked again either', async () => {
+      const id = await add(docs, ['Downloads', 'Scans']);
+      t.items.setSourceState(id, { lastSizeBytes: 1000, holdBytes: null });
+      expect((await patch(app, `/api/items/${id}`, { excluded: [] }, cookie)).json()).toMatchObject({ sizeBytes: null });
+    });
+
+    it('stays when only the switch changes or the same names come again', async () => {
+      const id = await add(docs, ['Downloads', 'Scans']);
+      t.items.setSourceState(id, { lastSizeBytes: 8000, holdBytes: null });
+      await patch(app, `/api/items/${id}`, { enabled: false }, cookie);
+      const res = await patch(app, `/api/items/${id}`, { excluded: ['Scans', 'Downloads'] }, cookie);
+      expect(res.json()).toMatchObject({ sizeBytes: 8000 });
+      expect(mark(id)).toBeNull();
+    });
+
+    it('goes with the entry', async () => {
+      const id = await add(docs);
+      await patch(app, `/api/items/${id}`, { excluded: ['Scans'] }, cookie);
+      expect(mark(id)).toBe('1');
+      expect((await del(app, `/api/items/${id}`, cookie)).statusCode).toBe(204);
+      expect(mark(id)).toBeNull();
+    });
+  });
+
   it('changes and removes entries while a backup runs', async () => {
     const id = await add(docs);
     const other = await add(path.join(docs, 'Steuer'));

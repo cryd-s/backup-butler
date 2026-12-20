@@ -953,13 +953,14 @@ export const de = {
   },
   /** Many entries at once (Etappe 9, Design 8 and 10). Lists of names: at most four in full (R13); one name has its own form. */
   bulk: {
-    select: 'Mehrere auswählen',
     selectAll: 'Alle auswählen',
     selected: (n: number) => `${n} ausgewählt`,
     pick: (name: string) => `${name} auswählen`,
     on: 'Einschalten',
     off: 'Ausschalten',
     targets: 'Ziele \u2026',
+    clear: 'Auswahl aufheben',
+    /** Closes the window „Was soll nach <Ziel>?“ (TargetEntriesDialog). */
     done: 'Fertig',
     /** „3 Ordner“, „1 Container“, „2 VMs“, „1 VM“. */
     count: (n: number, kind: AreaKind) =>
@@ -989,10 +990,10 @@ export const de = {
         : `Für das Backup nach ${target} fährt die App diese VMs herunter und startet sie danach wieder: ${shortNames(names)}.`,
     folderUpload: (names: string[], target: string, size: string, speed: string, duration: string, measured: boolean) =>
       names.length === 1
-        ? `Das erste Backup lädt ${names[0]} (${size}) zu ${target} hoch. Bei ${measured ? 'etwa' : 'höchstens'} ${speed} dauert das ${duration} am Stück. Andere Backups laufen in der Zeit trotzdem; das Hochladen macht für sie Platz.`
-        : `Das erste Backup lädt ${shortNames(names)} zu ${target} hoch, zusammen ${size}. Bei ${measured ? 'etwa' : 'höchstens'} ${speed} dauert das ${duration} am Stück. Andere Backups laufen in der Zeit trotzdem; das Hochladen macht für sie Platz.`,
+        ? `Das erste Backup lädt ${names[0]} (${size}) zu ${target} hoch. Bei ${measured ? 'etwa' : 'höchstens'} ${speed} dauert das ${duration} am Stück. Andere Backups laufen in der Zeit trotzdem: Das Hochladen hält für sie an und geht danach weiter.`
+        : `Das erste Backup lädt ${shortNames(names)} zu ${target} hoch, zusammen ${size}. Bei ${measured ? 'etwa' : 'höchstens'} ${speed} dauert das ${duration} am Stück. Andere Backups laufen in der Zeit trotzdem: Das Hochladen hält für sie an und geht danach weiter.`,
     folderUploadNoTime: (names: string[], target: string) =>
-      `Das erste Backup lädt ${shortNames(names)} ganz zu ${target} hoch. Wie lange es dauert, hängt an deiner Leitung. Andere Backups laufen in der Zeit trotzdem; das Hochladen macht für sie Platz.`,
+      `Das erste Backup lädt ${shortNames(names)} zu ${target} hoch. Wie lange es dauert, hängt an deiner Leitung. Andere Backups laufen in der Zeit trotzdem: Das Hochladen hält für sie an und geht danach weiter.`,
     firstCopies: (target: string, names: string[]) =>
       names.length === 1
         ? `Die erste Kopie nach ${target} lädt ${names[0]} einmal ganz hoch. ${names[0]} läuft dabei weiter.`
@@ -1414,12 +1415,16 @@ export const de = {
         `${item} hat Stände in ${target}. Sie bleiben dort, und du kannst sie weiter zurückholen. Die App entfernt dort keine alten Stände mehr.`,
       /** `measured`: the speed is the one last measured at the target, not its limit. */
       confirmUpload: (size: string, target: string, speed: string, duration: string, measured: boolean) =>
-        `Das erste Backup lädt alle ${size} zu ${target} hoch. Bei ${measured ? 'etwa' : 'höchstens'} ${speed} dauert das ${duration} am Stück. Andere Backups laufen in der Zeit trotzdem; das Hochladen macht für sie Platz.`,
+        `Das erste Backup lädt alle ${size} zu ${target} hoch. Bei ${measured ? 'etwa' : 'höchstens'} ${speed} dauert das ${duration} am Stück. Andere Backups laufen in der Zeit trotzdem: Das Hochladen hält für sie an und geht danach weiter.`,
       /** Without a limit or a measurement, or without the size of the folder: no duration. */
       confirmUploadSize: (size: string, target: string) => `Das erste Backup lädt alle ${size} zu ${target} hoch.`,
-      confirmUploadNoSize: (target: string) => `Das erste Backup lädt den ganzen Ordner zu ${target} hoch.`,
+      /** `picked`: how many of the subfolders are picked, when some are deselected; null for the whole folder. */
+      confirmUploadNoSize: (target: string, picked: { selected: number; total: number } | null) =>
+        picked === null
+          ? `Das erste Backup lädt den ganzen Ordner zu ${target} hoch.`
+          : `Das erste Backup lädt ${picked.selected} von ${picked.total} Unterordnern und die Dateien direkt im Ordner zu ${target} hoch.`,
       confirmUploadUnknown: 'Wie lange es dauert, hängt an deiner Leitung. Die Übersicht zeigt es, sobald es läuft.',
-      confirmUploadOthers: 'Andere Backups laufen in der Zeit trotzdem; das Hochladen macht für sie Platz.',
+      confirmUploadOthers: 'Andere Backups laufen in der Zeit trotzdem: Das Hochladen hält für sie an und geht danach weiter.',
       firstBackupWhen: 'Das erste Backup kommt mit dem nächsten Lauf des Ziels oder mit \u201eJetzt sichern\u201c.',
       confirmSmaller: (targets: string, item: string) =>
         `Beim nächsten Backup in ${targets} entfernt die App ältere Stände von ${item}, die nach den neuen Zahlen nicht mehr bleiben. Das können viele auf einmal sein. Den Platz gibt das Aufräumen frei.`,
@@ -1773,6 +1778,8 @@ export const de = {
       goneHeading: 'Nicht mehr vorhanden',
       /** The title of the size before the first backup: why it is not known. */
       noSizeTitle: 'Die Größe kennt die App nach dem ersten Backup.',
+      /** Behind the name: whether the container runs, as Docker tells it. */
+      run: { running: 'läuft', stopped: 'gestoppt', paused: 'pausiert', restarting: 'startet neu' },
       nameWithKind: (name: string) => `${name} (Container)`,
       empty: 'Docker meldet keine Container.',
     },
@@ -1795,7 +1802,7 @@ export const de = {
       textNoLimit: (name: string, target: string, duration: string, size: string) =>
         `Das erste Backup von ${name} zu ${target} hält ${name} ${duration} an (${size}; wie schnell deine Leitung ist, weiß die App nicht, gerechnet ist mit 10 Mbit/s). Danach dauert es meist nur Minuten. Besser: ${name} zuerst auf ein Ziel im Haus sichern.`,
       textNoSize: (name: string, target: string) =>
-        `Wie lange das erste Backup von ${name} zu ${target} dauert, weiß die App erst nach dem ersten Backup in ein Ziel im Haus. So lange ist ${name} aus. Sichere ${name} zuerst auf ein Ziel im Haus.`,
+        `Das erste Backup von ${name} zu ${target} hält ${name} an, und wie lange, weiß die App noch nicht. Danach dauert es meist nur Minuten. Pflicht ist ein Ziel im Haus nicht, aber besser: Dann steht ${name} nur, bis er dort gesichert ist, und hochgeladen wird danach, während er wieder läuft.`,
       confirm: 'Trotzdem anhaken',
       /** The same question after the switch „einschalten": nothing is ticked there. */
       confirmSwitch: 'Trotzdem einschalten',
@@ -1951,6 +1958,8 @@ export const de = {
     remove: 'Entfernen \u2026',
     row: {
       isNew: 'neu',
+      /** Behind the name: whether the VM runs, as Unraid tells it. */
+      run: { running: 'läuft', off: 'gestoppt', paused: 'pausiert', suspended: 'schläft', shutting_down: 'fährt herunter', crashed: 'abgestürzt' },
       off: 'ist aus; wird ohne Herunterfahren gesichert und bleibt aus',
       paused: 'ist pausiert; die App sichert sie erst, wenn sie wieder läuft oder aus ist',
       suspended: 'schläft; die App sichert sie erst, wenn sie wieder läuft oder aus ist',
@@ -2225,6 +2234,8 @@ export const de = {
         `${target}: Grenze auf ${to} Mbit/s gesetzt, vorher ohne Grenze. ${item} lädt mit der neuen Grenze weiter.`,
       limit_removed: (target: string, from: number, item: string) =>
         `${target}: Grenze aufgehoben, vorher ${from} Mbit/s. ${item} lädt ohne Grenze weiter.`,
+      /** The subfolders of a folder changed while its backup worked; folder and target stand before it (pairStep). */
+      choice_changed: 'Auswahl der Unterordner geändert. Das Backup beginnt mit der neuen Auswahl neu; schon Hochgeladenes muss nicht noch einmal hoch.',
       upload_paused_yield: (done: string, total: string) => `${done} von ${total} hochgeladen. Macht Platz und geht danach weiter.`,
       upload_paused_cancelled: (done: string, total: string) =>
         `${done} von ${total} hochgeladen. Geht nach dem nächsten geplanten Backup weiter oder mit \u201eJetzt sichern\u201c.`,

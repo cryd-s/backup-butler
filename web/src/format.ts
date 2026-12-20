@@ -668,6 +668,7 @@ export function formatStep(step: RunStep, kind: RunKind = 'backup', begun = true
     case 'no_target':
     case 'source_missing':
     case 'source_not_allowed':
+    case 'choice_changed':
     case 'cancelled':
       text = step.code === 'cancelled' && data.copy === 1 ? texts.cancelled_copy : texts[step.code];
       break;

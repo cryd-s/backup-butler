@@ -52,8 +52,6 @@ const threeContainers = () =>
     containerItem('Alt', {}, { state: 'gone' }),
   ]);
 
-const start = () => userEvent.click(screen.getByRole('button', { name: 'Mehrere auswählen' }));
-
 beforeEach(() => {
   vi.resetAllMocks();
   rememberSectionsOpen();
@@ -65,11 +63,10 @@ afterEach(() => {
 });
 
 describe('BulkBar in an area', () => {
-  it('Mehrere auswählen stands above the list; a tick before each pickable entry and none at diese App or under Nicht mehr vorhanden (E9-14)', async () => {
+  it('a tick stands before each pickable entry at once, without a button to begin with; none at diese App or under Nicht mehr vorhanden (E9-14)', () => {
     renderArea(threeContainers());
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
-    await start();
     expect(screen.queryByRole('button', { name: 'Mehrere auswählen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Fertig' })).not.toBeInTheDocument();
     const names = screen.getAllByRole('checkbox').map((box) => box.getAttribute('aria-label'));
     expect(names).toEqual([null, 'MariaDB auswählen', 'Nextcloud auswählen', 'Plex auswählen']);
     expect(screen.queryByRole('checkbox', { name: 'unraid-backup auswählen' })).not.toBeInTheDocument();
@@ -80,11 +77,10 @@ describe('BulkBar in an area', () => {
     expect(bar.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('while selecting each list has as many list items as entries, the tick inside the item of its entry; none at diese App or Nicht mehr vorhanden, which keep the room', async () => {
+  it('each list has as many list items as entries, the tick inside the item of its entry; none at diese App or Nicht mehr vorhanden, which keep the room', async () => {
     renderArea(threeContainers());
     const count = () => screen.getAllByRole('listitem').filter((item) => item.classList.contains('it')).length;
     expect(count()).toBe(5);
-    await start();
     expect(screen.getAllByRole('listitem')).toHaveLength(5);
     const item = (name: string) => screen.getAllByRole('listitem').find((li) => li.querySelector('.it-name')?.textContent === name)!;
     for (const name of ['Nextcloud', 'MariaDB', 'Plex']) expect(within(item(name)).getByRole('checkbox', { name: `${name} auswählen` })).toBeInTheDocument();
@@ -101,26 +97,26 @@ describe('BulkBar in an area', () => {
     expect(tick).toBeChecked();
   });
 
-  it('no button while Docker does not answer and the list is missing', () => {
+  it('no tick while Docker does not answer and the list is missing', () => {
     renderArea(dockerArea([], { access: 'no_socket' }));
-    expect(screen.queryByRole('button', { name: 'Mehrere auswählen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
 
-  it('no button in an area without a pickable entry', () => {
+  it('no tick and no room kept for one in an area without a pickable entry', () => {
     renderArea(dockerArea([containerItem('unraid-backup', {}, { own: true })]));
-    expect(screen.queryByRole('button', { name: 'Mehrere auswählen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(document.querySelector('.it-pick')).toBeNull();
   });
 
-  it('Alle auswählen picks every pickable entry, a second click none; the count follows', async () => {
+  it('Alle auswählen picks every pickable entry, a second click none; the count stands only while something is picked', async () => {
     renderArea(threeContainers());
-    await start();
-    expect(screen.getByText('0 ausgewählt')).toBeInTheDocument();
+    expect(screen.queryByText(/ausgewählt$/)).not.toBeInTheDocument();
     const all = screen.getByRole('checkbox', { name: 'Alle auswählen' });
     await userEvent.click(all);
     expect(screen.getByText('3 ausgewählt')).toBeInTheDocument();
     for (const name of ['MariaDB', 'Nextcloud', 'Plex']) expect(screen.getByRole('checkbox', { name: `${name} auswählen` })).toBeChecked();
     await userEvent.click(all);
-    expect(screen.getByText('0 ausgewählt')).toBeInTheDocument();
+    expect(screen.queryByText(/ausgewählt$/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Plex auswählen' }));
     expect(screen.getByText('1 ausgewählt')).toBeInTheDocument();
     // Some, not all: the box of all is mixed, not ticked.
@@ -128,25 +124,19 @@ describe('BulkBar in an area', () => {
     expect(all).not.toBeChecked();
   });
 
-  it('without a selection Einschalten, Ausschalten and Ziele … are aria-disabled and focusable and send nothing', async () => {
+  it('Einschalten, Ausschalten, Ziele … and Auswahl aufheben come with the first tick and go with the last', async () => {
     renderArea(threeContainers());
-    await start();
-    for (const name of ['Einschalten', 'Ausschalten', 'Ziele …']) {
-      const button = screen.getByRole('button', { name });
-      expect(button).toHaveAttribute('aria-disabled', 'true');
-      button.focus();
-      expect(button).toHaveFocus();
-      await userEvent.click(button);
-    }
-    expect(bulkEntries).not.toHaveBeenCalled();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const actions = ['Einschalten', 'Ausschalten', 'Ziele …', 'Auswahl aufheben'];
+    for (const name of actions) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Plex auswählen' }));
-    expect(screen.getByRole('button', { name: 'Einschalten' })).not.toHaveAttribute('aria-disabled');
+    for (const name of actions) expect(screen.getByRole('button', { name })).not.toHaveAttribute('aria-disabled');
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Plex auswählen' }));
+    for (const name of actions) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    expect(bulkEntries).not.toHaveBeenCalled();
   });
 
-  it('the selection survives a reload of the overview, held by name; Fertig leaves it', async () => {
+  it('the selection survives a reload of the overview, held by name; Auswahl aufheben clears it and the ticks stay', async () => {
     const { rerender } = renderArea(threeContainers());
-    await start();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Nextcloud auswählen' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Plex auswählen' }));
     // After the reload Nextcloud has a new id and sorts elsewhere; Plex is gone from the list.
@@ -154,17 +144,15 @@ describe('BulkBar in an area', () => {
     expect(screen.getByRole('checkbox', { name: 'Nextcloud auswählen' })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'MariaDB auswählen' })).not.toBeChecked();
     expect(screen.getByText('1 ausgewählt')).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Fertig' }));
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
-    await start();
-    expect(screen.getByText('0 ausgewählt')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Auswahl aufheben' }));
+    expect(screen.queryByText(/ausgewählt$/)).not.toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Nextcloud auswählen' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Alle auswählen' })).not.toBeChecked();
   });
 
   it('Ausschalten sends at once and never asks (E9-13); the status says 5 Einträge geändert.', async () => {
     vi.mocked(bulkEntries).mockResolvedValue({ changed: 5, unchanged: 0, skipped: [], working: false });
     renderArea(threeContainers());
-    await start();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Alle auswählen' }));
     await userEvent.click(screen.getByRole('button', { name: 'Ausschalten' }));
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('5 Einträge geändert.'));
@@ -182,7 +170,6 @@ describe('BulkBar in an area', () => {
   it('a failure stands under the bar and nothing is shown as done', async () => {
     vi.mocked(bulkEntries).mockRejectedValue(new ApiFailure(500, 'internal_error'));
     renderArea(threeContainers());
-    await start();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Plex auswählen' }));
     await userEvent.click(screen.getByRole('button', { name: 'Einschalten' }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
@@ -199,7 +186,6 @@ describe('Einschalten asks once for everything', () => {
     });
     vi.mocked(bulkEntries).mockRejectedValueOnce(question);
     renderArea(threeContainers());
-    await start();
     await userEvent.click(screen.getByRole('checkbox', { name: 'MariaDB auswählen' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Nextcloud auswählen' }));
     await userEvent.click(screen.getByRole('button', { name: 'Einschalten' }));
@@ -236,7 +222,6 @@ describe('Einschalten asks once for everything', () => {
       .mockRejectedValueOnce(asked({ fingerprint: '2'.repeat(64), holds: [{ targetName: 'Storage Box', names: ['Nextcloud'], with: ['MariaDB'] }] }))
       .mockResolvedValueOnce({ changed: 1, unchanged: 0, skipped: [], working: false });
     renderArea(threeContainers());
-    await start();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Nextcloud auswählen' }));
     await userEvent.click(screen.getByRole('button', { name: 'Einschalten' }));
     const dialog = await screen.findByRole('dialog', { name: '1 Container einschalten' });
@@ -255,7 +240,6 @@ describe('Einschalten asks once for everything', () => {
       .mockRejectedValueOnce(asked({ holds: [{ targetName: 'Lokale Platte', names: ['Nextcloud'], with: [] }] }))
       .mockRejectedValueOnce(new ApiFailure(500, 'internal_error'));
     renderArea(threeContainers());
-    await start();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Nextcloud auswählen' }));
     await userEvent.click(screen.getByRole('button', { name: 'Einschalten' }));
     const dialog = await screen.findByRole('dialog');
@@ -273,7 +257,6 @@ describe('Einschalten asks once for everything', () => {
 describe('BulkBar after an error and when the list runs empty', () => {
   const OUTDATED = 'Inzwischen hat sich etwas geändert, deshalb geht diese Auswahl so nicht mehr. Es wurde nichts geändert. Wähle bitte neu aus.';
   const pickPlex = async () => {
-    await start();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Plex auswählen' }));
   };
 
@@ -319,7 +302,7 @@ describe('BulkBar after an error and when the list runs empty', () => {
     expect(screen.getByRole('dialog', { name: '1 Container einschalten' })).toBe(dialog);
     expect(within(dialog).getByText(/Lokale Platte/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ausschalten' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Mehrere auswählen' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Alle auswählen' })).not.toBeInTheDocument();
   });
 
   it('the sentence of the result stays while the list is empty; with nothing to show the bar is gone', async () => {

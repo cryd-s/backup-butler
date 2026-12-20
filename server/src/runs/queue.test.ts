@@ -19,7 +19,7 @@ import { RunQueue, YieldTimeoutError } from './queue.ts';
 import {
   runRestore, type RestoreRequest, type RestoreRunDeps, type VmWholeRunRequest, type WholeRunRequest,
 } from './restore-run.ts';
-import { ABORT_BY_LIMIT, ABORT_BY_STOP, ABORT_BY_YIELD, runBackup, type RunnerDeps } from './runner.ts';
+import { ABORT_BY_CHOICE, ABORT_BY_LIMIT, ABORT_BY_STOP, ABORT_BY_YIELD, runBackup, type RunnerDeps } from './runner.ts';
 import { legacyState } from '../store/legacy-state.test-helper.ts';
 
 // The real run, watched: a test sees what the queue hands to it.
@@ -955,6 +955,151 @@ describe('RunQueue', () => {
   });
   // The first upload of Fotos to a Storage Box (Spec 2.4, S1 to S10), with the real run: each backup to the box holds
   // until `openBox()`, and ends as restic does once its signal aborts. Fotos backs up to the local disk first.
+  // Beta, 20.12.2026: the subfolders of a folder change while it is backed up. The queue ends that backup with
+  // ABORT_BY_CHOICE, and the run starts it anew with the folder as it is stored now.
+  describe('a changed choice of subfolders', () => {
+    const BOX = { host: 'u123456.your-storagebox.de', port: 23, user: 'u123456-sub1', path: 'unraid-backup', auth: 'key' } as const;
+    interface Mark { runId: string; deps: RunnerDeps; signal: AbortSignal; working: AbortSignal | null }
+    let boxId: string;
+    let fotosId: string;
+    let otherId: string;
+    let mark: Mark | null;
+    let finish: () => void;
+    let aborts: number;
+
+    /** The imitated run backs up Fotos to the box, leaving out „Alt“, until `finish()`. */
+    function imitate(): void {
+      vi.mocked(runBackup).mockImplementationOnce(async (d, runId, _run, signal) => {
+        const working = d.working!(runId, { targetId: boxId, limitKib: null, folder: { id: fotosId, excluded: ['Alt'] } });
+        mark = { runId, deps: d, signal, working };
+        working?.addEventListener('abort', () => {
+          aborts += 1;
+        });
+        await new Promise<void>((resolve) => {
+          finish = resolve;
+        });
+        d.working!(runId, null);
+        d.ended?.(runId);
+        d.runs.finish(runId, 'ok', { newBytes: 0, itemCount: 0, areas: [] });
+        return 'ok';
+      });
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      boxId = targets.add({ name: 'Storage Box', kind: 'storagebox', repoId: 'b'.repeat(64), settings: BOX }).id;
+      fotosId = items.addFolder('/mnt/user/Fotos', ['Alt'], [boxId]).id;
+      otherId = items.addFolder('/mnt/user/Musik', [], [boxId]).id;
+      mark = null;
+      aborts = 0;
+      finish = () => {};
+    });
+
+    afterEach(() => {
+      finish();
+      vi.useRealTimers();
+    });
+
+    async function working(): Promise<Mark> {
+      imitate();
+      queue.enqueue('manual', all);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(mark).not.toBeNull();
+      return mark!;
+    }
+
+    it('ends only the backup of the same folder, only with other subfolders, after ten seconds of quiet', async () => {
+      const attempt = await working();
+      items.update(fotosId, { excluded: ['Alt', 'Roh'] });
+      queue.choiceChanged(fotosId);
+      await vi.advanceTimersByTimeAsync(9_999);
+      expect(attempt.working!.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(attempt.working!.reason).toBe(ABORT_BY_CHOICE);
+      // The run itself is not cancelled.
+      expect(attempt.signal.aborted).toBe(false);
+    });
+
+    it('ends it once after a burst of ticks, ten seconds after the last', async () => {
+      const attempt = await working();
+      for (const excluded of [['Alt', 'A'], ['Alt', 'A', 'B'], ['Alt', 'A', 'B', 'C']]) {
+        items.update(fotosId, { excluded });
+        queue.choiceChanged(fotosId);
+        await vi.advanceTimersByTimeAsync(2_000);
+      }
+      await vi.advanceTimersByTimeAsync(7_999);
+      expect(aborts).toBe(0);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(aborts).toBe(1);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(aborts).toBe(1);
+      expect(attempt.working!.reason).toBe(ABORT_BY_CHOICE);
+    });
+
+    it('does nothing when the subfolders are back as the backup began with them, in any order', async () => {
+      const attempt = await working();
+      items.update(fotosId, { excluded: ['Alt', 'Roh'] });
+      queue.choiceChanged(fotosId);
+      await vi.advanceTimersByTimeAsync(5_000);
+      items.update(fotosId, { excluded: ['Alt'] });
+      queue.choiceChanged(fotosId);
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(attempt.working!.aborted).toBe(false);
+    });
+
+    it('does nothing for another folder, for a folder that is gone, nor while no backup works', async () => {
+      const attempt = await working();
+      items.update(otherId, { excluded: ['Neu'] });
+      queue.choiceChanged(otherId);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(attempt.working!.aborted).toBe(false);
+      queue.choiceChanged('unbekannt');
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(attempt.working!.aborted).toBe(false);
+      // No backup works (thinning, say): the report is null.
+      attempt.deps.working!(attempt.runId, null);
+      items.update(fotosId, { excluded: [] });
+      queue.choiceChanged(fotosId);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(attempt.working!.aborted).toBe(false);
+      // Nothing works at all.
+      finish();
+      await vi.advanceTimersByTimeAsync(0);
+      await queue.idle();
+      queue.choiceChanged(fotosId);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(aborts).toBe(0);
+    });
+
+    it('does nothing for a backup that is not told as a folder (a container, a copy)', async () => {
+      vi.mocked(runBackup).mockImplementationOnce(async (d, runId, _run, signal) => {
+        const signalOfWork = d.working!(runId, { targetId: boxId, limitKib: null });
+        mark = { runId, deps: d, signal, working: signalOfWork };
+        await new Promise<void>((resolve) => {
+          finish = resolve;
+        });
+        d.working!(runId, null);
+        d.ended?.(runId);
+        d.runs.finish(runId, 'ok', { newBytes: 0, itemCount: 0, areas: [] });
+        return 'ok';
+      });
+      queue.enqueue('manual', all);
+      await vi.advanceTimersByTimeAsync(0);
+      items.update(fotosId, { excluded: [] });
+      queue.choiceChanged(fotosId);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(mark!.working!.aborted).toBe(false);
+    });
+
+    it('a limit changed for the same backup still restarts it with ABORT_BY_LIMIT', async () => {
+      const attempt = await working();
+      targets.setUploadLimit(boxId, 40);
+      queue.limitChanged(boxId);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(attempt.working!.reason).toBe(ABORT_BY_LIMIT);
+    });
+  });
+
   describe('a first upload that makes room', () => {
     const BOX = { host: 'u123456.your-storagebox.de', port: 23, user: 'u123456-sub1', path: 'unraid-backup', auth: 'key' } as const;
     const uploads: RunScope = { kind: 'uploads' };

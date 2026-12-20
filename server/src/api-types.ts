@@ -943,7 +943,7 @@ export type StepCode =
   | 'states_deleted' | 'delete_failed' | 'delete_timed_out'
   | 'state_deleted'
   | 'pruned' | 'prune_failed' | 'prune_unreachable' | 'prune_states_missing' | 'prune_timed_out'
-  | 'host_key_changed' | 'prune_deferred' | 'limit_changed'
+  | 'host_key_changed' | 'prune_deferred' | 'limit_changed' | 'choice_changed'
   | 'restore_started' | 'restore_done' | 'restore_file_failed' | 'restore_more_failed' | 'restore_failed' | 'restore_place_refused'
   | 'restore_folder_exists' | 'restore_preview_changed' | 'restore_path_skipped' | 'restore_verify_failed' | 'restore_owner_not_set'
   | 'restore_incomplete'

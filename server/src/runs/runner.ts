@@ -31,6 +31,7 @@ import { effectiveRetention } from '../store/retention.ts';
 import type { RunStore } from '../store/runs.ts';
 import type { SettingsStore } from '../store/settings.ts';
 import { shrinkExpectedKey } from '../store/shrink-expected.ts';
+import { sizeOutdatedKey } from '../store/size-outdated.ts';
 import type { TargetKindStore } from '../store/target-kinds.ts';
 import type { Target, TargetStore } from '../store/targets.ts';
 import { compareRunOrder, isInternetKind, isPathKind } from '../targets/kinds.ts';
@@ -46,7 +47,7 @@ import { copySource, planEntry, planGroup, type EntryFacts, type EntryPlan } fro
 import { runCopySection, type CopyJob, type CopyRunContext } from './copy-run.ts';
 import type { CopySizes } from './copy-size.ts';
 import type { RunEvents } from './events.ts';
-import { isFirstUpload, remainingSeconds, UploadProgress } from './first-upload.ts';
+import { isFirstUpload, remainingSeconds, sameChoice, UploadProgress } from './first-upload.ts';
 import { pairsOf, type RunPair } from './pairs.ts';
 import { scopeAreas } from './scope-areas.ts';
 import { backUpVm, type VmTurnContext } from './vm-turn.ts';
@@ -70,6 +71,13 @@ export { hostName };
 // target and every check of a folder has its own time limit (limits.ts), a
 // backup a limit of silence instead: a limit that strikes is neither a cancel
 // nor a stop, it fails that one call with its own reason.
+
+/** What a run works at right now (RunnerDeps.working). */
+export interface WorkingBackup {
+  targetId: string;
+  limitKib: number | null;
+  folder?: { id: string; excluded: string[] };
+}
 
 export interface RunnerDeps {
   items: ItemStore; targets: TargetStore; pairs: PairStore; runs: RunStore;
@@ -119,9 +127,10 @@ export interface RunnerDeps {
    * Told right before each restic `backup` which target it works at and with which upload limit (KiB/s, null without
    * one), and with null once it has ended. Gives a signal the queue aborts with ABORT_BY_LIMIT when the limit of that
    * target has changed; null when nothing is watching. Never told of a clean-up: that runs to its end with the limit
-   * it began with.
+   * it began with. `folder`: the backup of a folder, with the subfolders it leaves out; the queue aborts the signal
+   * with ABORT_BY_CHOICE when the folder leaves out others by now.
    */
-  working?: (runId: string, backup: { targetId: string; limitKib: number | null } | null) => AbortSignal | null;
+  working?: (runId: string, backup: WorkingBackup | null) => AbortSignal | null;
   /**
    * S1: told true right before restic's `backup` of a first upload over the internet, and false once it has ended.
    * Gives the signal the queue aborts with ABORT_BY_YIELD to make room (aborted already when a run waits); null when
@@ -182,6 +191,11 @@ export const MAX_UNREADABLE_STEPS_PER_ITEM = 20;
 export const ABORT_BY_STOP = 'stop';
 /** The reason the queue aborts the signal of `working` with when the upload limit of the target changed: a restart, neither a cancel nor a stop. */
 export const ABORT_BY_LIMIT = 'limit';
+/**
+ * The reason the queue aborts the signal of `working` with when the folder that is backed up ticks other subfolders now
+ * (beta, 20.12.2026): a restart with the new choice, neither a cancel nor a stop.
+ */
+export const ABORT_BY_CHOICE = 'choice';
 /** The reason the queue aborts the signal of `uploading` with to make room for another job (S3): neither a cancel nor a stop. */
 export const ABORT_BY_YIELD = 'yield';
 /** A folder at least this big that shrinks to less than half holds its old states until the owner confirms. */
@@ -1552,10 +1566,16 @@ class BackupRun {
       itemName: item.name, itemIndex: index, itemCount: count, ...data, targetId: target.id, area: item.kind, ...marked,
     };
     let outcome: BackupOutcome;
-    // Once more, with the new limit, as often as the limit of the target changes under a backup.
+    /** The folder as the attempt backs it up: read anew when its subfolders change under the backup. */
+    let source = item;
+    // Once more, with the new limit, as often as the limit of the target changes under a backup; and with the new
+    // subfolders, as often as those of the folder change under it.
     for (;;) {
       const repo = this.deps.targetService.access(target);
-      const limit = this.deps.working?.(this.runId, { targetId: target.id, limitKib: repo.limitUploadKib ?? null }) ?? null;
+      const limit = this.deps.working?.(this.runId, {
+        targetId: target.id, limitKib: repo.limitUploadKib ?? null,
+        ...(container === null ? { folder: { id: source.id, excluded: source.excluded } } : {}),
+      }) ?? null;
       // Each attempt of a first upload marks the pair begun (its row is made above), keeps its progress and clears the
       // last attempt's failure.
       const progress = firstUpload ? this.beginUpload(item, target) : null;
@@ -1568,7 +1588,7 @@ class BackupRun {
         if (roomAsked(yieldSignal)) return this.madeRoom(item, target, progress);
         const signals = [this.signal, limit, yieldSignal].filter((signal): signal is AbortSignal => signal !== null);
         const request = container === null
-          ? this.request(item, target, folderPath)
+          ? this.request(source, target, folderPath)
           : container.kind === 'vms' ? await this.vmRequest(item, target, container) : await this.containerRequest(item, target, container);
         outcome = await this.deps.restic.backup(
           repo,
@@ -1583,10 +1603,34 @@ class BackupRun {
         break;
       } catch (err) {
         // Making room ends the attempt; the run begins no further first upload and does not finish its targets.
-        if (this.endedByYield(err, yieldSignal)) return this.madeRoom(item, target, progress);
+        if (this.endedByYield(err, yieldSignal)) {
+          const end = this.madeRoom(item, target, progress);
+          if (container === null) this.forgetOldChoice(source, target);
+          return end;
+        }
+        // The folder ticks other subfolders now: once more, with the folder as it is stored now.
+        if (container === null && this.endedByChoice(err, limit)) {
+          const changed = this.deps.items.get(item.id);
+          const same = changed !== null && sameChoice(changed.excluded, source.excluded);
+          // Back at the choice it ran with: it starts anew all the same, and what it counted stays.
+          if (same) this.flushUpload(progress, 'choice');
+          else if (firstUpload) this.restartUpload(item, target);
+          // Removed or switched off meanwhile: passed over, as when the run comes to such a folder (forItem).
+          if (changed === null || !changed.enabled) return null;
+          if (!same) this.step(item.name, 'info', 'choice_changed', { targetName: target.name });
+          source = changed;
+          this.announce({ ...live, percent: null }, true);
+          continue;
+        }
         // Only the limit's own abort restarts: a cancel or a stop of the run, or any other end, goes on as for any backup.
         if (!this.endedByLimit(err, limit)) {
-          if (firstUpload) return this.uploadEnded(item, target, progress, err);
+          if (firstUpload) {
+            try {
+              return this.uploadEnded(item, target, progress, err);
+            } finally {
+              if (container === null) this.forgetOldChoice(source, target);
+            }
+          }
           throw err;
         }
         this.flushUpload(progress, 'limit');
@@ -1617,7 +1661,7 @@ class BackupRun {
       else at.snapshotId = outcome.snapshotId;
       return end;
     }
-    const end = this.stored(item, target, outcome);
+    const end = this.stored(item, target, outcome, container === null ? source.excluded : undefined);
     at.snapshotId = outcome.snapshotId;
     return end;
   }
@@ -1830,6 +1874,35 @@ class BackupRun {
   private endedByLimit(err: unknown, limit: AbortSignal | null): boolean {
     return err instanceof ResticError && err.kind === 'cancelled' && limit !== null && limit.aborted
       && limit.reason === ABORT_BY_LIMIT && !this.signal.aborted && !this.stopSignal.aborted;
+  }
+
+  /** The backup ended because the queue aborted the signal of `working` for other subfolders, while the run itself goes on. */
+  private endedByChoice(err: unknown, working: AbortSignal | null): boolean {
+    return err instanceof ResticError && err.kind === 'cancelled' && working !== null && working.aborted
+      && working.reason === ABORT_BY_CHOICE && !this.signal.aborted && !this.stopSignal.aborted;
+  }
+
+  /** The first upload of the pair counts anew (PairStore.restartUploads). Never throws. */
+  private restartUpload(item: Item, target: Target): void {
+    try {
+      this.deps.pairs.restartUploads(item.id, this.now().toISOString(), target.id);
+    } catch (err) {
+      this.uploadNotStored(err);
+    }
+  }
+
+  /**
+   * After an attempt of a first upload that ended otherwise than by a restart, its count just stored: when the folder
+   * ticks other subfolders by now than `source` did, the count belongs to the old choice (it would stand in the row
+   * until the next attempt, as „132 MB von 8 GB“ did for a tester), and the pair counts anew. Never throws.
+   */
+  private forgetOldChoice(source: Item, target: Target): void {
+    try {
+      const now = this.deps.items.get(source.id);
+      if (now !== null && !sameChoice(now.excluded, source.excluded)) this.restartUpload(source, target);
+    } catch (err) {
+      this.uploadNotStored(err);
+    }
   }
 
   /**
@@ -2926,12 +2999,26 @@ class BackupRun {
   }
 
   /**
+   * Beta, 20.12.2026: the size just stored is that of the subfolders `ranWith`. Are they the stored ones, the mark
+   * „measured with other subfolders" goes (store/size-outdated.ts); changed meanwhile, it stays. Never fails the backup.
+   */
+  private sizeMeasured(item: Item, ranWith: readonly string[]): void {
+    if (this.deps.shrinkExpected === undefined) return;
+    try {
+      const now = this.deps.items.get(item.id);
+      if (now !== null && sameChoice(now.excluded, ranWith)) this.deps.shrinkExpected.delete(sizeOutdatedKey(item.id));
+    } catch (err) {
+      this.deps.log?.(`Merker „Größe mit anderer Auswahl" nicht gelöscht: ${err instanceof Error ? err.name : typeof err}`);
+    }
+  }
+
+  /**
    * A stored backup: the pair gets its success, the folder its size and its
    * hold (holdAfter; the size compared with is the last stored one, from
    * whichever pair). retention_paused is told once per folder and run, at the
    * first pair after whose backup the folder has a hold.
    */
-  private stored(item: Item, target: Target, outcome: BackupOutcome): ItemEnd {
+  private stored(item: Item, target: Target, outcome: BackupOutcome, ranWith?: readonly string[]): ItemEnd {
     const data = pairData(target);
     const { unreadable } = outcome;
     for (const file of unreadable.slice(0, MAX_UNREADABLE_STEPS_PER_ITEM)) {
@@ -2960,6 +3047,7 @@ class BackupRun {
     if (this.deps.items.get(item.id) !== null) {
       this.deps.items.setSourceState(item.id, { lastSizeBytes: outcome.totalBytes, holdBytes: hold });
       if (expected) this.deps.shrinkExpected?.delete(shrinkExpectedKey(item.id));
+      if (ranWith !== undefined) this.sizeMeasured(item, ranWith);
     }
     // A warning is a success too: the state is stored.
     this.writePair(item, target, {

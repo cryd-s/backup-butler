@@ -240,7 +240,7 @@ export function VmRow(props: {
   onRemove(): void;
   onRestoreDone(): void;
   onAsk(patch: VmPatch, failure: ApiFailure): void;
-  /** The tick of „Mehrere auswählen“ in front of the name (Etappe 9); absent outside the selection. */
+  /** The tick to pick several in front of the name (Etappe 9); absent in an area without anything to pick. */
   pick?: ItemProps['pick'];
 }) {
   const { item, vm } = props;
@@ -298,6 +298,8 @@ export function VmRow(props: {
   const sizeTitle = vm.allocatedBytes === null ? t.vms.size.unknownTitle : virtual === null ? undefined : t.vms.size.ofTitle(formatBytes(virtual));
   const estimate = estimateText(item, vm);
   const notes = notesOf(item, vm);
+  // The word behind the name: whether the VM runs; nothing for one Unraid no longer has or does not tell the state of.
+  const run = vm.state === 'gone' || vm.state === 'unknown' ? null : t.vms.row.run[vm.state];
   const { state, last, extra } = entryLook(item, enabled, props.now, props.hasRhythm);
 
   const more = (
@@ -375,7 +377,14 @@ export function VmRow(props: {
     <Item
       id={item.id}
       name={item.name}
-      tags={vm.isNew ? <span className="dk-tag dk-tag-new">{t.vms.row.isNew}</span> : undefined}
+      tags={
+        run !== null || vm.isNew ? (
+          <>
+            {run !== null && <span className={vm.state === 'running' ? 'dk-run' : 'dk-run dk-run-off'}>{run}</span>}
+            {vm.isNew && <span className="dk-tag dk-tag-new">{t.vms.row.isNew}</span>}
+          </>
+        ) : undefined
+      }
       detail={notes.length === 0 ? undefined : notes}
       state={state}
       targets={targetMarks(item)}

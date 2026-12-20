@@ -75,12 +75,12 @@ describe('BulkConfirm', () => {
     const base = { targetName: 'Storage Box', names: ['Dokumente', 'Fotos', 'Musik', 'Filme', 'Bilder'], uploadLimitMbit: 10, measuredBytesPerSecond: null };
     const { unmount } = open('Ziele für 12 Ordner', 'Übernehmen', plan({ folderUploads: [{ ...base, sizeBytes: 320_000_000_000 }] }));
     expect(sentences()[0]).toBe(
-      'Das erste Backup lädt Dokumente, Fotos und 3 weitere zu Storage Box hoch, zusammen 320 GB. Bei höchstens 10 Mbit/s dauert das etwa 3 Tage am Stück. Andere Backups laufen in der Zeit trotzdem; das Hochladen macht für sie Platz.',
+      'Das erste Backup lädt Dokumente, Fotos und 3 weitere zu Storage Box hoch, zusammen 320 GB. Bei höchstens 10 Mbit/s dauert das etwa 3 Tage am Stück. Andere Backups laufen in der Zeit trotzdem: Das Hochladen hält für sie an und geht danach weiter.',
     );
     unmount();
     open('Ziele für 12 Ordner', 'Übernehmen', plan({ folderUploads: [{ ...base, sizeBytes: null }] }));
     expect(sentences()[0]).toBe(
-      'Das erste Backup lädt Dokumente, Fotos und 3 weitere ganz zu Storage Box hoch. Wie lange es dauert, hängt an deiner Leitung. Andere Backups laufen in der Zeit trotzdem; das Hochladen macht für sie Platz.',
+      'Das erste Backup lädt Dokumente, Fotos und 3 weitere zu Storage Box hoch. Wie lange es dauert, hängt an deiner Leitung. Andere Backups laufen in der Zeit trotzdem: Das Hochladen hält für sie an und geht danach weiter.',
     );
   });
 

@@ -149,6 +149,7 @@ export const logPart: Pick<Texts, 'log'> = {
         `${target}: limit set to ${to} Mbit/s, before that there was no limit. ${item} keeps uploading at the new limit.`,
       limit_removed: (target: string, from: number, item: string) =>
         `${target}: limit removed, before that ${from} Mbit/s. ${item} keeps uploading without a limit.`,
+      choice_changed: 'Choice of subfolders changed. The backup starts again with the new choice; what is already uploaded does not need to go up again.',
       upload_paused_yield: (done: string, total: string) => `${done} of ${total} uploaded. Makes room and then carries on.`,
       upload_paused_cancelled: (done: string, total: string) =>
         `${done} of ${total} uploaded. Carries on after the next scheduled backup or with “Back up now”.`,

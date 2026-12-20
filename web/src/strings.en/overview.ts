@@ -392,12 +392,16 @@ export const overviewPart: Pick<
         `${item} has versions in ${target}. They stay there, and you can still restore them. The app no longer removes old versions there.`,
       /** `measured`: the speed is the one last measured at the target, not its limit. */
       confirmUpload: (size: string, target: string, speed: string, duration: string, measured: boolean) =>
-        `The first backup uploads all ${size} to ${target}. At ${measured ? 'about' : 'no more than'} ${speed}, that takes ${duration} in one go. Other backups still run in the meantime; the upload makes room for them.`,
+        `The first backup uploads all ${size} to ${target}. At ${measured ? 'about' : 'no more than'} ${speed}, that takes ${duration} in one go. Other backups still run in the meantime: the upload pauses for them and continues afterwards.`,
       /** Without a limit or a measurement, or without the size of the folder: no duration. */
       confirmUploadSize: (size: string, target: string) => `The first backup uploads all ${size} to ${target}.`,
-      confirmUploadNoSize: (target: string) => `The first backup uploads the whole folder to ${target}.`,
+      /** `picked`: how many of the subfolders are picked, when some are deselected; null for the whole folder. */
+      confirmUploadNoSize: (target: string, picked: { selected: number; total: number } | null) =>
+        picked === null
+          ? `The first backup uploads the whole folder to ${target}.`
+          : `The first backup uploads ${picked.selected} of ${picked.total} subfolders and the files directly in the folder to ${target}.`,
       confirmUploadUnknown: 'How long it takes depends on your connection. The overview shows it as soon as it is running.',
-      confirmUploadOthers: 'Other backups still run in the meantime; the upload makes room for them.',
+      confirmUploadOthers: 'Other backups still run in the meantime: the upload pauses for them and continues afterwards.',
       firstBackupWhen: 'The first backup comes with the next run of the destination or with “Back up now”.',
       confirmSmaller: (targets: string, item: string) =>
         `At the next backup in ${targets}, the app removes older versions of ${item} that, by the new numbers, no longer stay. That can be many at once. Cleaning up frees the space.`,

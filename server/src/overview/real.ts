@@ -79,7 +79,8 @@ export function folderItemView(item: Item, parts: ItemParts, facts: FolderFacts)
       facts.kind === 'present'
         ? { selected: facts.subfolders.filter((name) => !item.excluded.includes(name)).length, total: facts.subfolders.length }
         : null,
-    sizeBytes: source.lastSizeBytes,
+    // Measured with other subfolders than the stored ones, it is no size of this folder any more: unknown until a backup.
+    sizeBytes: parts.sizeOutdated === true ? null : source.lastSizeBytes,
     lastBackupAt: latest(pairs.map((pair) => pair.lastSuccessAt)),
     lastDurationSeconds: parts.lastDurationSeconds ?? null,
     path: item.ref,

@@ -5,6 +5,7 @@ import type { DockerListing } from '../docker/catalog.ts';
 import { componentOf } from '../docker/groups.ts';
 import { CONTAINER_NAME } from '../docker/types.ts';
 import { BULK_MAX } from '../limits.ts';
+import { sizeStillFits } from '../store/size-outdated.ts';
 import type { VmLook } from '../vm/catalog.ts';
 import { UUID_PATTERN } from '../vm/types.ts';
 import type { AppDeps } from './app.ts';
@@ -78,7 +79,7 @@ const keyOf = (entry: EntryRef): string =>
 
 export function registerBulkRoutes(
   app: FastifyInstance,
-  deps: Pick<AppDeps, 'items' | 'targets' | 'pairs' | 'areas' | 'docker' | 'vm' | 'events'>,
+  deps: Pick<AppDeps, 'items' | 'targets' | 'pairs' | 'areas' | 'docker' | 'vm' | 'events' | 'settings'>,
   log: (line: string) => void = () => {},
 ): void {
   /** The speed measured last at the target: the pair that made progress last (as the view of a target reads it). */
@@ -164,7 +165,8 @@ export function registerBulkRoutes(
       targets: deps.targets.list(),
       entries,
       pair: (itemId, targetId) => deps.pairs.get(itemId, targetId),
-      sizeOf: (itemId) => deps.items.sourceState(itemId).lastSizeBytes,
+      // A size measured with other subfolders is no estimate (store/size-outdated.ts): asked about without one.
+      sizeOf: (itemId) => (sizeStillFits(deps.settings, itemId) ? deps.items.sourceState(itemId).lastSizeBytes : null),
       measured,
       groupOf: (itemId) => {
         if (docker === undefined) return [];

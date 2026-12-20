@@ -134,6 +134,22 @@ export class PairStore {
     this.write(itemId, targetId, sets, values);
   }
 
+  /**
+   * The folder backs up other subfolders now (beta, 20.12.2026): what its first uploads that began and did not end have
+   * counted belongs to the old choice. Each counts anew: 0 of a total not known yet, grown `at`; the rate stays, the
+   * line is the same. With `targetId` only that pair. Gives how many rows it changed; none is no error.
+   */
+  restartUploads(itemId: string, at: string, targetId?: string): number {
+    const result = this.db
+      .prepare(
+        `update item_target_state set upload_done_bytes = 0, upload_total_bytes = null, upload_progress_at = ?
+         where item_id = ? and first_complete = 0 and upload_done_bytes is not null
+           ${targetId === undefined ? '' : 'and target_id = ?'}`,
+      )
+      .run(at, itemId, ...(targetId === undefined ? [] : [targetId]));
+    return Number(result.changes);
+  }
+
   /** null: kein Paar, oder sein Stand wurde direkt gesichert. */
   copied(itemId: string, targetId: string): CopiedFrom | null {
     const row = this.db

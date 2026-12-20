@@ -209,7 +209,7 @@ function FolderEntry(props: {
   /** Its error sentences, kept by the area: a move to another group draws the entry anew, and they stay. */
   errors: EntryErrors;
   onError(kind: keyof EntryErrors, text: string | null): void;
-  /** The tick of „Mehrere auswählen“ in front of the name (Etappe 9). */
+  /** The tick to pick several in front of the name (Etappe 9). */
   pick?: ItemProps['pick'];
 }) {
   const { item, look } = props;

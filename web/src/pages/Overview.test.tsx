@@ -2543,14 +2543,14 @@ describe('Overview, the box after connecting (Etappe 7)', () => {
   });
 });
 
-describe('Overview, Mehrere auswählen in the folders', () => {
-  it('stands above the folders only; Alle auswählen picks the entries of every group, a second click none', async () => {
+describe('Overview, the ticks to pick several folders', () => {
+  it('stand in the folders at once, and there only; Alle auswählen picks the entries of every group, a second click none', async () => {
     renderOverview();
     await screen.findByText('Dokumente');
-    // The examples of Docker and VMs have no entry to pick.
-    expect(screen.getAllByRole('button', { name: 'Mehrere auswählen' })).toHaveLength(1);
+    // The examples of Docker and VMs have no entry to pick; nowhere is there a button to begin with.
+    expect(screen.getAllByRole('checkbox', { name: 'Alle auswählen' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Mehrere auswählen' })).not.toBeInTheDocument();
     const entriesBefore = within(folderArea()).getAllByRole('listitem').length;
-    await userEvent.click(screen.getByRole('button', { name: 'Mehrere auswählen' }));
     expect(screen.getAllByRole('checkbox', { name: /^(?!Alle).* auswählen$/ })).toHaveLength(3);
     // Still one list item per entry, and each tick stands inside the item of its entry.
     expect(entriesBefore).toBe(3);
@@ -2564,7 +2564,7 @@ describe('Overview, Mehrere auswählen in the folders', () => {
     expect(screen.getByText('3 ausgewählt')).toBeInTheDocument();
     for (const name of ['Dokumente', 'Fotos', 'Medien']) expect(screen.getByRole('checkbox', { name: `${name} auswählen` })).toBeChecked();
     await userEvent.click(screen.getByRole('checkbox', { name: 'Alle auswählen' }));
-    expect(screen.getByText('0 ausgewählt')).toBeInTheDocument();
+    expect(screen.queryByText(/ausgewählt$/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Dokumente' }));
     expect(screen.getByRole('switch')).toBeInTheDocument();
   });
@@ -2576,7 +2576,6 @@ describe('Overview, Mehrere auswählen in the folders', () => {
     vi.mocked(getOverview).mockResolvedValue(overview);
     renderOverview();
     await screen.findByText('Dokumente');
-    await userEvent.click(screen.getByRole('button', { name: 'Mehrere auswählen' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Dokumente auswählen' }));
     await userEvent.click(screen.getByRole('checkbox', { name: 'Fotos auswählen' }));
     await userEvent.click(screen.getByRole('button', { name: 'Ausschalten' }));

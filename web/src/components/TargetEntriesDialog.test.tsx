@@ -148,7 +148,7 @@ describe('TargetEntriesDialog', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Übernehmen' }));
     const dialogs = await screen.findAllByRole('dialog');
     expect(dialogs).toHaveLength(2);
-    expect(within(dialogs[1]!).getByText(/^Das erste Backup lädt Fotos ganz zu Storage Box hoch\./)).toBeInTheDocument();
+    expect(within(dialogs[1]!).getByText(/^Das erste Backup lädt Fotos zu Storage Box hoch\./)).toBeInTheDocument();
     await userEvent.click(within(dialogs[1]!).getByRole('button', { name: 'Abbrechen' }));
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(screen.getByRole('checkbox', { name: 'Fotos' })).toBeChecked();

@@ -297,11 +297,11 @@ describe('DockerArea', () => {
       const dialog = within(await openDialog());
       await userEvent.click(await dialog.findByRole('checkbox', { name: /Storage Box/ }));
       await userEvent.click(dialog.getByRole('button', { name: 'Speichern' }));
-      expect(await screen.findByText(/weiß die App erst nach dem ersten Backup/)).toBeInTheDocument();
+      expect(await screen.findByText(/und wie lange, weiß die App noch nicht/)).toBeInTheDocument();
       const cancels = screen.getAllByRole('button', { name: 'Abbrechen' });
       await userEvent.click(cancels[cancels.length - 1]!);
       expect(patchContainer).toHaveBeenCalledTimes(1);
-      expect(screen.queryByText(/weiß die App erst nach dem ersten Backup/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/und wie lange, weiß die App noch nicht/)).not.toBeInTheDocument();
       expect(screen.getByRole('dialog')).toBeInTheDocument();
       expect(screen.getByRole('checkbox', { name: /Storage Box/ })).toBeChecked();
     });

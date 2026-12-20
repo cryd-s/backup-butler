@@ -1,12 +1,15 @@
 import type { RunResult, RunScope, RunTrigger } from '../api-types.ts';
-import { LIMIT_SETTLE_MS, uploadLimitKib, YIELD_WAIT_MS } from '../limits.ts';
+import { CHOICE_SETTLE_MS, LIMIT_SETTLE_MS, uploadLimitKib, YIELD_WAIT_MS } from '../limits.ts';
 import type { PairKey } from '../store/pairs.ts';
+import { sameChoice } from './first-upload.ts';
 import { pairsOf } from './pairs.ts';
 import { sameAreas } from './scope-areas.ts';
 import {
   runRestore, type QueuedRestore, type QueuedRestoreDeps, type VmWholeRunDeps, type VmWholeRunRequest, type WholeRunDeps,
 } from './restore-run.ts';
-import { ABORT_BY_LIMIT, ABORT_BY_STOP, ABORT_BY_YIELD, runBackup, runCheck, type RunnerDeps } from './runner.ts';
+import {
+  ABORT_BY_CHOICE, ABORT_BY_LIMIT, ABORT_BY_STOP, ABORT_BY_YIELD, runBackup, runCheck, type RunnerDeps, type WorkingBackup,
+} from './runner.ts';
 
 // Only one run works at a time; the others wait in the order they came. A run
 // in the first upload of a pair over the internet (its upload phase, S1) makes
@@ -50,10 +53,16 @@ interface Running extends Queued {
   stopController: AbortController;
   /** Its result is stored: it no longer counts, though the next has not started yet. */
   ended: boolean;
-  /** Aborted (with ABORT_BY_LIMIT) to end the backup that works now, when its target's upload limit changed; null while none works. */
+  /**
+   * Aborted to end the backup that works now and start it anew: with ABORT_BY_LIMIT when its target's upload limit
+   * changed, with ABORT_BY_CHOICE when the subfolders of its folder changed; null while none works.
+   */
   limitController: AbortController | null;
-  /** The backup that works now, as the run told: its target and the upload limit it began with; null while none works. */
-  working: { targetId: string; limitKib: number | null } | null;
+  /**
+   * The backup that works now, as the run told: its target, the upload limit it began with and, of a folder, the
+   * subfolders it leaves out; null while none works.
+   */
+  working: WorkingBackup | null;
   /** S1: restic works in a first upload of this run right now, and it has not been asked to make room. */
   uploading: boolean;
   /** Aborted (with ABORT_BY_YIELD) to make room; null outside the upload phase. */
@@ -122,6 +131,8 @@ export class RunQueue {
   private pendingWork: PendingWork | null = null;
   /** The quiet time of each target whose upload limit changed. */
   private readonly settling = new Map<string, ReturnType<typeof setTimeout>>();
+  /** The quiet time of each folder whose subfolders changed. */
+  private readonly choosing = new Map<string, ReturnType<typeof setTimeout>>();
 
   constructor(deps: QueueDeps) {
     this.whole = deps.whole;
@@ -417,8 +428,41 @@ export class RunQueue {
     if (limitKib !== working.limitKib) limitController.abort(ABORT_BY_LIMIT);
   }
 
+  /**
+   * The subfolders of a folder were changed (and stored). After CHOICE_SETTLE_MS without another change of the same
+   * folder, a backup of the working run that began with other subfolders of it is ended, and the run starts it anew
+   * with the stored ones. Nothing else happens: no run, no due time, and a clean-up never restarts.
+   */
+  choiceChanged(itemId: string): void {
+    if (this.stopped) return;
+    const before = this.choosing.get(itemId);
+    if (before !== undefined) clearTimeout(before);
+    // unref: the quiet time alone keeps the process from nothing.
+    const timer = setTimeout(() => this.chosen(itemId), CHOICE_SETTLE_MS);
+    timer.unref();
+    this.choosing.set(itemId, timer);
+  }
+
+  private chosen(itemId: string): void {
+    this.choosing.delete(itemId);
+    const running = this.running;
+    // A run that makes room ends: its successor reads the folder anew.
+    if (this.stopped || running === null || running.ended || running.controller.signal.aborted || running.madeRoom) return;
+    const { working, limitController } = running;
+    const folder = working?.folder;
+    if (folder === undefined || folder.id !== itemId || limitController === null || limitController.signal.aborted) return;
+    let excluded: string[] | undefined;
+    try {
+      excluded = this.deps.items.get(itemId)?.excluded;
+    } catch {
+      return;
+    }
+    // A folder that is gone ends with its backup: the run sees that by itself.
+    if (excluded !== undefined && !sameChoice(excluded, folder.excluded)) limitController.abort(ABORT_BY_CHOICE);
+  }
+
   /** What the run says about its backups (RunnerDeps.working); only the working run is heard. */
-  private working(runId: string, backup: { targetId: string; limitKib: number | null } | null): AbortSignal | null {
+  private working(runId: string, backup: WorkingBackup | null): AbortSignal | null {
     const running = this.running;
     if (running === null || running.id !== runId || running.ended) return null;
     running.working = backup;
@@ -507,6 +551,8 @@ export class RunQueue {
     this.stopped = true;
     for (const timer of this.settling.values()) clearTimeout(timer);
     this.settling.clear();
+    for (const timer of this.choosing.values()) clearTimeout(timer);
+    this.choosing.clear();
     for (const queued of this.waiting.splice(0)) this.endUnstarted(queued.id, 'interrupted');
     const pending = this.pendingWork;
     this.pendingWork = null;

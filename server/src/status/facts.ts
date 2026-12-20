@@ -17,6 +17,7 @@ import type { NotifyStore, StoredChannel } from '../store/notify.ts';
 import type { PairStore } from '../store/pairs.ts';
 import type { RunStore, StoredRunDetail } from '../store/runs.ts';
 import type { SettingsStore } from '../store/settings.ts';
+import { sizeStillFits } from '../store/size-outdated.ts';
 import type { TargetKindRow, TargetKindStore } from '../store/target-kinds.ts';
 import type { Target, TargetCheckRow, TargetStore } from '../store/targets.ts';
 import { compareRunOrder } from '../targets/kinds.ts';
@@ -202,6 +203,8 @@ export function kindPlanOf(
 /** What the overview needs of one folder besides the disk. */
 export interface ItemParts {
   source: SourceState;
+  /** The subfolders changed since `source.lastSizeBytes` was measured (store/size-outdated.ts): it is not told as the size. */
+  sizeOutdated?: boolean;
   pairs: OverviewPair[];
   formerTargets: { targetId: string; name: string }[];
   /** The duration of the backup that is the last success; null when there is none. */
@@ -291,6 +294,7 @@ export function itemParts(
   }
   return {
     source, pairs, formerTargets, stalledDays, missedDays, neverDays,
+    sizeOutdated: item.kind === 'folders' && !sizeStillFits(deps.settings, item.id),
     lastDurationSeconds: lastSuccess === null ? null : (lastRow?.lastDurationSeconds ?? null),
     // Something of this folder was stored: in any target (also one it no longer ticks), or its size is known.
     stored: source.lastSizeBytes !== null || rows.some((row) => row.lastSuccessAt !== null),

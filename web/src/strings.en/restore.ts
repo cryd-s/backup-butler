@@ -287,6 +287,8 @@ export const restorePart: Pick<Texts, 'restore' | 'deleteStates' | 'docker'> = {
       goneHeading: 'No longer present',
       /** The title of the size before the first backup: why it is not known. */
       noSizeTitle: 'The app knows the size after the first backup.',
+      /** Behind the name: whether the container is running, as Docker tells it. */
+      run: { running: 'running', stopped: 'stopped', paused: 'paused', restarting: 'restarting' },
       nameWithKind: (name: string) => `${name} (container)`,
       empty: 'Docker reports no containers.',
     },
@@ -309,7 +311,7 @@ export const restorePart: Pick<Texts, 'restore' | 'deleteStates' | 'docker'> = {
       textNoLimit: (name: string, target: string, duration: string, size: string) =>
         `The first backup of ${name} to ${target} stops ${name} for ${duration} (${size}; the app doesn’t know how fast your connection is, it assumes 10 Mbit/s). After that it usually takes only minutes. Better: back up ${name} to a destination at home first.`,
       textNoSize: (name: string, target: string) =>
-        `The app knows how long the first backup of ${name} to ${target} takes only after the first backup to a destination at home. For that long, ${name} is off. Back up ${name} to a destination at home first.`,
+        `The first backup of ${name} to ${target} stops ${name}, and the app doesn’t know yet for how long. After that it usually takes only minutes. A destination at home is not required, but better: then ${name} is only stopped until it is backed up there, and the upload runs afterwards while it is running again.`,
       confirm: 'Select anyway',
       /** The same question after the switch “turn on”: nothing is ticked there. */
       confirmSwitch: 'Turn on anyway',

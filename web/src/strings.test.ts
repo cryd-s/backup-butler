@@ -821,7 +821,7 @@ describe('docker sentences (Design 8)', () => {
     expect(f.textNoLimit('Nextcloud', 'Storage Box', 'etwa 3 Stunden', '12 GB'))
       .toBe('Das erste Backup von Nextcloud zu Storage Box hält Nextcloud etwa 3 Stunden an (12 GB; wie schnell deine Leitung ist, weiß die App nicht, gerechnet ist mit 10 Mbit/s). Danach dauert es meist nur Minuten. Besser: Nextcloud zuerst auf ein Ziel im Haus sichern.');
     expect(f.textNoSize('Nextcloud', 'Storage Box'))
-      .toBe('Wie lange das erste Backup von Nextcloud zu Storage Box dauert, weiß die App erst nach dem ersten Backup in ein Ziel im Haus. So lange ist Nextcloud aus. Sichere Nextcloud zuerst auf ein Ziel im Haus.');
+      .toBe('Das erste Backup von Nextcloud zu Storage Box hält Nextcloud an, und wie lange, weiß die App noch nicht. Danach dauert es meist nur Minuten. Pflicht ist ein Ziel im Haus nicht, aber besser: Dann steht Nextcloud nur, bis er dort gesichert ist, und hochgeladen wird danach, während er wieder läuft.');
     expect([f.confirm, f.cancel]).toEqual(['Trotzdem anhaken', 'Abbrechen']);
   });
 
@@ -1766,11 +1766,11 @@ describe('the sentences of „Einfacher einrichten“ (Etappe 9)', () => {
     expect(t.bulk.shutdowns('Lokale Platte', ['Windows 11'])).toBe('Für das Backup nach Lokale Platte fährt die App diese VM herunter und startet sie danach wieder: Windows 11.');
     expect(t.bulk.shutdowns('Lokale Platte', ['Windows 11', 'Ubuntu Server'])).toBe('Für das Backup nach Lokale Platte fährt die App diese VMs herunter und startet sie danach wieder: Windows 11 und Ubuntu Server.');
     expect(t.bulk.folderUpload(['Dokumente', 'Fotos', 'A', 'B', 'C'], 'Storage Box', '320 GB', '10 Mbit/s', 'etwa 3 Tage', false))
-      .toBe('Das erste Backup lädt Dokumente, Fotos und 3 weitere zu Storage Box hoch, zusammen 320 GB. Bei höchstens 10 Mbit/s dauert das etwa 3 Tage am Stück. Andere Backups laufen in der Zeit trotzdem; das Hochladen macht für sie Platz.');
+      .toBe('Das erste Backup lädt Dokumente, Fotos und 3 weitere zu Storage Box hoch, zusammen 320 GB. Bei höchstens 10 Mbit/s dauert das etwa 3 Tage am Stück. Andere Backups laufen in der Zeit trotzdem: Das Hochladen hält für sie an und geht danach weiter.');
     expect(t.bulk.folderUpload(['Fotos'], 'Storage Box', '12 GB', '10 Mbit/s', 'etwa 3 Stunden', true))
-      .toBe('Das erste Backup lädt Fotos (12 GB) zu Storage Box hoch. Bei etwa 10 Mbit/s dauert das etwa 3 Stunden am Stück. Andere Backups laufen in der Zeit trotzdem; das Hochladen macht für sie Platz.');
+      .toBe('Das erste Backup lädt Fotos (12 GB) zu Storage Box hoch. Bei etwa 10 Mbit/s dauert das etwa 3 Stunden am Stück. Andere Backups laufen in der Zeit trotzdem: Das Hochladen hält für sie an und geht danach weiter.');
     expect(t.bulk.folderUploadNoTime(['Fotos'], 'Storage Box'))
-      .toBe('Das erste Backup lädt Fotos ganz zu Storage Box hoch. Wie lange es dauert, hängt an deiner Leitung. Andere Backups laufen in der Zeit trotzdem; das Hochladen macht für sie Platz.');
+      .toBe('Das erste Backup lädt Fotos zu Storage Box hoch. Wie lange es dauert, hängt an deiner Leitung. Andere Backups laufen in der Zeit trotzdem: Das Hochladen hält für sie an und geht danach weiter.');
     expect(t.bulk.firstCopies('Storage Box', ['Nextcloud'])).toBe('Die erste Kopie nach Storage Box lädt Nextcloud einmal ganz hoch. Nextcloud läuft dabei weiter.');
     expect(t.bulk.firstCopies('Storage Box', ['Nextcloud', 'Plex'])).toBe('Die erste Kopie nach Storage Box lädt Nextcloud und Plex einmal ganz hoch. Sie laufen dabei weiter.');
     expect(t.bulk.dropped('USB-Platte', ['Fotos'])).toBe('USB-Platte fällt weg bei: Fotos. Die Stände bleiben dort, und du kannst sie weiter zurückholen. Die App entfernt dort keine alten Stände mehr.');
@@ -1847,13 +1847,13 @@ describe('the sentences of „Einfacher einrichten“ (Etappe 9)', () => {
     ['t.settings.when.ownKindRetention', t.settings.when.ownKindRetention, 'Eigene'],
     ['t.settings.when.kindWeekdayHint', t.settings.when.kindWeekdayHint('Docker', 'sonntags', 7, 'Sonntage'), 'Sichert Docker in diesem Ziel nur sonntags, heißt \u201e7 tägliche\u201c: die letzten 7 Sonntage.'],
     ['t.settings.when.kindEveryDaysHint', t.settings.when.kindEveryDaysHint('VMs', 3, 7), 'Sichert VMs in diesem Ziel nur alle 3 Tage, heißt \u201e7 tägliche\u201c: die letzten 7 Backups, also etwa 21 Tage.'],
-    ['t.bulk.select', t.bulk.select, 'Mehrere auswählen'],
     ['t.bulk.selectAll', t.bulk.selectAll, 'Alle auswählen'],
     ['t.bulk.selected', t.bulk.selected(3), '3 ausgewählt'],
     ['t.bulk.pick', t.bulk.pick('Nextcloud'), 'Nextcloud auswählen'],
     ['t.bulk.on', t.bulk.on, 'Einschalten'],
     ['t.bulk.off', t.bulk.off, 'Ausschalten'],
     ['t.bulk.targets', t.bulk.targets, 'Ziele …'],
+    ['t.bulk.clear', t.bulk.clear, 'Auswahl aufheben'],
     ['t.bulk.done', t.bulk.done, 'Fertig'],
     ['t.bulk.targetsTitle', t.bulk.targetsTitle('12 Ordner'), 'Ziele für 12 Ordner'],
     ['t.bulk.onTitle', t.bulk.onTitle('5 Container'), '5 Container einschalten'],

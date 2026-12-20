@@ -71,6 +71,15 @@
   color: var(--text);
 }
 
+/* Behind the name: whether the container or VM runs. Quiet while it runs; any other state in the colour of the text. */
+.dk-run + .dk-tag {
+  margin-left: var(--s6);
+}
+
+.dk-run-off {
+  color: var(--text);
+}
+
 /* The quiet line under the name: one note per line. */
 .dk-note {
   display: block;

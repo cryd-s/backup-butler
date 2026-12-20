@@ -121,6 +121,8 @@ export const SSH_KEYSCAN_MS = 15_000;
 /** Placing the app's key in ~/.ssh/authorized_keys of a Storage Box. */
 export const AUTHORIZED_KEYS_MS = 60_000;
 export const LIMIT_SETTLE_MS = 10_000;
+/** This long after the last change of a folder's subfolders, its working backup starts anew with them. */
+export const CHOICE_SETTLE_MS = 10_000;
 /** S5: this long exclusive() waits for a first upload to make room before the work is given up. */
 export const YIELD_WAIT_MS = 60_000;
 /** The progress of a first upload is written at most once a minute. */

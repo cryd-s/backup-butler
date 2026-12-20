@@ -137,6 +137,23 @@ describe('ContainerRow', () => {
     expect(screen.getByText('ist aus; wird ohne Anhalten gesichert und bleibt aus')).toBeInTheDocument();
   });
 
+  it('says behind the name whether the container runs, backed up or not; nothing for one Docker no longer has or does not tell of (beta 20.12.2026)', () => {
+    const word = () => document.querySelector('.it-tags .dk-run')?.textContent ?? null;
+    for (const [state, text] of [['running', 'läuft'], ['stopped', 'gestoppt'], ['paused', 'pausiert'], ['restarting', 'startet neu']] as const) {
+      const { unmount } = renderRow(containerItem('Plex', { enabled: false }, { state }));
+      expect(word()).toBe(text);
+      unmount();
+    }
+    for (const state of ['gone', 'unknown'] as const) {
+      const { unmount } = renderRow(containerItem('Plex', {}, { state }));
+      expect(word()).toBeNull();
+      unmount();
+    }
+    // Only a running one is quiet; every other state stands out.
+    renderRow(containerItem('Plex', {}, { state: 'stopped' }));
+    expect(document.querySelector('.dk-run')).toHaveClass('dk-run-off');
+  });
+
   it('says that a paused container is not backed up until it runs or is off', () => {
     renderRow(containerItem('Plex', {}, { state: 'paused' }));
     expect(screen.getByText('ist pausiert; die App sichert ihn erst, wenn er wieder läuft oder aus ist')).toBeInTheDocument();

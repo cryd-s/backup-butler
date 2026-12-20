@@ -231,7 +231,7 @@ describe('FolderTargetsDialog', () => {
       await save();
       // 312 GB at 20 Mbit/s: 124 800 s, about 35 hours.
       expect(within(dialog()).getByRole('alert')).toHaveTextContent(
-        'Das erste Backup lädt alle 312 GB zu Google Drive hoch. Bei höchstens 20 Mbit/s dauert das etwa 35 Stunden am Stück. Andere Backups laufen in der Zeit trotzdem; das Hochladen macht für sie Platz.',
+        'Das erste Backup lädt alle 312 GB zu Google Drive hoch. Bei höchstens 20 Mbit/s dauert das etwa 35 Stunden am Stück. Andere Backups laufen in der Zeit trotzdem: Das Hochladen hält für sie an und geht danach weiter.',
       );
       expect(within(dialog()).getByRole('alert')).toHaveTextContent(
         'Das erste Backup kommt mit dem nächsten Lauf des Ziels oder mit \u201eJetzt sichern\u201c.',
@@ -284,6 +284,16 @@ describe('FolderTargetsDialog', () => {
       const asked = within(dialog()).getByRole('alert');
       expect(asked).toHaveTextContent('Das erste Backup lädt den ganzen Ordner zu Google Drive hoch.');
       expect(asked).toHaveTextContent('Wie lange es dauert, hängt an deiner Leitung.');
+    });
+
+    // Beta, 20.12.2026: a tester had picked 1 of 24 subfolders and read „den ganzen Ordner“.
+    it('names the subfolders picked instead of the whole folder when some are deselected', async () => {
+      await loaded(docs({ sizeBytes: null, subfolders: { selected: 1, total: 24 } }));
+      await userEvent.click(tick('Google Drive'));
+      await save();
+      const asked = within(dialog()).getByRole('alert');
+      expect(asked).toHaveTextContent('Das erste Backup lädt 1 von 24 Unterordnern und die Dateien direkt im Ordner zu Google Drive hoch.');
+      expect(asked).not.toHaveTextContent('den ganzen Ordner');
     });
 
     // A former target holds states of the folder: the pair goes on from its last state, there is no first upload.

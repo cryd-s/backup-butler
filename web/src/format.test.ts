@@ -275,6 +275,10 @@ describe('formatStep', () => {
     }
     expect(unworded).toEqual([]);
   });
+  it('choice_changed names the pair and says that the backup starts anew', () => {
+    expect(formatStep(step({ code: 'choice_changed', itemName: 'Fotos', data: { targetName: 'Storage Box' } })))
+      .toBe('Fotos \u2192 Storage Box: Auswahl der Unterordner geändert. Das Backup beginnt mit der neuen Auswahl neu; schon Hochgeladenes muss nicht noch einmal hoch.');
+  });
   it('container_started with healthy says so', () => {
     expect(formatStep(step({ code: 'container_started', itemName: 'Nextcloud', data: { healthy: 1 } }))).toBe('Nextcloud wieder gestartet und meldet „gesund“.');
     expect(formatStep(step({ code: 'container_started', itemName: 'Nextcloud', data: { healthy: 0 } }))).toBe('Nextcloud wieder gestartet.');

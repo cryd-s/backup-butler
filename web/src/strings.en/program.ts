@@ -28,6 +28,8 @@ export const programPart: Pick<Texts, 'program' | 'help' | 'vms'> = {
     remove: 'Remove …',
     row: {
       isNew: 'new',
+      /** Behind the name: whether the VM is running, as Unraid tells it. */
+      run: { running: 'running', off: 'stopped', paused: 'paused', suspended: 'asleep', shutting_down: 'shutting down', crashed: 'crashed' },
       off: 'is off; it is backed up without shutting down and stays off',
       paused: 'is paused; the app backs it up only when it is running or off again',
       suspended: 'is asleep; the app backs it up only when it is running or off again',
