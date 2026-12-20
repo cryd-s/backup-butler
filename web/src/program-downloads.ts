@@ -19,7 +19,7 @@ export const PROGRAM_RELEASES_URL = `https://${PROGRAM_RELEASES_ADDRESS}`;
  * The released version the downloads lead to. Raised only after that release is public, so a link never leads to
  * nothing; an image built before keeps the version of its build, which still reads every backup.
  */
-export const PROGRAM_RELEASE = '1.4.0';
+export const PROGRAM_RELEASE = '1.4.1';
 
 /** The systems a release has a ZIP for, as their file names call them. */
 export const PROGRAM_SYSTEMS = ['windows', 'mac-apple', 'mac-intel', 'linux'] as const;

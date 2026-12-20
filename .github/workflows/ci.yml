@@ -893,3 +893,24 @@ jobs:
 
       - name: Veröffentlichen
         run: docker push --all-tags "$IMAGE"
+
+      # Dasselbe Image zusätzlich bei Docker Hub, unter <Name bei Docker Hub>/<Name des Repositories>: Unraids App-Store
+      # liest das Datum „Last Update“ nur dort. Ohne die zwei Geheimnisse geschieht nichts (auch in einem Fork und im
+      # privaten Repository). ghcr.io ist dann schon veröffentlicht; wer die App von dort hat, bekommt sein Update so
+      # oder so. Der Schlüssel geht über die Standardeingabe an docker, nie als Argument.
+      - name: Zusätzlich bei Docker Hub veröffentlichen (nur mit hinterlegten Zugangsdaten)
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [ -z "$DOCKERHUB_USERNAME" ] || [ -z "$DOCKERHUB_TOKEN" ]; then
+            echo "Docker Hub: keine Zugangsdaten hinterlegt, übersprungen."
+            exit 0
+          fi
+          hub="docker.io/$DOCKERHUB_USERNAME/${GITHUB_REPOSITORY#*/}"
+          docker tag "$IMAGE:latest" "$hub:latest"
+          docker tag "$IMAGE:latest" "$hub:sha-${GITHUB_SHA::7}"
+          printf '%s' "$DOCKERHUB_TOKEN" | docker login --username "$DOCKERHUB_USERNAME" --password-stdin
+          docker push "$hub:latest"
+          docker push "$hub:sha-${GITHUB_SHA::7}"
+          docker logout

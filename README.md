@@ -86,12 +86,12 @@ If the server is lost, the page **Help** (under **Settings**) and the sheet **In
 
 ## Download the restore program
 
-The restore program for the PC reads your backups without the app and without the server. Version 1.4.0, one ZIP of about 90 MB for each system:
+The restore program for the PC reads your backups without the app and without the server. Version 1.4.1, one ZIP of about 90 MB for each system:
 
-- [Windows](https://github.com/cryd-s/backup-butler/releases/download/programm-v1.4.0/Wiederherstellen-1.4.0-windows.zip)
-- [Mac with Apple chip](https://github.com/cryd-s/backup-butler/releases/download/programm-v1.4.0/Wiederherstellen-1.4.0-mac-apple.zip)
-- [Mac with Intel chip](https://github.com/cryd-s/backup-butler/releases/download/programm-v1.4.0/Wiederherstellen-1.4.0-mac-intel.zip)
-- [Linux](https://github.com/cryd-s/backup-butler/releases/download/programm-v1.4.0/Wiederherstellen-1.4.0-linux.zip)
+- [Windows](https://github.com/cryd-s/backup-butler/releases/download/programm-v1.4.1/Wiederherstellen-1.4.1-windows.zip)
+- [Mac with Apple chip](https://github.com/cryd-s/backup-butler/releases/download/programm-v1.4.1/Wiederherstellen-1.4.1-mac-apple.zip)
+- [Mac with Intel chip](https://github.com/cryd-s/backup-butler/releases/download/programm-v1.4.1/Wiederherstellen-1.4.1-mac-intel.zip)
+- [Linux](https://github.com/cryd-s/backup-butler/releases/download/programm-v1.4.1/Wiederherstellen-1.4.1-linux.zip)
 
 Unpack the ZIP and read `Guide.txt` inside. The files are called “Wiederherstellen”, which is German for “restore”. Every version is on the [Releases](https://github.com/cryd-s/backup-butler/releases) page. The app offers the same downloads on its page **Help**, and in **Settings** where you download the emergency file.
 
