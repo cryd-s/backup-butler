@@ -905,8 +905,8 @@ Notfallschlüssels.
 
 So geht es:
 
-1. Du installierst die App wie beim ersten Mal: die Vorlage, der Container und vorher die Anmeldung
-   bei ghcr.io. Gib dem neuen Server in Unraid am besten denselben Namen wie dem alten.
+1. Du installierst die App wie beim ersten Mal: in Unraid über den Reiter „Apps“. Gib dem neuen
+   Server in Unraid am besten denselben Namen wie dem alten.
 
 2. Du legst das Konto an: Benutzername und Passwort. Das Konto ist neu; das alte Passwort braucht
    die App nicht.
