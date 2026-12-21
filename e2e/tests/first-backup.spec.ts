@@ -106,14 +106,16 @@ test('first backup: setup, a folder, a backup to the first target, the log, the 
   await adding.getByRole('button', { name: 'Dokumente', exact: true }).click();
   await expect(adding.getByText('Dokumente', { exact: true })).toHaveAttribute('aria-current', 'location');
   await adding.getByRole('button', { name: 'Diesen Ordner nehmen' }).click();
-  // Etappe 15: the folder stands among the chosen ones; its subfolders open below its row.
-  await expect(adding.getByRole('heading', { name: '1 Ordner ausgew\u00e4hlt' })).toBeVisible();
+  // „Diesen Ordner nehmen" adds the folder at once; it stands among the added ones, its subfolders open below its row
+  // and a change there is sent at once, too.
+  await expect(adding.getByRole('heading', { name: '1 Ordner hinzugef\u00fcgt' })).toBeVisible({ timeout: 30_000 });
   await adding.getByRole('button', { name: 'Unterordner abw\u00e4hlen' }).click();
   await expect(adding.getByRole('heading', { name: 'Unterordner von \u201eDokumente\u201c' })).toBeVisible();
   await adding.getByLabel('Downloads').uncheck();
+  await expect(adding.getByLabel('Downloads')).toBeEnabled({ timeout: 30_000 });
   await expect(adding.getByLabel('Steuer')).toBeChecked();
   await shots(page, 'dialog-ordner-hinzufuegen');
-  await adding.getByRole('button', { name: 'Hinzufügen' }).click();
+  await adding.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(adding).toHaveCount(0);
   const row = folders.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Dokumente', exact: true }) });
   await expect(row).toContainText('3 von 4 Unterordnern');
@@ -162,6 +164,20 @@ test('first backup: setup, a folder, a backup to the first target, the log, the 
   await runs.getByRole('button', { expanded: false }).click();
   await expect(page.getByText('Dokumente \u2192 Lokale Platte: Backup begonnen')).toBeVisible();
   await shots(page, 'protokoll-offen');
+
+  // 7b. „Nur Ordner" beside „Jetzt sichern" (21.12.2026): the menu names the three kinds; Docker and VMs have nothing
+  // switched on and say so; the run of the folders alone ends in order, and the log names it by its kind.
+  await page.getByRole('link', { name: 'Übersicht' }).click();
+  await page.getByRole('button', { name: 'Nur einen Teil sichern' }).click();
+  const part = page.getByRole('menu');
+  await expect(part.getByRole('menuitem')).toHaveText([/^Nur Ordner$/, /^Nur Docker.*nichts eingeschaltet$/, /^Nur VMs.*nichts eingeschaltet$/]);
+  await page.screenshot({ path: 'shots/uebersicht-teil-menue-1280.png', animations: 'disabled' });
+  await part.getByRole('menuitem', { name: 'Nur Ordner' }).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Protokoll' }).click();
+  await expect(runs).toHaveCount(2);
+  await expect(runs.first()).toContainText('Von Hand \u00b7 Ordner');
+  await expect(runs.first()).toContainText('In Ordnung', { timeout: 60_000 });
 
   // 8. The settings: the target can be reached and holds the backup.
   await page.getByRole('link', { name: 'Einstellungen' }).click();

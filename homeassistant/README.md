@@ -13,8 +13,8 @@ once a minute and shows the answer. It cannot start, change or delete anything i
 ### What you get
 
 - A dashboard card, `custom:backup-butler-card`, that shows all of it at a glance: one sentence on how things stand,
-  every folder, container and VM with the destinations it goes to, and how full each destination is and how much
-  of it is still free.
+  every folder, container and VM with the destinations it goes to, how full each destination is and how much
+  of it is still free, and a history of the last runs.
 - One device "Backup Butler" for the app: the status in the app's own words (everything backed up, attention, error,
   not everything backed up yet, nothing backed up yet), a problem sensor, a running sensor, the last and the next
   backup, and the amount of protected data.
@@ -66,9 +66,14 @@ All options are optional; the card finds its sensor by itself.
 |---|---|
 | `entity` | the status sensor, if you want to name it |
 | `title` | a heading |
-| `show` | a list of `status`, `entries`, `destinations` (all three by default); place the card several times to split it up |
+| `show` | a list of `status`, `entries`, `destinations`, `history` (all four by default, the history last); place the card several times to split it up |
 | `entries` | `all` (default) or `problems` (only entries that are not fine) |
 | `show_off` | `true` also lists entries that are switched off in the app |
+| `history` | how many of the last runs the history shows, 1 to 10 (default 5) |
+
+The history lists the last finished runs of the app, newest first: when, what, how it ended and how much was newly
+backed up. A run that backed up entries unfolds to list them with their destination. An app that does not tell its
+runs yet leaves the history out.
 
 ### Entities
 
@@ -87,9 +92,9 @@ this table.
 
 ### What leaves the app
 
-The names of your entries and destinations, their sizes, times and states, and the sentences the app shows when
-something is wrong. No paths, no passwords, no keys of your backups. The connection code only allows reading this
-status.
+The names of your entries and destinations, their sizes, times and states, the sentences the app shows when
+something is wrong, and the last runs (time, result, amount, which entry went to which destination). No paths, no
+passwords, no keys of your backups. The connection code only allows reading this status.
 
 ### Help
 
@@ -108,7 +113,8 @@ die App einmal pro Minute und zeigt die Antwort. Starten, ändern oder löschen 
 ### Was du bekommst
 
 - Eine Karte fürs Dashboard, `custom:backup-butler-card`, die alles auf einen Blick zeigt: ein Satz zum Stand, jeder
-  Ordner, Container und jede VM mit ihren Zielen, und wie voll jedes Ziel ist und wie viel dort noch frei ist.
+  Ordner, Container und jede VM mit ihren Zielen, wie voll jedes Ziel ist und wie viel dort noch frei ist, und ein
+  Verlauf der letzten Läufe.
 - Ein Gerät „Backup Butler“ für die App: den Stand in den Worten der App (alles gesichert, Achtung, Fehler, noch nicht
   alles gesichert, noch nichts gesichert), einen Problem-Sensor, einen Läuft-Sensor, das letzte und das nächste Backup
   und die Menge der gesicherten Daten.
@@ -162,9 +168,14 @@ Alle Optionen sind freiwillig; die Karte findet ihren Sensor selbst.
 |---|---|
 | `entity` | der Status-Sensor, wenn du ihn nennen willst |
 | `title` | eine Überschrift |
-| `show` | eine Liste aus `status`, `entries`, `destinations` (ohne Angabe alle drei); setz die Karte mehrfach ein, um sie aufzuteilen |
+| `show` | eine Liste aus `status`, `entries`, `destinations`, `history` (ohne Angabe alle vier, der Verlauf zuletzt); setz die Karte mehrfach ein, um sie aufzuteilen |
 | `entries` | `all` (Vorgabe) oder `problems` (nur Einträge, die nicht in Ordnung sind) |
 | `show_off` | `true` zeigt auch Einträge, die in der App ausgeschaltet sind |
+| `history` | wie viele der letzten Läufe der Verlauf zeigt, 1 bis 10 (Vorgabe 5) |
+
+Der Verlauf listet die letzten abgeschlossenen Läufe der App, den neuesten zuerst: wann, was, wie er ausging und wie
+viel neu gesichert wurde. Ein Lauf, der Einträge gesichert hat, lässt sich aufklappen und nennt sie mit ihrem Ziel.
+Eine App, die ihre Läufe noch nicht meldet, lässt den Verlauf weg.
 
 ### Entitäten
 
@@ -174,9 +185,9 @@ beim Anlegen eingestellt ist; die IDs können also deutsche Wörter enthalten. D
 
 ### Was die App verlässt
 
-Die Namen deiner Einträge und Ziele, ihre Größen, Zeiten und Zustände und die Sätze, die die App zeigt, wenn etwas
-nicht stimmt. Keine Pfade, keine Passwörter, keine Schlüssel deiner Backups. Der Verbindungscode erlaubt nur, diesen
-Stand zu lesen.
+Die Namen deiner Einträge und Ziele, ihre Größen, Zeiten und Zustände, die Sätze, die die App zeigt, wenn etwas
+nicht stimmt, und die letzten Läufe (Zeit, Ergebnis, Menge, welcher Eintrag in welches Ziel ging). Keine Pfade, keine
+Passwörter, keine Schlüssel deiner Backups. Der Verbindungscode erlaubt nur, diesen Stand zu lesen.
 
 ### Hilfe
 

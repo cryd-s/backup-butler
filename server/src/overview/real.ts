@@ -1,3 +1,4 @@
+import path from 'node:path';
 import type {
   AreaKind, ContainerFacts, Overview, OverviewArea, OverviewItem, OverviewTarget, VmFacts,
 } from '../api-types.ts';
@@ -64,13 +65,29 @@ export interface RealOverviewDeps extends PartsDeps {
   protectedDays?: Pick<ProtectedDayStore, 'since'>;
 }
 
-/** A folder entry as the overview shows it. */
-export function folderItemView(item: Item, parts: ItemParts, facts: FolderFacts): OverviewItem {
+/**
+ * The share a folder lies in, read from the paths alone (nothing on the disk): its name, its path, and the path of the
+ * folder below it with `/`. Null for the share itself and for a folder outside every share.
+ */
+export function parentOf(sharesRoot: string, folder: string): OverviewItem['parent'] | null {
+  const below = path.relative(path.resolve(sharesRoot), path.resolve(folder));
+  if (below === '' || path.isAbsolute(below) || below.split(path.sep)[0] === '..') return null;
+  const [share, ...rest] = below.split(path.sep).filter((part) => part !== '');
+  if (share === undefined || rest.length === 0) return null;
+  return { name: share, path: path.join(sharesRoot, share), rest: rest.join('/') };
+}
+
+/**
+ * A folder entry as the overview shows it. With `sharesRoot` an entry inside a share names it (`parent`); the containers
+ * and VMs, which reuse this view, give none.
+ */
+export function folderItemView(item: Item, parts: ItemParts, facts: FolderFacts, sharesRoot?: string): OverviewItem {
   const { source, pairs } = parts;
   // While the hold stands, shrunk and incomplete looks like shrunk; the incomplete shows after confirming.
   let lastWarning: OverviewItem['lastWarning'] = null;
   if (source.holdBytes !== null) lastWarning = 'shrunk';
   else if (pairs.some((pair) => pair.state === 'unreadable')) lastWarning = 'unreadable';
+  const parent = sharesRoot === undefined || item.kind !== 'folders' ? null : parentOf(sharesRoot, item.ref);
   return {
     id: item.id,
     name: item.name,
@@ -84,6 +101,7 @@ export function folderItemView(item: Item, parts: ItemParts, facts: FolderFacts)
     lastBackupAt: latest(pairs.map((pair) => pair.lastSuccessAt)),
     lastDurationSeconds: parts.lastDurationSeconds ?? null,
     path: item.ref,
+    ...(parent === null ? {} : { parent }),
     // Etappe 16: only a folder entry; a container's `excluded` are absolute paths and go in its facts.
     ...(item.kind === 'folders' ? { excludedPaths: item.excluded.filter(isDeepExclusion).sort() } : {}),
     sourceMissing: facts.kind === 'missing',
@@ -189,7 +207,7 @@ export function createRealOverview(deps: RealOverviewDeps): RealOverview {
     const folders: OverviewArea = {
       kind: 'folders',
       ...headOf('folders', onOf('folders'), defaults.folders),
-      items: facts.folders.map(({ item, parts, folder }) => folderItemView(item, parts, folder)),
+      items: facts.folders.map(({ item, parts, folder }) => folderItemView(item, parts, folder, deps.sharesRoot)),
     };
     const containerItems = containers.map((unit) => containerItemView(unit.name, unit.item, unit.parts, unit.facts, defaults.docker));
     const docker: OverviewArea = facts.docker === null || deps.docker === undefined ? emptyArea('docker') : {

@@ -132,6 +132,7 @@ export const programPart: Pick<Texts, 'program' | 'help' | 'vms'> = {
           ...EMERGENCY_STEPS.map((step, index) => `${index + 1}. ${step}`),
           'If your destination is Google Drive, the app first asks for your Google access, as when you created it.',
           'If your destination holds no saved settings yet, because its backups come from an older version of the app, choose “Continue without settings”: the app takes over only this destination, and you find your items under “Restore” among the removed items. You then set up folders, selections and schedules again.',
+          'You can bring several containers back in one go: under “Restore”, on the “Docker” tab, select them and choose “Restore selected …”. “Docker with appdata” brings back the data and the Unraid templates, “Docker only” just the templates. You then add the containers themselves in Unraid: “Apps”, “Previous Apps”; you can select several there and install them in one go.',
           'The new server doesn’t bring the history (the log) with it. It starts empty, with the entry “Take over”.',
         ],
       },

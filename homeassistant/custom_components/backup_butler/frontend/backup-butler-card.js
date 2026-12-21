@@ -6,9 +6,12 @@
 
 const CARD_TYPE = 'backup-butler-card';
 const INTEGRATION = 'backup_butler';
-const SECTIONS = ['status', 'entries', 'destinations'];
+const SECTIONS = ['status', 'entries', 'destinations', 'history'];
 const KIND_ORDER = ['folders', 'docker', 'vms'];
 const REASONS_SHOWN = 3;
+// How many runs the history shows: the default, and the most the app tells (HA_RECENT_MAX).
+const HISTORY_DEFAULT = 5;
+const HISTORY_MAX = 10;
 const DAY_MS = 86_400_000;
 
 const TEXTS = {
@@ -30,6 +33,11 @@ const TEXTS = {
     more: (n) => `und ${n} ${n === 1 ? 'weiteres' : 'weitere'}`,
     entriesTitle: 'Was wohin',
     destinationsTitle: 'Ziele',
+    historyTitle: 'Verlauf',
+    noRuns: 'Noch kein Lauf.',
+    newBytes: (size) => `${size} neu`,
+    nothingNew: 'nichts Neues',
+    results: { ok: 'in Ordnung', warning: 'mit Warnung', error: 'fehlgeschlagen', cancelled: 'abgebrochen', interrupted: 'unterbrochen' },
     groups: { folders: 'Ordner', docker: 'Docker', vms: 'VMs' },
     noProblems: 'Keine Probleme',
     noEntries: 'Noch nichts eingerichtet',
@@ -67,7 +75,8 @@ const TEXTS = {
       show: 'Abschnitte',
       entries: 'Einträge',
       show_off: 'Ausgeschaltete Einträge zeigen',
-      sections: { status: 'Status', entries: 'Was wohin', destinations: 'Ziele' },
+      history: 'Läufe im Verlauf (1 bis 10)',
+      sections: { status: 'Status', entries: 'Was wohin', destinations: 'Ziele', history: 'Verlauf' },
       entriesOptions: { all: 'Alle', problems: 'Nur Einträge mit Problemen' },
     },
     description: 'Zeigt, ob alles gesichert ist, was wohin gesichert wird und wann zuletzt.',
@@ -90,6 +99,11 @@ const TEXTS = {
     more: (n) => `and ${n} more`,
     entriesTitle: 'What goes where',
     destinationsTitle: 'Destinations',
+    historyTitle: 'History',
+    noRuns: 'No run yet.',
+    newBytes: (size) => `${size} new`,
+    nothingNew: 'nothing new',
+    results: { ok: 'ok', warning: 'with a warning', error: 'failed', cancelled: 'cancelled', interrupted: 'interrupted' },
     groups: { folders: 'Folders', docker: 'Docker', vms: 'VMs' },
     noProblems: 'No problems',
     noEntries: 'Nothing set up yet',
@@ -127,7 +141,8 @@ const TEXTS = {
       show: 'Sections',
       entries: 'Entries',
       show_off: 'Show switched-off entries',
-      sections: { status: 'Status', entries: 'What goes where', destinations: 'Destinations' },
+      history: 'Runs in the history (1 to 10)',
+      sections: { status: 'Status', entries: 'What goes where', destinations: 'Destinations', history: 'History' },
       entriesOptions: { all: 'All', problems: 'Only entries with problems' },
     },
     description: 'Shows whether everything is backed up, what goes where and when it was last backed up.',
@@ -152,7 +167,10 @@ const GLYPHS = {
   clock: [RING, ['path', { d: 'M12 7v5l3 2' }]],
   dash: [RING, ['path', { d: 'M8 12h8' }]],
   info: [RING, ['path', { d: 'M12 11v5M12 8h.01' }]],
+  chevron: [['path', { d: 'M9 6l6 6-6 6' }]],
 };
+// The glyph (by level) of a finished run: cancelled and interrupted say nothing about the data, as in the app's log.
+const RESULT_LEVEL = { ok: 'ok', warning: 'warning', error: 'error', cancelled: 'off', interrupted: 'off' };
 const LEVEL_GLYPH = { ok: 'ok', warning: 'warn', error: 'cross', waiting: 'clock', off: 'dash', note: 'info' };
 const HEALTH_GLYPH = { ok: 'ok', warning: 'warn', problem: 'cross', waiting: 'clock', idle: 'dash' };
 const HEALTH_LEVEL = { ok: 'ok', warning: 'warning', problem: 'error', waiting: 'waiting', idle: 'off' };
@@ -261,12 +279,16 @@ function validateConfig(config) {
     throw new Error('"entries" must be "all" or "problems".');
   }
   if (config.show_off !== undefined && typeof config.show_off !== 'boolean') throw new Error('"show_off" must be true or false.');
+  if (config.history !== undefined && (!Number.isInteger(config.history) || config.history < 1 || config.history > HISTORY_MAX)) {
+    throw new Error(`"history" must be a whole number from 1 to ${HISTORY_MAX}.`);
+  }
   return {
     entity: config.entity ?? '',
     title: config.title ?? '',
     show: SECTIONS.filter((s) => (config.show ?? SECTIONS).includes(s)),
     entries: config.entries ?? 'all',
     show_off: config.show_off === true,
+    history: config.history ?? HISTORY_DEFAULT,
   };
 }
 
@@ -341,6 +363,23 @@ section + section { margin-top: 24px; }
 .dest .meter { grid-column: 2 / 4; height: 4px; border-radius: 2px; background: var(--divider-color, rgba(127,127,127,.3)); overflow: hidden; margin: 2px 0; }
 .dest .foot { grid-column: 2 / 4; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; font-size: 0.8125rem; color: var(--secondary-text-color); }
 .dest .held { white-space: nowrap; }
+.run { border-top: 1px solid var(--divider-color, rgba(127,127,127,.3)); }
+.run-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 14px; grid-template-areas: "mark what when more" ". meta meta ."; gap: 0 8px; align-items: center; padding: 8px 0; }
+.run-row .gl { grid-area: mark; }
+.run-row .glyph { width: 18px; height: 18px; }
+.run-row .what { grid-area: what; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.run-row .when { grid-area: when; font-size: 0.8125rem; color: var(--secondary-text-color); white-space: nowrap; text-align: right; }
+.run-row .meta { grid-area: meta; font-size: 0.8125rem; color: var(--secondary-text-color); }
+.run-row .chev { grid-area: more; display: flex; color: var(--secondary-text-color); }
+.run-row .chev .glyph { width: 14px; height: 14px; }
+summary.run-row { cursor: pointer; list-style: none; border-radius: 4px; }
+summary.run-row::-webkit-details-marker { display: none; }
+summary.run-row:focus-visible { outline: 2px solid var(--primary-color, #03a9f4); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) { .chev .glyph { transition: transform 0.15s; } }
+details[open] > summary .chev .glyph { transform: rotate(90deg); }
+.done { list-style: none; margin: 0 0 8px 26px; padding: 0; display: grid; gap: 2px; font-size: 0.8125rem; color: var(--secondary-text-color); }
+.done li { min-width: 0; overflow-wrap: anywhere; }
+.done .more { margin: 0; }
 .notice { display: flex; gap: 12px; align-items: flex-start; }
 .notice span { min-width: 0; }
 .empty { padding: 8px 0; font-size: 0.875rem; color: var(--secondary-text-color); }
@@ -381,6 +420,7 @@ class BackupButlerCard extends HTMLElement {
           selector: { select: { mode: 'dropdown', options: Object.entries(t.entriesOptions).map(([value, label]) => ({ value, label })) } },
         },
         { name: 'show_off', selector: { boolean: {} } },
+        { name: 'history', selector: { number: { min: 1, max: HISTORY_MAX, step: 1, mode: 'box' } } },
       ],
       computeLabel: (schema) => t[schema.name],
     };
@@ -459,9 +499,16 @@ class BackupButlerCard extends HTMLElement {
           const section = this._entries(attrs, t, fmt);
           wrap.append(section.node);
           size += 1 + section.rows * 1.2;
-        } else {
+        } else if (name === 'destinations') {
           wrap.append(this._destinations(attrs, t, fmt));
           size += 1 + (attrs.destinations ?? []).length * 1.4;
+        } else {
+          // An older app tells no runs: no history then, and no notice either.
+          const section = this._history(attrs, t, fmt);
+          if (section !== null) {
+            wrap.append(section.node);
+            size += 1 + section.rows * 1.2;
+          }
         }
       }
       this._size = Math.max(2, Math.round(size));
@@ -586,6 +633,49 @@ class BackupButlerCard extends HTMLElement {
       h('span', { class: `gl lv-${level}`, style: 'display:flex' }, glyph(LEVEL_GLYPH[level], 14)),
       h('span', { class: 'dest-name' }, name),
       word ? [' ', h('span', { class: 'state-word' }, word)] : null,
+    );
+  }
+
+  /** The last runs, newest first: when, what, how it ended and how much was newly saved; a backup unfolds to its entries. */
+  _history(attrs, t, fmt) {
+    if (!Array.isArray(attrs.recent)) return null;
+    const section = h('section', { 'data-section': 'history' }, h('h3', { class: 'section-title' }, t.historyTitle));
+    const runs = attrs.recent.filter((run) => run !== null && typeof run === 'object').slice(0, this._config.history);
+    if (runs.length === 0) {
+      section.append(h('div', { class: 'empty' }, t.noRuns));
+      return { node: section, rows: 1 };
+    }
+    for (const run of runs) section.append(this._run(run, t, fmt));
+    return { node: section, rows: runs.length };
+  }
+
+  _run(run, t, fmt) {
+    const level = RESULT_LEVEL[run.result] ?? 'off';
+    const word = t.results[run.result] ?? '';
+    const size = typeof run.newBytes === 'number' && run.kind === 'backup' ? (run.newBytes > 0 ? t.newBytes(fmt.bytes(run.newBytes)) : t.nothingNew) : '';
+    const what = String(run.what ?? '');
+    const at = run.finishedAt || run.startedAt;
+    const done = Array.isArray(run.done) ? run.done.filter((d) => d !== null && typeof d === 'object' && d.entry) : [];
+    const expandable = done.length > 0;
+    const row = [
+      h('span', { class: `gl lv-${level}`, style: 'display:flex' }, glyph(LEVEL_GLYPH[level], 18)),
+      h('div', { class: 'what', title: what }, what),
+      h('div', { class: 'when' }, at ? fmt.when(at, false) : ''),
+      h('div', { class: 'meta' }, [word, size].filter(Boolean).join(' \u00b7 ')),
+      h('span', { class: 'chev' }, expandable ? glyph('chevron', 14) : null),
+    ];
+    if (!expandable) return h('div', { class: 'run run-row', 'data-result': run.result }, ...row);
+    const more = typeof run.more === 'number' && run.more > 0 ? run.more : 0;
+    const lines = done.map((d) => {
+      const amount = typeof d.newBytes === 'number' ? (d.newBytes > 0 ? t.newBytes(fmt.bytes(d.newBytes)) : t.nothingNew) : '';
+      const target = d.destination ? ` \u2192 ${d.destination}` : '';
+      return h('li', {}, [`${d.entry}${target}`, amount].filter(Boolean).join(' \u00b7 '));
+    });
+    return h(
+      'details',
+      { class: 'run', 'data-result': run.result },
+      h('summary', { class: 'run-row' }, ...row),
+      h('ul', { class: 'done' }, lines, more > 0 ? h('li', { class: 'more' }, t.more(more)) : null),
     );
   }
 

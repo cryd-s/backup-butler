@@ -37,6 +37,7 @@ import {
   startRun,
   updateItem,
 } from '../api.ts';
+import { formatBytes } from '../format.ts';
 import { errorText, t } from '../strings.ts';
 import { containerItem, dockerArea, okPair } from '../test/docker-fixture.ts';
 import {
@@ -1329,15 +1330,17 @@ describe('Overview', () => {
   });
 
   describe('adding a folder', () => {
-    /** The part of the dialog that lists the folders chosen. */
-    const chosenPart = (): HTMLElement => dialog().querySelector<HTMLElement>('.ov-chosen-part')!;
-    /** The row of a chosen folder, found by its button „Entfernen". */
-    const chosenRow = (name: string): HTMLElement =>
-      within(chosenPart()).getByRole('button', { name: `${name} entfernen` }).closest<HTMLElement>('li')!;
-    /** The paths of the chosen folders, in their order. */
-    const chosenPaths = (): (string | null | undefined)[] =>
-      [...chosenPart().querySelectorAll('.ov-chosen-path')].map((path) => path.textContent);
+    /** The part of the dialog that lists the folders added in this opening. */
+    const addedPart = (): HTMLElement => dialog().querySelector<HTMLElement>('.ov-chosen-part')!;
+    /** The row of a folder added here, found by its button „Entfernen". */
+    const addedRow = (name: string): HTMLElement =>
+      within(addedPart()).getByRole('button', { name: `${name} entfernen` }).closest<HTMLElement>('li')!;
+    /** The paths of the folders added here, in their order. */
+    const addedPaths = (): (string | null | undefined)[] =>
+      [...addedPart().querySelectorAll('.ov-chosen-path')].map((path) => path.textContent);
     const pick = (name: string) => within(dialog()).getByRole('checkbox', { name: `${name} auswählen` });
+    const NONE_YET =
+      'Hake die Ordner an, die gesichert werden sollen; der Haken fügt sie gleich hinzu. Ein Klick auf den Namen zeigt, was darin liegt.';
 
     /** Opens the dialog on an overview without folders and waits for the shares. */
     async function openAdding(): Promise<void> {
@@ -1347,115 +1350,217 @@ describe('Overview', () => {
       await within(dialog()).findByRole('button', { name: 'Dokumente' });
     }
 
-    it('adds a folder with one subfolder deselected', async () => {
-      vi.mocked(getOverview).mockResolvedValue(emptyFixture);
+    /** The server stores every folder sent, as an entry with the id `i-<name>`. */
+    function storesEach(): void {
+      vi.mocked(addFolder).mockImplementation(async (path) => {
+        const name = path.split('/').at(-1)!;
+        return folderItem({ id: `i-${name}`, name, path });
+      });
+    }
+
+    it('adds a folder at its tick; there is no button to confirm, only „Fertig“', async () => {
+      const answer = deferred<OverviewItem>();
+      vi.mocked(addFolder).mockReturnValueOnce(answer.promise);
+      await openAdding();
+      expect(within(dialog()).queryByRole('button', { name: 'Hinzufügen' })).not.toBeInTheDocument();
+      expect(within(dialog()).getByText(NONE_YET)).toBeInTheDocument();
+      await userEvent.click(pick('Fotos'));
+      expect(addFolder).toHaveBeenCalledWith('/mnt/user/Fotos', [], ['t1']);
+      // While it is sent the tick stands, locked, and keeps the focus.
+      expect(pick('Fotos')).toBeChecked();
+      expect(pick('Fotos')).toHaveAttribute('aria-disabled', 'true');
+      expect(pick('Fotos')).toHaveFocus();
+      await act(async () => {
+        answer.resolve(folderItem({ id: 'i9', name: 'Fotos' }));
+        await answer.promise;
+      });
+      expect(pick('Fotos')).toBeChecked();
+      expect(pick('Fotos')).not.toHaveAttribute('aria-disabled');
+      // Read out politely.
+      expect(dialog().querySelector('[aria-live="polite"]')).toHaveTextContent('1 Ordner hinzugefügt');
+      expect(within(dialog()).getByRole('heading', { name: '1 Ordner hinzugefügt' })).toBeInTheDocument();
+      expect(addedPaths()).toEqual(['/mnt/user/Fotos']);
+      // The list behind the dialog is loaded again.
+      await waitFor(() => expect(getOverview).toHaveBeenCalledTimes(2));
+      await userEvent.click(within(dialog()).getByRole('button', { name: 'Fertig' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(addFolder).toHaveBeenCalledTimes(1);
+      expect(removeItem).not.toHaveBeenCalled();
+    });
+
+    it('„Diesen Ordner nehmen“ adds the folder shown and goes up; a subfolder deselected in the list is sent at once', async () => {
       vi.mocked(addFolder).mockResolvedValue(folderItem({ id: 'i9', name: 'Dokumente' }));
+      vi.mocked(updateItem).mockResolvedValue(folderItem({ id: 'i9', name: 'Dokumente', subfolders: { selected: 3, total: 4 } }));
+      vi.mocked(getOverview).mockResolvedValue(emptyFixture);
       renderOverview();
       await userEvent.click(await screen.findByRole('button', { name: 'Ordner hinzufügen' }));
       expect(screen.getByRole('dialog', { name: 'Ordner hinzufügen' })).toBeInTheDocument();
       expect(within(dialog()).getByRole('heading', { name: 'Ordner wählen' })).toBeInTheDocument();
-      expect(within(dialog()).getByRole('button', { name: 'Hinzufügen' })).toBeDisabled();
-      expect(
-        within(dialog()).getByText(
-          'Hake die Ordner an, die gesichert werden sollen. Ein Klick auf den Namen zeigt, was darin liegt.',
-        ),
-      ).toBeInTheDocument();
       // The first focus is where the person is in the picker.
       await waitFor(() => expect(document.activeElement).toHaveTextContent('Freigaben'));
       expect(document.activeElement).toHaveAttribute('aria-current', 'location');
       await userEvent.click(await within(dialog()).findByRole('button', { name: 'Dokumente' }));
       await userEvent.click(within(dialog()).getByRole('button', { name: 'Diesen Ordner nehmen' }));
-      // The picker goes up, where the folder stands ticked; the folder is listed as chosen.
+      expect(addFolder).toHaveBeenCalledWith('/mnt/user/Dokumente', [], ['t1']);
+      // The picker goes up, where the folder stands ticked; it is listed as added.
       expect(within(dialog()).getByText('Freigaben')).toHaveAttribute('aria-current', 'location');
       expect(pick('Dokumente')).toBeChecked();
-      expect(within(dialog()).getByRole('heading', { name: '1 Ordner ausgewählt' })).toBeInTheDocument();
-      expect(within(chosenRow('Dokumente')).getByText(wholeText('/mnt/user/Dokumente'))).toBeInTheDocument();
-      expect(within(chosenRow('Dokumente')).getByText('alle Unterordner')).toBeInTheDocument();
-      const deselect = within(chosenRow('Dokumente')).getByRole('button', { name: 'Unterordner abwählen' });
+      expect(await within(dialog()).findByRole('heading', { name: '1 Ordner hinzugefügt' })).toBeInTheDocument();
+      expect(within(addedRow('Dokumente')).getByText(wholeText('/mnt/user/Dokumente'))).toBeInTheDocument();
+      expect(within(addedRow('Dokumente')).getByText('alle Unterordner')).toBeInTheDocument();
+      const deselect = within(addedRow('Dokumente')).getByRole('button', { name: 'Unterordner abwählen' });
       expect(deselect).toHaveAttribute('aria-expanded', 'false');
       // Its subfolders are asked for only when wanted.
       const before = vi.mocked(browse).mock.calls.length;
       await userEvent.click(deselect);
       expect(deselect).toHaveAttribute('aria-expanded', 'true');
       expect(
-        await within(chosenRow('Dokumente')).findByRole('heading', { name: `Unterordner von ${quoted('Dokumente')}` }),
+        await within(addedRow('Dokumente')).findByRole('heading', { name: `Unterordner von ${quoted('Dokumente')}` }),
       ).toBeInTheDocument();
-      const downloads = await within(chosenRow('Dokumente')).findByRole('checkbox', { name: 'Downloads' });
+      const downloads = await within(addedRow('Dokumente')).findByRole('checkbox', { name: 'Downloads' });
       expect(vi.mocked(browse).mock.calls.slice(before)).toEqual([['shares', '/mnt/user/Dokumente']]);
-      expect(within(chosenRow('Dokumente')).getAllByRole('checkbox')).toHaveLength(4);
-      for (const box of within(chosenRow('Dokumente')).getAllByRole('checkbox')) expect(box).toBeChecked();
+      expect(within(addedRow('Dokumente')).getAllByRole('checkbox')).toHaveLength(4);
+      for (const box of within(addedRow('Dokumente')).getAllByRole('checkbox')) expect(box).toBeChecked();
       expect(
-        within(dialog()).getByText(
-          'Was du abwählst, wird nicht gesichert. Neue Unterordner kommen automatisch dazu.',
-        ),
+        within(dialog()).getByText('Was du abwählst, wird nicht gesichert. Neue Unterordner kommen automatisch dazu.'),
       ).toBeInTheDocument();
       await userEvent.click(downloads);
-      expect(downloads).not.toBeChecked();
-      expect(within(chosenRow('Dokumente')).getByText('1 Unterordner abgewählt')).toBeInTheDocument();
-      await userEvent.click(within(dialog()).getByRole('button', { name: 'Hinzufügen' }));
-      expect(addFolder).toHaveBeenCalledWith('/mnt/user/Dokumente', ['Downloads'], ['t1']);
-      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-      await waitFor(() => expect(getOverview).toHaveBeenCalledTimes(2));
+      expect(updateItem).toHaveBeenCalledWith('i9', { excluded: ['Downloads'] });
+      await waitFor(() => expect(downloads).not.toBeChecked());
+      expect(within(addedRow('Dokumente')).getByText('1 Unterordner abgewählt')).toBeInTheDocument();
+      await waitFor(() => expect(getOverview).toHaveBeenCalledTimes(3));
+      // Ticked again: sent at once as well.
+      await userEvent.click(downloads);
+      expect(updateItem).toHaveBeenLastCalledWith('i9', { excluded: [] });
+      await waitFor(() => expect(downloads).toBeChecked());
+      expect(within(addedRow('Dokumente')).getByText('alle Unterordner')).toBeInTheDocument();
+      expect(addFolder).toHaveBeenCalledTimes(1);
     });
 
-    it('ticks two folders in the list and adds both with one press, in the order chosen', async () => {
-      vi.mocked(addFolder).mockResolvedValue(folderItem({ id: 'i9', name: 'Fotos' }));
+    it('locks the subfolders of a folder added here while a change is sent, and puts them back after a failure', async () => {
+      vi.mocked(addFolder).mockResolvedValue(folderItem({ id: 'i9', name: 'Dokumente' }));
+      const answer = deferred<OverviewItem>();
+      vi.mocked(updateItem).mockReturnValue(answer.promise);
+      await openAdding();
+      await userEvent.click(pick('Dokumente'));
+      await within(dialog()).findByRole('heading', { name: '1 Ordner hinzugefügt' });
+      await userEvent.click(within(addedRow('Dokumente')).getByRole('button', { name: 'Unterordner abwählen' }));
+      const downloads = await within(addedRow('Dokumente')).findByRole('checkbox', { name: 'Downloads' });
+      await userEvent.click(downloads);
+      for (const box of within(addedRow('Dokumente')).getAllByRole('checkbox')) expect(box).toBeDisabled();
+      await act(async () => {
+        answer.reject(new ApiFailure(0, 'network'));
+        await answer.promise.catch(() => undefined);
+      });
+      expect(within(addedRow('Dokumente')).getByRole('alert')).toHaveTextContent('Der Server antwortet nicht. Läuft der Container?');
+      expect(downloads).toBeChecked();
+      expect(downloads).toBeEnabled();
+      expect(within(addedRow('Dokumente')).getByText('alle Unterordner')).toBeInTheDocument();
+    });
+
+    it('adds each folder ticked in the list, in the order ticked, without opening it', async () => {
+      storesEach();
       await openAdding();
       await userEvent.click(pick('Fotos'));
-      expect(within(dialog()).getByRole('heading', { name: '1 Ordner ausgewählt' })).toBeInTheDocument();
-      expect(within(dialog()).getByRole('button', { name: 'Hinzufügen' })).toBeEnabled();
       await userEvent.click(pick('Dokumente'));
-      expect(within(dialog()).getByRole('heading', { name: '2 Ordner ausgewählt' })).toBeInTheDocument();
+      expect(await within(dialog()).findByRole('heading', { name: '2 Ordner hinzugefügt' })).toBeInTheDocument();
       // Ticking opens nothing: the picker stays where it is.
       expect(within(dialog()).getByText('Freigaben')).toHaveAttribute('aria-current', 'location');
-      expect(chosenPaths()).toEqual(['/mnt/user/Fotos', '/mnt/user/Dokumente']);
-      await userEvent.click(within(dialog()).getByRole('button', { name: '2 Ordner hinzufügen' }));
+      expect(addedPaths()).toEqual(['/mnt/user/Fotos', '/mnt/user/Dokumente']);
       expect(vi.mocked(addFolder).mock.calls).toEqual([
         ['/mnt/user/Fotos', [], ['t1']],
         ['/mnt/user/Dokumente', [], ['t1']],
       ]);
-      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
       // Never opened, so the subfolders of neither were asked for.
       expect(vi.mocked(browse).mock.calls.filter(([, path]) => path !== undefined)).toEqual([]);
     });
 
-    it('says politely how many folders are chosen', async () => {
+    it('unticking a folder added here takes it away again', async () => {
+      storesEach();
+      vi.mocked(removeItem).mockResolvedValue();
       await openAdding();
-      const live = dialog().querySelector('[aria-live="polite"]');
-      expect(live).toHaveTextContent(/^Hake die Ordner an/);
       await userEvent.click(pick('Fotos'));
-      expect(live).toHaveTextContent('1 Ordner ausgewählt');
+      await within(dialog()).findByRole('heading', { name: '1 Ordner hinzugefügt' });
+      await userEvent.click(pick('Fotos'));
+      expect(removeItem).toHaveBeenCalledWith('i-Fotos');
+      await waitFor(() => expect(pick('Fotos')).not.toBeChecked());
+      expect(within(dialog()).getByText(NONE_YET)).toBeInTheDocument();
+      // Ticked again, it is added anew.
+      await userEvent.click(pick('Fotos'));
+      expect(addFolder).toHaveBeenCalledTimes(2);
+      expect(await within(dialog()).findByRole('heading', { name: '1 Ordner hinzugefügt' })).toBeInTheDocument();
     });
 
-    it('takes a folder out with „Entfernen“ and unticks it in the list', async () => {
+    it('„Entfernen“ in the list does what unticking does', async () => {
+      storesEach();
+      vi.mocked(removeItem).mockResolvedValue();
       await openAdding();
       await userEvent.click(pick('Dokumente'));
       await userEvent.click(pick('Fotos'));
-      await userEvent.click(within(chosenRow('Dokumente')).getByRole('button', { name: 'Dokumente entfernen' }));
-      expect(pick('Dokumente')).not.toBeChecked();
-      expect(pick('Fotos')).toBeChecked();
-      expect(within(dialog()).getByRole('heading', { name: '1 Ordner ausgewählt' })).toBeInTheDocument();
+      await within(dialog()).findByRole('heading', { name: '2 Ordner hinzugefügt' });
       // The visible word is „Entfernen".
-      expect(within(chosenRow('Fotos')).getByRole('button', { name: 'Fotos entfernen' })).toHaveTextContent(/^Entfernen$/);
-      await userEvent.click(within(chosenRow('Fotos')).getByRole('button', { name: 'Fotos entfernen' }));
-      expect(within(dialog()).getByText(/^Hake die Ordner an/)).toBeInTheDocument();
-      expect(within(dialog()).getByRole('button', { name: 'Hinzufügen' })).toBeDisabled();
-      expect(within(dialog()).queryByRole('heading', { name: 'Sichern in' })).not.toBeInTheDocument();
+      expect(within(addedRow('Fotos')).getByRole('button', { name: 'Fotos entfernen' })).toHaveTextContent(/^Entfernen$/);
+      await userEvent.click(within(addedRow('Dokumente')).getByRole('button', { name: 'Dokumente entfernen' }));
+      expect(removeItem).toHaveBeenCalledWith('i-Dokumente');
+      await waitFor(() => expect(pick('Dokumente')).not.toBeChecked());
+      expect(pick('Fotos')).toBeChecked();
+      expect(within(dialog()).getByRole('heading', { name: '1 Ordner hinzugefügt' })).toBeInTheDocument();
     });
 
-    it('starts the subfolders afresh when a folder is chosen again', async () => {
-      vi.mocked(addFolder).mockResolvedValue(folderItem({ id: 'i9', name: 'Dokumente' }));
+    it('a tick that fails springs back, and the reason stands with the name of the folder', async () => {
+      vi.mocked(addFolder).mockRejectedValueOnce(new ApiFailure(409, 'already_added'));
       await openAdding();
+      await userEvent.click(pick('Fotos'));
+      const alert = await within(dialog()).findByRole('alert');
+      expect(alert.textContent).toBe(`${quoted('Fotos')}: Das ist schon eingetragen.`);
+      expect(pick('Fotos')).not.toBeChecked();
+      expect(pick('Fotos')).not.toHaveAttribute('aria-disabled');
+      expect(within(dialog()).getByText(NONE_YET)).toBeInTheDocument();
+      // The next tick takes the sentence away.
+      vi.mocked(addFolder).mockResolvedValue(folderItem({ id: 'i9', name: 'Dokumente' }));
       await userEvent.click(pick('Dokumente'));
-      await userEvent.click(within(chosenRow('Dokumente')).getByRole('button', { name: 'Unterordner abwählen' }));
-      await userEvent.click(await within(chosenRow('Dokumente')).findByRole('checkbox', { name: 'Downloads' }));
-      expect(within(chosenRow('Dokumente')).getByText('1 Unterordner abgewählt')).toBeInTheDocument();
-      await userEvent.click(within(chosenRow('Dokumente')).getByRole('button', { name: 'Dokumente entfernen' }));
-      await userEvent.click(pick('Dokumente'));
-      expect(within(chosenRow('Dokumente')).getByText('alle Unterordner')).toBeInTheDocument();
-      expect(within(chosenRow('Dokumente')).queryByRole('checkbox')).not.toBeInTheDocument();
-      await userEvent.click(within(dialog()).getByRole('button', { name: 'Hinzufügen' }));
-      expect(addFolder).toHaveBeenCalledWith('/mnt/user/Dokumente', [], ['t1']);
+      await within(dialog()).findByRole('heading', { name: '1 Ordner hinzugefügt' });
+      expect(within(dialog()).queryByRole('alert')).not.toBeInTheDocument();
+    });
+
+    it('an untick that fails keeps the folder and says why', async () => {
+      storesEach();
+      vi.mocked(removeItem).mockRejectedValue(new ApiFailure(0, 'network'));
+      await openAdding();
+      await userEvent.click(pick('Fotos'));
+      await within(dialog()).findByRole('heading', { name: '1 Ordner hinzugefügt' });
+      await userEvent.click(pick('Fotos'));
+      expect(await within(dialog()).findByRole('alert')).toHaveTextContent(
+        `${quoted('Fotos')}: Der Server antwortet nicht. Läuft der Container?`,
+      );
+      expect(pick('Fotos')).toBeChecked();
+      expect(addedPaths()).toEqual(['/mnt/user/Fotos']);
+    });
+
+    it('closing with the X keeps what was added', async () => {
+      storesEach();
+      await openAdding();
+      await userEvent.click(pick('Fotos'));
+      await within(dialog()).findByRole('heading', { name: '1 Ordner hinzugefügt' });
+      await userEvent.click(within(dialog()).getByRole('button', { name: 'Schließen' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(removeItem).not.toHaveBeenCalled();
+    });
+
+    it('a folder added here stays free to untick when the overview behind holds it', async () => {
+      storesEach();
+      const withFotos = structuredClone(emptyFixture);
+      withFotos.areas[0]!.items = [folderItem({ id: 'i-Fotos', name: 'Fotos' })];
+      vi.mocked(getOverview).mockResolvedValueOnce(emptyFixture).mockResolvedValue(withFotos);
+      renderOverview();
+      await userEvent.click(await screen.findByRole('button', { name: 'Ordner hinzufügen' }));
+      await within(dialog()).findByRole('button', { name: 'Dokumente' });
+      await userEvent.click(pick('Fotos'));
+      await waitFor(() => expect(getOverview).toHaveBeenCalledTimes(2));
+      expect(await screen.findByText('Fotos', { selector: '.it-name' })).toBeInTheDocument();
+      expect(pick('Fotos')).toBeChecked();
+      expect(pick('Fotos')).toBeEnabled();
+      expect(pick('Fotos')).not.toHaveAccessibleDescription();
     });
 
     it('shows the folders stored already ticked and locked', async () => {
@@ -1492,85 +1597,29 @@ describe('Overview', () => {
       expect(take).toHaveAccessibleDescription(
         'Das ganze appdata-Verzeichnis sichert die App nie. Wähle die Ordner darin, die du sichern willst; die Daten eines Containers sichert die App unter „Docker“ mit dem Container.',
       );
+      vi.mocked(addFolder).mockResolvedValue(folderItem({ id: 'i9', name: 'plex', path: '/mnt/user/appdata/plex' }));
       await userEvent.click(pick('plex'));
-      expect(within(dialog()).getByRole('button', { name: 'Hinzufügen' })).toBeEnabled();
+      expect(addFolder).toHaveBeenCalledWith('/mnt/user/appdata/plex', [], ['t1']);
     });
 
-    /** Ticks "Dokumente" and opens its subfolders, which `answer` gives. */
-    async function deselectInDokumente(answer: Promise<BrowseResponse>): Promise<HTMLElement> {
-      vi.mocked(browse).mockImplementation((root, path) => (path === dokumente.path ? answer : browseShares(root, path)));
+    it('offers to try again when the subfolders of a folder added here cannot be loaded', async () => {
+      const answer = deferred<BrowseResponse>();
+      vi.mocked(browse).mockImplementation((root, path) => (path === dokumente.path ? answer.promise : browseShares(root, path)));
+      vi.mocked(addFolder).mockResolvedValue(folderItem({ id: 'i9', name: 'Dokumente' }));
+      vi.mocked(updateItem).mockResolvedValue(folderItem({ id: 'i9', name: 'Dokumente' }));
       await openAdding();
       await userEvent.click(pick('Dokumente'));
-      await userEvent.click(within(chosenRow('Dokumente')).getByRole('button', { name: 'Unterordner abwählen' }));
-      return within(dialog()).getByRole('button', { name: 'Hinzufügen' });
-    }
-
-    it('adds a folder whose subfolders are still loading with nothing deselected', async () => {
-      const answer = deferred<BrowseResponse>();
-      const submit = await deselectInDokumente(answer.promise);
-      expect(within(chosenRow('Dokumente')).getByText('Lädt …')).toBeInTheDocument();
-      expect(submit).not.toHaveAttribute('aria-disabled');
-      vi.mocked(addFolder).mockResolvedValue(folderItem({ id: 'i9', name: 'Dokumente' }));
-      await userEvent.click(submit);
-      expect(addFolder).toHaveBeenCalledWith('/mnt/user/Dokumente', [], ['t1']);
-    });
-
-    it('offers to try again when the subfolders cannot be loaded, and adds all the same', async () => {
-      const answer = deferred<BrowseResponse>();
-      const submit = await deselectInDokumente(answer.promise);
+      await within(dialog()).findByRole('heading', { name: '1 Ordner hinzugefügt' });
+      await userEvent.click(within(addedRow('Dokumente')).getByRole('button', { name: 'Unterordner abwählen' }));
+      expect(within(addedRow('Dokumente')).getByText('Lädt …')).toBeInTheDocument();
       answer.reject(new ApiFailure(0, 'network'));
-      expect(await within(chosenRow('Dokumente')).findByRole('alert')).toHaveTextContent(
+      expect(await within(addedRow('Dokumente')).findByRole('alert')).toHaveTextContent(
         'Der Server antwortet nicht. Läuft der Container?',
       );
-      expect(submit).not.toHaveAttribute('aria-disabled');
       vi.mocked(browse).mockImplementation(browseShares);
       await userEvent.click(within(dialog()).getByRole('button', { name: 'Erneut versuchen' }));
-      await userEvent.click(await within(chosenRow('Dokumente')).findByRole('checkbox', { name: 'Downloads' }));
-      vi.mocked(addFolder).mockResolvedValue(folderItem({ id: 'i9', name: 'Dokumente' }));
-      await userEvent.click(submit);
-      expect(addFolder).toHaveBeenCalledWith('/mnt/user/Dokumente', ['Downloads'], ['t1']);
-    });
-
-    it('shows in the dialog why a folder cannot be added', async () => {
-      vi.mocked(addFolder).mockRejectedValue(new ApiFailure(409, 'already_added'));
-      await openAdding();
-      await userEvent.click(pick('Fotos'));
-      await userEvent.click(within(dialog()).getByRole('button', { name: 'Hinzufügen' }));
-      expect(await within(dialog()).findByText('Das ist schon eingetragen.')).toBeInTheDocument();
-      expect(within(dialog()).getByText('Das ist schon eingetragen.')).toHaveAttribute('role', 'alert');
-      expect(within(dialog()).getByRole('button', { name: 'Hinzufügen' })).toBeEnabled();
-    });
-
-    it('stops at the folder that fails, keeps it and the rest, and names it', async () => {
-      vi.mocked(addFolder)
-        .mockResolvedValueOnce(folderItem({ id: 'i9', name: 'Fotos' }))
-        .mockRejectedValueOnce(new ApiFailure(409, 'already_added'));
-      await openAdding();
-      await userEvent.click(pick('Fotos'));
-      await userEvent.click(within(dialog()).getByRole('button', { name: 'Dokumente' }));
-      await userEvent.click(await within(dialog()).findByRole('checkbox', { name: 'Steuer auswählen' }));
-      await userEvent.click(pick('Scans'));
-      await userEvent.click(within(dialog()).getByRole('button', { name: '3 Ordner hinzufügen' }));
-      expect(await within(dialog()).findByRole('alert')).toHaveTextContent(
-        `1 von 3 Ordnern sind hinzugefügt. ${quoted('Steuer')}: Das ist schon eingetragen.`,
-      );
-      expect(addFolder).toHaveBeenCalledTimes(2);
-      expect(within(dialog()).getByRole('heading', { name: '2 Ordner ausgewählt' })).toBeInTheDocument();
-      expect(chosenPaths()).toEqual(['/mnt/user/Dokumente/Steuer', '/mnt/user/Dokumente/Scans']);
-      expect(within(dialog()).getByRole('button', { name: '2 Ordner hinzufügen' })).toBeEnabled();
-      // The one added is on the overview: it is loaded again.
-      await waitFor(() => expect(getOverview).toHaveBeenCalledTimes(2));
-    });
-
-    it('names the folder that fails first, without a count when none was added', async () => {
-      vi.mocked(addFolder).mockRejectedValue(new ApiFailure(409, 'already_added'));
-      await openAdding();
-      await userEvent.click(pick('Fotos'));
-      await userEvent.click(pick('Dokumente'));
-      await userEvent.click(within(dialog()).getByRole('button', { name: '2 Ordner hinzufügen' }));
-      const alert = await within(dialog()).findByRole('alert');
-      expect(alert.textContent).toBe(`${quoted('Fotos')}: Das ist schon eingetragen.`);
-      expect(addFolder).toHaveBeenCalledTimes(1);
+      await userEvent.click(await within(addedRow('Dokumente')).findByRole('checkbox', { name: 'Downloads' }));
+      expect(updateItem).toHaveBeenCalledWith('i9', { excluded: ['Downloads'] });
     });
   });
 
@@ -1798,7 +1847,7 @@ describe('Overview', () => {
       expect(within(headOf('Fotos')).getByText('erstes Hochladen: Lokale Platte')).not.toHaveClass('ov-when-warning');
       expect(groupOf('Fotos')).toBe('Läuft noch');
       const strip = rowOf('Fotos').querySelector<HTMLElement>('.it-extra')!;
-      expect(within(strip).getByText('erstes Hochladen: 120 von 312 GB, noch etwa 21 Stunden bei höchstens 20 Mbit/s.')).not.toHaveClass('ov-when-warning');
+      expect(within(strip).getByText('erstes Hochladen: 120 von 312 GB durchgesehen, noch etwa 21 Stunden bei höchstens 20 Mbit/s.')).not.toHaveClass('ov-when-warning');
       expect(strip.querySelector('.pr-fill')).toHaveStyle({ width: `${(120 / 312) * 100}%` });
     });
   });
@@ -2002,7 +2051,7 @@ describe('Overview', () => {
       expect(lines[0]).toHaveTextContent('Lokale Platte vor 9 Stunden als Nächstes morgen 03:00');
       expect(lines[1]).toHaveTextContent('Storage Box vor 6 Tagen als Nächstes 06.12. 04:00');
       expect(lines[2]).toHaveTextContent(
-        'Google Drive erstes Hochladen: 120 von 312 GB, noch etwa 21 Stunden bei höchstens 20 Mbit/s. Bis es fertig ist, ist Fotos dort noch nicht gesichert.',
+        'Google Drive erstes Hochladen: 120 von 312 GB durchgesehen, noch etwa 21 Stunden bei höchstens 20 Mbit/s. Bis es fertig ist, ist Fotos dort noch nicht gesichert.',
       );
       expect(details.getByText('Aufbewahrung: wie das Ziel')).toBeInTheDocument();
       expect(details.getByRole('button', { name: 'Wohin und wie lange' })).toBeInTheDocument();
@@ -2083,7 +2132,7 @@ describe('Overview', () => {
       vi.mocked(getOverview).mockResolvedValue(threeTargets(paused));
       renderOverview();
       const details = within(await openItem('Fotos'));
-      expect(details.getByText(/erstes Hochladen angehalten: 120 von 312 GB\. Geht nach dem nächsten geplanten Backup weiter\./)).toBeInTheDocument();
+      expect(details.getByText(/erstes Hochladen angehalten: 120 von 312 GB durchgesehen\. Geht nach dem nächsten geplanten Backup weiter\./)).toBeInTheDocument();
       unmountAll();
       vi.mocked(getOverview).mockResolvedValue(
         threeTargets((folders) => {
@@ -2104,7 +2153,7 @@ describe('Overview', () => {
       );
       renderOverview();
       const details = within(await openItem('Fotos'));
-      expect(details.getByText('erstes Hochladen kommt nicht voran: 120 von 312 GB. Drück \u201eJetzt sichern\u201c, damit es weitergeht.')).toHaveClass('ov-when-warning');
+      expect(details.getByText('erstes Hochladen kommt nicht voran: 120 von 312 GB durchgesehen. Drück \u201eJetzt sichern\u201c, damit es weitergeht.')).toHaveClass('ov-when-warning');
     });
 
     it('shows a target that held states before muted, with what the app does there', async () => {
@@ -2205,95 +2254,114 @@ describe('Overview', () => {
     const drive = () => target({ id: 't3', name: 'Google Drive', kind: 'gdrive', effectiveSchedule: EVERY_2, schedule: EVERY_2 });
     const disk = () => target({ effectiveSchedule: DAILY });
 
-    /** Opens the dialog and ticks "Scans" in "Dokumente" (the fixtures hold Dokumente and Fotos already). */
-    async function chooseScans(): Promise<void> {
+    /** Opens the dialog and goes into "Dokumente" (the fixtures hold Dokumente and Fotos already). */
+    async function openDokumente(): Promise<void> {
       await userEvent.click(await screen.findByRole('button', { name: 'Ordner hinzufügen' }));
       await userEvent.click(await within(dialog()).findByRole('button', { name: 'Dokumente' }));
-      await userEvent.click(await within(dialog()).findByRole('checkbox', { name: 'Scans auswählen' }));
-      await within(dialog()).findByRole('heading', { name: '1 Ordner ausgewählt' });
+      await within(dialog()).findByRole('checkbox', { name: 'Scans auswählen' });
+    }
+
+    /** Ticks a folder shown and waits until it is added. */
+    async function tickAdded(name: string, count = 1): Promise<void> {
+      await userEvent.click(within(dialog()).getByRole('checkbox', { name: `${name} auswählen` }));
+      await within(dialog()).findByRole('heading', { name: `${count} Ordner hinzugefügt` });
     }
 
     const saveIn = (name: string) => within(dialog()).getByRole('checkbox', { name });
 
-    it('ticks the targets of the last new folder, and sends them', async () => {
+    beforeEach(() => {
+      vi.mocked(addFolder).mockImplementation(async (path) => {
+        const name = path.split('/').at(-1)!;
+        return folderItem({ id: `i-${name}`, name, path });
+      });
+    });
+
+    it('stands above the folders, ticks the targets of the last new folder, and goes with each tick from then on', async () => {
       vi.mocked(getOverview).mockResolvedValue(threeTargets());
       vi.mocked(getTargets).mockResolvedValue([disk(), box(), drive()]);
-      vi.mocked(addFolder).mockResolvedValue(folderItem({ id: 'i9', name: 'Fotos' }));
       renderOverview();
-      await chooseScans();
-      expect(await within(dialog()).findByRole('heading', { name: 'Sichern in' })).toBeInTheDocument();
+      await openDokumente();
+      const heading = await within(dialog()).findByRole('heading', { name: 'Sichern in' });
+      const choose = within(dialog()).getByRole('heading', { name: 'Ordner wählen' });
+      expect(heading.compareDocumentPosition(choose) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
       expect(await within(dialog()).findByRole('checkbox', { name: 'Lokale Platte' })).toBeChecked();
       expect(saveIn('Storage Box')).toBeChecked();
       expect(saveIn('Google Drive')).not.toBeChecked();
       await userEvent.click(saveIn('Google Drive'));
-      await userEvent.click(within(dialog()).getByRole('button', { name: 'Hinzufügen' }));
+      await tickAdded('Scans');
       expect(addFolder).toHaveBeenCalledWith('/mnt/user/Dokumente/Scans', [], ['t1', 't2', 't3']);
-      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      // A folder added keeps its targets: a change now goes with the next tick only.
+      await userEvent.click(saveIn('Storage Box'));
+      await tickAdded('Steuer', 2);
+      expect(addFolder).toHaveBeenLastCalledWith('/mnt/user/Dokumente/Steuer', [], ['t1', 't3']);
+      expect(addFolder).toHaveBeenCalledTimes(2);
+      expect(saveItemSettings).not.toHaveBeenCalled();
     });
 
     it('sends what the last folder ticked when nothing is changed', async () => {
       vi.mocked(getOverview).mockResolvedValue(threeTargets());
       vi.mocked(getTargets).mockResolvedValue([disk(), box(), drive()]);
-      vi.mocked(addFolder).mockResolvedValue(folderItem({ id: 'i9', name: 'Fotos' }));
       renderOverview();
-      await chooseScans();
+      await openDokumente();
       await within(dialog()).findByRole('checkbox', { name: 'Lokale Platte' });
-      await userEvent.click(within(dialog()).getByRole('button', { name: 'Hinzufügen' }));
+      await tickAdded('Scans');
       expect(addFolder).toHaveBeenCalledWith('/mnt/user/Dokumente/Scans', [], ['t1', 't2']);
     });
 
     it('says one sentence with a single target, and sends it', async () => {
       vi.mocked(getTargets).mockResolvedValue([disk()]);
-      vi.mocked(addFolder).mockResolvedValue(folderItem({ id: 'i9', name: 'Fotos' }));
       renderOverview();
-      await chooseScans();
+      await openDokumente();
       expect(await within(dialog()).findByText('Wird in Lokale Platte gesichert, täglich 03:00.')).toBeInTheDocument();
       const part = within(dialog()).getByRole('heading', { name: 'Sichern in' }).closest('section')!;
       expect(within(part).queryByRole('checkbox')).not.toBeInTheDocument();
-      await userEvent.click(within(dialog()).getByRole('button', { name: 'Hinzufügen' }));
+      await tickAdded('Scans');
       expect(addFolder).toHaveBeenCalledWith('/mnt/user/Dokumente/Scans', [], ['t1']);
     });
 
-    it('needs at least one tick', async () => {
+    it('locks the ticks of the folders while no target is ticked, and says why', async () => {
       vi.mocked(getOverview).mockResolvedValue(threeTargets());
       vi.mocked(getTargets).mockResolvedValue([disk(), box(), drive()]);
       renderOverview();
-      await chooseScans();
+      await openDokumente();
       await userEvent.click(await within(dialog()).findByRole('checkbox', { name: 'Lokale Platte' }));
       await userEvent.click(saveIn('Storage Box'));
       expect(within(dialog()).getByText('Wähle mindestens ein Ziel.')).toBeInTheDocument();
-      const submit = within(dialog()).getByRole('button', { name: 'Hinzufügen' });
-      expect(submit).toHaveAttribute('aria-disabled', 'true');
-      await userEvent.click(submit);
+      const scans = within(dialog()).getByRole('checkbox', { name: 'Scans auswählen' });
+      expect(scans).toBeDisabled();
+      expect(scans).toHaveAccessibleDescription('Wähle mindestens ein Ziel.');
+      expect(within(dialog()).getByRole('button', { name: 'Diesen Ordner nehmen' })).toBeDisabled();
       expect(addFolder).not.toHaveBeenCalled();
       await userEvent.click(saveIn('Google Drive'));
       expect(within(dialog()).queryByText('Wähle mindestens ein Ziel.')).not.toBeInTheDocument();
+      expect(scans).toBeEnabled();
+      await tickAdded('Scans');
+      expect(addFolder).toHaveBeenCalledWith('/mnt/user/Dokumente/Scans', [], ['t3']);
     });
 
     it('sends the person to the settings without a target, and adds the folder all the same', async () => {
       vi.mocked(getOverview).mockResolvedValue(emptyFixture);
       vi.mocked(getTargets).mockResolvedValue([]);
-      vi.mocked(addFolder).mockResolvedValue(folderItem({ id: 'i9', name: 'Fotos' }));
       renderOverview();
-      await chooseScans();
+      await openDokumente();
       expect(await within(dialog()).findByText(wholeText('Lege zuerst unter Einstellungen ein Ziel an.'))).toBeInTheDocument();
       expect(within(dialog()).getByRole('link', { name: 'Einstellungen' })).toHaveAttribute('href', '/einstellungen');
-      await userEvent.click(within(dialog()).getByRole('button', { name: 'Hinzufügen' }));
+      await tickAdded('Scans');
       expect(addFolder).toHaveBeenCalledWith('/mnt/user/Dokumente/Scans', [], []);
     });
 
-    it('waits for the list of targets before it sends, and says when it cannot be loaded', async () => {
+    it('locks the ticks of the folders until the list of targets is known, and says when it cannot be loaded', async () => {
       const answer = deferred<TargetView[]>();
       vi.mocked(getTargets).mockReturnValue(answer.promise);
       renderOverview();
-      await chooseScans();
-      const submit = within(dialog()).getByRole('button', { name: 'Hinzufügen' });
-      expect(submit).toHaveAttribute('aria-disabled', 'true');
-      await userEvent.click(submit);
-      expect(addFolder).not.toHaveBeenCalled();
+      await openDokumente();
+      const scans = within(dialog()).getByRole('checkbox', { name: 'Scans auswählen' });
+      expect(scans).toBeDisabled();
+      expect(within(dialog()).getByRole('button', { name: 'Diesen Ordner nehmen' })).toBeDisabled();
       answer.reject(new ApiFailure(0, 'network'));
       expect(await within(dialog()).findByText('Der Server antwortet nicht. Läuft der Container?')).toBeInTheDocument();
-      expect(submit).toHaveAttribute('aria-disabled', 'true');
+      expect(scans).toBeDisabled();
+      expect(addFolder).not.toHaveBeenCalled();
     });
   });
 });
@@ -2599,6 +2667,228 @@ describe('Overview, Mehrere auswählen in the folders', () => {
     // The overview is asked for again, and the selection stays for the next step.
     await waitFor(() => expect(vi.mocked(getOverview).mock.calls.length).toBeGreaterThan(1));
     expect(screen.getByText('2 ausgewählt')).toBeInTheDocument();
+  });
+
+  describe('Entfernen …', () => {
+    const removeButton = () => screen.getByRole('button', { name: 'Entfernen …' });
+    const KEEP_TEXT =
+      'Die vorhandenen Backups bleiben im Ziel liegen. Du findest sie danach auf der Seite \u201eWiederherstellen\u201c im Reiter \u201eOrdner\u201c unter \u201eEntfernte Einträge \u2026\u201c und kannst dort Dateien zurückholen oder einzelne Stände löschen.';
+
+    async function pickFolders(...names: string[]): Promise<void> {
+      renderOverview();
+      await screen.findByText('Dokumente');
+      await userEvent.click(screen.getByRole('button', { name: 'Mehrere auswählen' }));
+      for (const name of names) await userEvent.click(screen.getByRole('checkbox', { name: `${name} auswählen` }));
+    }
+
+    it('stands after „Ziele …“, locked while nothing is picked', async () => {
+      await pickFolders();
+      const buttons = within(folderArea().querySelector<HTMLElement>('.bulk-actions')!).getAllByRole('button').map((b) => b.textContent);
+      expect(buttons).toEqual(['Einschalten', 'Ausschalten', 'Ziele \u2026', 'Entfernen \u2026', 'Fertig']);
+      expect(removeButton()).toHaveAttribute('aria-disabled', 'true');
+      await userEvent.click(removeButton());
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('checkbox', { name: 'Fotos auswählen' }));
+      expect(removeButton()).not.toHaveAttribute('aria-disabled');
+    });
+
+    it('asks first, names the folders, keeps their backups, removes one after the other and empties the selection', async () => {
+      vi.mocked(removeItem).mockResolvedValue();
+      await pickFolders('Dokumente', 'Fotos');
+      await userEvent.click(removeButton());
+      const asking = screen.getByRole('dialog', { name: '2 Ordner entfernen?' });
+      expect([...within(asking).getAllByRole('listitem')].map((item) => item.textContent)).toEqual(['Dokumente', 'Fotos']);
+      expect(within(asking).getByText('Die Ordner werden nicht mehr gesichert.')).toBeInTheDocument();
+      expect(within(asking).getByText(KEEP_TEXT)).toBeInTheDocument();
+      expect(
+        within(asking).getByText('Backups löschen geht nur für einen Ordner auf einmal: in seinem Eintrag unter \u201eEntfernen\u201c.'),
+      ).toBeInTheDocument();
+      expect(within(asking).getByRole('button', { name: 'Abbrechen' })).toBeInTheDocument();
+      await userEvent.click(within(asking).getByRole('button', { name: '2 Ordner entfernen' }));
+      expect(vi.mocked(removeItem).mock.calls).toEqual([['i1'], ['i2']]);
+      expect(removeItemWithBackups).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(screen.getByText('0 ausgewählt')).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('2 Ordner entfernt.');
+      expect(screen.queryByText('Dokumente', { selector: '.it-name' })).not.toBeInTheDocument();
+      expect(screen.queryByText('Fotos', { selector: '.it-name' })).not.toBeInTheDocument();
+      expect(screen.getByText('Medien', { selector: '.it-name' })).toBeInTheDocument();
+      await waitFor(() => expect(vi.mocked(getOverview).mock.calls.length).toBeGreaterThan(1));
+    });
+
+    it('says a single folder by its name', async () => {
+      vi.mocked(removeItem).mockResolvedValue();
+      await pickFolders('Medien');
+      await userEvent.click(removeButton());
+      const asking = screen.getByRole('dialog', { name: `${quoted('Medien')} entfernen?` });
+      expect(within(asking).getByText('Der Ordner wird nicht mehr gesichert.')).toBeInTheDocument();
+      await userEvent.click(within(asking).getByRole('button', { name: 'Ordner entfernen' }));
+      expect(removeItem).toHaveBeenCalledWith('i3');
+      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('1 Ordner entfernt.'));
+    });
+
+    it('„Abbrechen“ removes nothing and keeps the selection', async () => {
+      await pickFolders('Dokumente');
+      await userEvent.click(removeButton());
+      await userEvent.click(within(dialog()).getByRole('button', { name: 'Abbrechen' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(removeItem).not.toHaveBeenCalled();
+      expect(screen.getByText('1 ausgewählt')).toBeInTheDocument();
+    });
+
+    it('stops at the folder that fails, says how many are removed and names it; the removed leave the selection', async () => {
+      vi.mocked(removeItem).mockResolvedValueOnce().mockRejectedValueOnce(new ApiFailure(0, 'network'));
+      await pickFolders('Dokumente', 'Fotos', 'Medien');
+      await userEvent.click(removeButton());
+      await userEvent.click(within(dialog()).getByRole('button', { name: '3 Ordner entfernen' }));
+      expect(await within(dialog()).findByRole('alert')).toHaveTextContent(
+        `1 von 3 Ordnern sind entfernt. ${quoted('Fotos')}: Der Server antwortet nicht. Läuft der Container?`,
+      );
+      expect(removeItem).toHaveBeenCalledTimes(2);
+      // Still asked: the rest, which are still picked.
+      expect(screen.getByRole('dialog', { name: '2 Ordner entfernen?' })).toBeInTheDocument();
+      expect(within(dialog()).getByRole('button', { name: '2 Ordner entfernen' })).toBeEnabled();
+      expect(screen.getByText('2 ausgewählt')).toBeInTheDocument();
+      expect(screen.queryByText('Dokumente', { selector: '.it-name' })).not.toBeInTheDocument();
+    });
+  });
+});
+
+describe('Overview, the main folder of subfolder entries', () => {
+  const ago9 = new Date(fixtureNow.getTime() - 9 * 3_600_000).toISOString();
+  /** A pair in the one target, backed up 9 hours ago. */
+  const ok = (partial: Partial<OverviewPair> = {}): OverviewPair =>
+    okPair('Lokale Platte', { targetId: 't1', lastSuccessAt: ago9, ...partial });
+  /** An entry inside a share: named by its last folder, its parent the share. */
+  function inside(id: string, share: string, rest: string, change: Partial<OverviewItem> = {}): OverviewItem {
+    return folderItem({
+      id, name: rest.split('/').at(-1)!, path: `/mnt/user/${share}/${rest}`, parent: { name: share, path: `/mnt/user/${share}`, rest },
+      sizeBytes: 10 * GB, lastBackupAt: ago9, targetIds: ['t1'], pairs: [ok()], ...change,
+    });
+  }
+
+  /** Dokumente is a share; Fotos holds two entries (one failed), Archiv one that is off. */
+  function withSubfolders(change: (items: OverviewItem[]) => void = () => undefined): OverviewData {
+    return withFolders((folders) => {
+      folders.items = [
+        folderItem({ id: 'i1', name: 'Dokumente', sizeBytes: 48 * GB, lastBackupAt: ago9, targetIds: ['t1'], pairs: [ok()] }),
+        inside('f23', 'Fotos', '2023'),
+        inside('f24', 'Fotos', 'Reisen/2024', { sizeBytes: 5 * GB, pairs: [ok({ state: 'failed' })] }),
+        inside('a1', 'Archiv', 'Steuer', { enabled: false, sizeBytes: null, lastBackupAt: null, pairs: [] }),
+      ];
+      change(folders.items);
+    });
+  }
+
+  it('shows the entries inside a share under one row of the share, in the group of their worst state', async () => {
+    vi.mocked(getOverview).mockResolvedValue(withSubfolders());
+    renderOverview();
+    await screen.findByText('Dokumente');
+    expect(namesIn('Bitte ansehen')).toEqual(['Fotos']);
+    expect(namesIn('In Ordnung')).toEqual(['Dokumente']);
+    expect(namesIn('Ausgeschaltet')).toEqual(['Archiv']);
+    // The group counts the entries in it.
+    expect(countOf('Bitte ansehen')).toBe('2');
+    expect(countOf('Ausgeschaltet')).toBe('1');
+    expect(within(headOf('Fotos')).getByText('nur 2 Unterordner')).toBeInTheDocument();
+    expect(within(headOf('Archiv')).getByText('nur 1 Unterordner')).toBeInTheDocument();
+    // The worst state of its entries, and their size together.
+    expect(headOf('Fotos').querySelector('.it-say')!.textContent).toBe('Lokale Platte fehlgeschlagen');
+    expect(headOf('Fotos').querySelector('.it-size')!.textContent).toContain(formatBytes(15 * GB));
+    // A share that is an entry stays a row as before.
+    expect(headOf('Dokumente').textContent).not.toContain('nur ');
+    // Closed: the entries inside are not shown; the area still counts entries.
+    expect(screen.queryByText('2023', { selector: '.it-name' })).not.toBeInTheDocument();
+    expect(within(groupToggle('folders')).getByText(/von 4 gesichert/)).toBeInTheDocument();
+  });
+
+  it('opens the row of the share: its entries are rows of their own, named by the path below it, each with its switch and its opened part', async () => {
+    vi.mocked(getOverview).mockResolvedValue(withSubfolders());
+    renderOverview();
+    await screen.findByText('Dokumente');
+    const open = screen.getByRole('button', { name: 'Fotos' });
+    expect(open).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(open);
+    expect(open).toHaveAttribute('aria-expanded', 'true');
+    const main = rowOf('Fotos');
+    expect(rowOf('2023').parentElement!.closest('li.it')).toBe(main);
+    expect(rowOf('Reisen/2024').parentElement!.closest('li.it')).toBe(main);
+    expect(within(main).getByRole('list', { name: `Unterordner von ${quoted('Fotos')}` })).toBeInTheDocument();
+    expect(within(headOf('2023')).getByRole('switch', { name: '2023 sichern' })).toBeChecked();
+    expect(headOf('Reisen/2024').querySelector('.it-say')!.textContent).toBe('Lokale Platte fehlgeschlagen');
+    const details = await openItem('2023');
+    expect(within(details).getByText(`Unterordner von ${quoted('2023')}`)).toBeInTheDocument();
+  });
+
+  it('the switch of the share is on while one entry in it is on, and switches all of them through the bulk call', async () => {
+    vi.mocked(getOverview).mockResolvedValue(withSubfolders());
+    vi.mocked(bulkEntries).mockResolvedValue({ changed: 2, unchanged: 0, skipped: [], working: false });
+    renderOverview();
+    await screen.findByText('Dokumente');
+    const fotos = within(headOf('Fotos')).getByRole('switch', { name: 'Fotos sichern' });
+    expect(fotos).toBeChecked();
+    expect(within(headOf('Archiv')).getByRole('switch', { name: 'Archiv sichern' })).not.toBeChecked();
+    await userEvent.click(fotos);
+    expect(bulkEntries).toHaveBeenCalledWith({
+      changes: [
+        { entry: { kind: 'folders', id: 'f24' }, enabled: false },
+        { entry: { kind: 'folders', id: 'f23' }, enabled: false },
+      ],
+    });
+    await waitFor(() => expect(vi.mocked(getOverview).mock.calls.length).toBeGreaterThan(1));
+  });
+
+  it('asks the one question of the server before it switches them on, and changes nothing on „Abbrechen“', async () => {
+    vi.mocked(getOverview).mockResolvedValue(withSubfolders());
+    const failure = new ApiFailure(409, 'bulk_confirm');
+    failure.plan = {
+      fingerprint: 'a'.repeat(64), holds: [], shutdowns: [], firstUploads: [], folderUploads: [], dropped: [], firstCopies: [], skipped: [],
+      changed: 1, unchanged: 0,
+    };
+    vi.mocked(bulkEntries).mockRejectedValueOnce(failure);
+    renderOverview();
+    await screen.findByText('Dokumente');
+    await userEvent.click(within(headOf('Archiv')).getByRole('switch', { name: 'Archiv sichern' }));
+    expect(bulkEntries).toHaveBeenCalledWith({ changes: [{ entry: { kind: 'folders', id: 'a1' }, enabled: true }] });
+    const asking = await screen.findByRole('dialog', { name: '1 Ordner einschalten' });
+    await userEvent.click(within(asking).getByRole('button', { name: 'Abbrechen' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(bulkEntries).toHaveBeenCalledTimes(1);
+    expect(within(headOf('Archiv')).getByRole('switch', { name: 'Archiv sichern' })).not.toBeChecked();
+  });
+
+  it('says beside the switch of the share why it could not be switched', async () => {
+    vi.mocked(getOverview).mockResolvedValue(withSubfolders());
+    vi.mocked(bulkEntries).mockRejectedValue(new ApiFailure(0, 'network'));
+    renderOverview();
+    await screen.findByText('Dokumente');
+    await userEvent.click(within(headOf('Fotos')).getByRole('switch', { name: 'Fotos sichern' }));
+    expect(await within(rowOf('Fotos')).findByRole('alert')).toHaveTextContent('Der Server antwortet nicht. Läuft der Container?');
+    expect(within(headOf('Fotos')).getByRole('switch', { name: 'Fotos sichern' })).toBeChecked();
+  });
+
+  it('in „Mehrere auswählen“ the row of the share ticks all its entries, mixed while only some are picked', async () => {
+    vi.mocked(getOverview).mockResolvedValue(withSubfolders());
+    renderOverview();
+    await screen.findByText('Dokumente');
+    await userEvent.click(screen.getByRole('button', { name: 'Mehrere auswählen' }));
+    const fotos = within(headOf('Fotos')).getByRole('checkbox', { name: 'Fotos auswählen' });
+    expect(fotos).not.toBeChecked();
+    await userEvent.click(screen.getByRole('button', { name: 'Fotos' }));
+    await userEvent.click(within(headOf('2023')).getByRole('checkbox', { name: '2023 auswählen' }));
+    expect(fotos).toBePartiallyChecked();
+    expect(screen.getByText('1 ausgewählt')).toBeInTheDocument();
+    await userEvent.click(fotos);
+    expect(fotos).toBeChecked();
+    expect(within(headOf('Reisen/2024')).getByRole('checkbox', { name: 'Reisen/2024 auswählen' })).toBeChecked();
+    expect(screen.getByText('2 ausgewählt')).toBeInTheDocument();
+    await userEvent.click(fotos);
+    expect(fotos).not.toBeChecked();
+    expect(screen.getByText('0 ausgewählt')).toBeInTheDocument();
+    // „Alle auswählen“ picks every entry.
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Alle auswählen' }));
+    expect(screen.getByText('4 ausgewählt')).toBeInTheDocument();
+    expect(within(headOf('Archiv')).getByRole('checkbox', { name: 'Archiv auswählen' })).toBeChecked();
   });
 });
 

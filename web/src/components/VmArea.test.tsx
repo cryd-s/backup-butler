@@ -270,3 +270,66 @@ describe('VmHints', () => {
     expect(onChanged).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('hidden VMs', () => {
+  const off = (name: string, vm: Partial<import('@api').VmFacts> = {}) =>
+    vmItem({ name, enabled: false, pairs: [], vm: { state: 'off', ...vm } });
+  const ids = () => screen.getAllByRole('listitem').filter((item) => item.classList.contains('it')).map((item) => item.textContent ?? '');
+
+  it('leaves a hidden VM out of the list and the count, and says how many there are', () => {
+    renderArea(vmArea({ items: [vmItem({ name: 'A' }), off('B'), off('C', { hidden: true })] }));
+    expect(screen.getByText(t.vms.head(1, 2))).toBeInTheDocument();
+    expect(ids().map((text) => text.slice(0, 1))).toEqual(['A', 'B']);
+    expect(screen.getByText('1 ausgeblendet')).toBeInTheDocument();
+  });
+
+  it('„anzeigen“ unfolds „Ausgeblendet“; „Einblenden“ and „Alle einblenden“ send hidden false by the UUID', async () => {
+    vi.mocked(patchVm).mockResolvedValue(vmItem({ name: 'C' }));
+    const c = off('C', { hidden: true });
+    const d = off('D', { hidden: true });
+    renderArea(vmArea({ items: [vmItem({ name: 'A' }), c, d] }));
+    await userEvent.click(screen.getByRole('button', { name: 'anzeigen' }));
+    expect(screen.getByRole('heading', { level: 3, name: 'Ausgeblendet' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'C einblenden' }));
+    await waitFor(() => expect(patchVm).toHaveBeenCalledWith(c.vm!.uuid, { hidden: false }));
+    await userEvent.click(screen.getByRole('button', { name: 'Alle einblenden' }));
+    await waitFor(() => expect(patchVm).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    await userEvent.click(screen.getByRole('button', { name: 'verbergen' }));
+    expect(screen.queryByRole('heading', { level: 3, name: 'Ausgeblendet' })).not.toBeInTheDocument();
+  });
+
+  it('with every VM hidden the list is a sentence and the line', () => {
+    renderArea(vmArea({ items: [off('C', { hidden: true })] }));
+    expect(screen.getByText('Alle VMs sind ausgeblendet.')).toBeInTheDocument();
+    expect(screen.getByText('1 ausgeblendet')).toBeInTheDocument();
+  });
+
+  it('„Ausgeschaltete ausblenden“ hides the VMs that are off and kept by Unraid, no other', async () => {
+    vi.mocked(patchVm).mockResolvedValue(vmItem({ name: 'x' }));
+    const b = off('B');
+    const e = off('E');
+    renderArea(
+      vmArea({
+        items: [vmItem({ name: 'A' }), b, e, off('Gone', { state: 'gone' }), off('Flüchtig', { persistent: false }), off('H', { hidden: true })],
+      }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Ausgeschaltete ausblenden' }));
+    await waitFor(() => expect(patchVm).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(patchVm).mock.calls.map(([uuid]) => uuid).sort()).toEqual([b.vm!.uuid, e.vm!.uuid].sort());
+    for (const [, patch] of vi.mocked(patchVm).mock.calls) expect(patch).toEqual({ hidden: true });
+    expect(await screen.findByText('2 VMs ausgeblendet.')).toBeInTheDocument();
+  });
+
+  it('in „Mehrere auswählen“, „Ausblenden“ hides the switched-off ones and says the others stay', async () => {
+    vi.mocked(patchVm).mockResolvedValue(vmItem({ name: 'x' }));
+    const b = off('B');
+    renderArea(vmArea({ items: [vmItem({ name: 'A' }), b] }));
+    await userEvent.click(screen.getByRole('button', { name: t.bulk.select }));
+    await userEvent.click(screen.getByRole('checkbox', { name: t.bulk.selectAll }));
+    await userEvent.click(screen.getByRole('button', { name: 'Ausblenden' }));
+    await waitFor(() => expect(patchVm).toHaveBeenCalledTimes(1));
+    expect(patchVm).toHaveBeenCalledWith(b.vm!.uuid, { hidden: true });
+    expect(await screen.findByText('1 VM ausgeblendet. Einer ist eingeschaltet und bleibt sichtbar.')).toBeInTheDocument();
+  });
+});

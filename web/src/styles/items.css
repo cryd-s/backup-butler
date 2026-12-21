@@ -239,6 +239,24 @@
   border-color: var(--warn);
 }
 
+/* A bubble with a button (Hint.tsx) can be entered: the pointer moves into it, the button takes the click. */
+.hint-words-live {
+  pointer-events: auto;
+}
+
+.hint-line > p {
+  margin: 0;
+}
+
+.hint-words > p + .hint-line,
+.hint-words > .hint-line + * {
+  margin-top: var(--s6);
+}
+
+.hint-action {
+  margin-top: var(--s6);
+}
+
 .hint-words > p {
   margin: 0;
 }

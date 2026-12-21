@@ -303,7 +303,8 @@ describe('show', () => {
     expect(only(['entries'])).toEqual(['entries']);
     expect(only(['destinations'])).toEqual(['destinations']);
     expect(only(['status', 'entries', 'destinations'])).toEqual(['status', 'entries', 'destinations']);
-    expect(all(mount({}), 'section').map((s) => s.dataset.section)).toEqual(['status', 'entries', 'destinations']);
+    // The history of the last runs came with integration 0.2.0; it stands last.
+    expect(all(mount({}), 'section').map((s) => s.dataset.section)).toEqual(['status', 'entries', 'destinations', 'history']);
   });
 
   it('shows the title as heading only when given', () => {
@@ -353,7 +354,7 @@ describe('config and editor', () => {
 
   it('offers a form for the visual editor with every option and labels', () => {
     const form = Cls.getConfigForm();
-    expect((form.schema as { name: string }[]).map((s) => s.name)).toEqual(['entity', 'title', 'show', 'entries', 'show_off']);
+    expect((form.schema as { name: string }[]).map((s) => s.name)).toEqual(['entity', 'title', 'show', 'entries', 'show_off', 'history']);
     expect(form.computeLabel({ name: 'show_off' })).toBeTypeOf('string');
   });
 

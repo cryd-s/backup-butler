@@ -392,3 +392,147 @@
   align-items: center;
   gap: var(--s4) var(--s14);
 }
+
+/* ---- Several containers at once (ContainersRestoreDialog): one row per container, set apart by hairlines ---- */
+.crd-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A hairline only between two containers: the window has its own line under the title and above the buttons. */
+.crd-row {
+  padding: var(--s10) 0;
+}
+
+.crd-row:first-child {
+  padding-top: 0;
+}
+
+.crd-row + .crd-row {
+  border-top: 1px solid var(--line);
+}
+
+/* The name on the left, the state it is taken from on the right; on a narrow screen the state drops below. */
+.crd-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s6) var(--s14);
+}
+
+.crd-name {
+  min-width: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.crd-state {
+  flex: 0 1 280px;
+  width: auto;
+}
+
+.crd-say {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s6);
+  margin: var(--s4) 0 0;
+  color: var(--muted);
+}
+
+/* A container that is left out says so in the colour of the text, with the warning shape in front. */
+.crd-skip {
+  color: var(--text);
+}
+
+.crd-sign {
+  flex-shrink: 0;
+  margin-top: 0.2em;
+  font-size: 16px;
+}
+
+/* ---- The tab „Docker“ of „Wiederherstellen“ (ContainerRestoreList): one row per container, hairlines as in the window ---- */
+.crl-list {
+  margin: var(--s6) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The box with the name takes the room; the target and „Dateien …“ stand at the right and drop below on a narrow screen. */
+.crl-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s6) var(--s14);
+  padding: var(--s8) 0;
+  border-top: 1px solid var(--line);
+}
+
+.crl-row:last-child {
+  border-bottom: 1px solid var(--line);
+}
+
+.crl-pick {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.crl-name {
+  overflow-wrap: anywhere;
+}
+
+.crl-target {
+  color: var(--muted);
+  font-size: var(--fs-small);
+}
+
+.crl-from {
+  flex: 0 1 200px;
+  width: auto;
+}
+
+.crl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8) var(--s12);
+  margin-top: var(--s14);
+}
+
+/* ---- The tabs of „Wiederherstellen“ (Ordner | Docker | VMs): words on a hairline, the shown one underlined in the accent ---- */
+.rs-tabs {
+  display: flex;
+  gap: var(--s4);
+  margin: 0 0 var(--s14);
+  border-bottom: 1px solid var(--line);
+}
+
+.rs-tab {
+  margin: 0 0 -1px;
+  padding: var(--s8) var(--s14);
+  color: var(--muted);
+  font-family: inherit;
+  font-size: var(--fs-name);
+  font-weight: 700;
+  line-height: var(--lh-name);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.rs-tab:hover {
+  color: var(--text);
+}
+
+.rs-tab[aria-selected='true'] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+/* „Zurück zu allen Containern“ above the files of one container. */
+.rs-back {
+  margin: 0 0 var(--s12);
+}

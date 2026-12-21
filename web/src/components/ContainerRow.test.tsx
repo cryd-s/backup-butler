@@ -124,6 +124,37 @@ describe('ContainerRow', () => {
     expect(document.querySelector('.hint-words')).toBeNull();
   });
 
+  it('the warning for no ticked path offers „Ist in Ordnung“, which sends noPathsOk and closes the words', async () => {
+    vi.mocked(patchContainer).mockResolvedValue(containerItem('Plex', {}, { paths: [], noPathsOk: true }));
+    renderRow(containerItem('Plex', {}, { paths: [] }));
+    const warn = document.querySelector<HTMLElement>('.it-hints [data-hint="warn"]')!;
+    act(() => warn.focus());
+    await userEvent.tab();
+    expect(screen.getByRole('button', { name: 'Ist in Ordnung' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    expect(patchContainer).toHaveBeenCalledWith('Plex', { noPathsOk: true });
+    expect(document.querySelector('.hint-words')).toBeNull();
+  });
+
+  it('a confirmed container shows only the „i“ with the confirmed words and „Wieder warnen“, which sends noPathsOk false', async () => {
+    vi.mocked(patchContainer).mockResolvedValue(containerItem('Plex', {}, { paths: [] }));
+    renderRow(containerItem('Plex', {}, { paths: [], noPathsOk: true }));
+    expect(document.querySelector('.it-hints [data-hint="warn"]')).toBeNull();
+    const info = document.querySelector<HTMLElement>('.it-hints [data-hint="info"]')!;
+    expect(info).toHaveTextContent('Kein Pfad angehakt, von dir bestätigt: Gesichert werden nur Vorlage und Beschreibung, ohne Anhalten.');
+    await userEvent.hover(info);
+    await userEvent.click(screen.getByRole('button', { name: 'Wieder warnen' }));
+    expect(patchContainer).toHaveBeenCalledWith('Plex', { noPathsOk: false });
+  });
+
+  it('shows what the server said when the confirmation fails', async () => {
+    vi.mocked(patchContainer).mockRejectedValue(new ApiFailure(0, 'network'));
+    renderRow(containerItem('Plex', {}, { paths: [] }));
+    await userEvent.hover(document.querySelector<HTMLElement>('.it-hints [data-hint="warn"]')!);
+    await userEvent.click(screen.getByRole('button', { name: 'Ist in Ordnung' }));
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+
   it('is an entry: name, state in words, last backup and size in its head', () => {
     renderRow(containerItem('Plex', { pairs: [okPair('Lokale Platte', { state: 'failed' })] }));
     const entry = screen.getByRole('listitem');

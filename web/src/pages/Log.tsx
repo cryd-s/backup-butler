@@ -87,7 +87,8 @@ function resultOf(run: RunSummary): { word: string; tone: string; shape: StateKi
 
 /**
  * Who started the run and what it was for: a run of a target by its schedule "Zeitplan · Storage Box", of one folder by
- * hand "Von Hand · Fotos", of everything by hand "Von Hand · alles"; the continuing of first uploads by its own name.
+ * hand "Von Hand · Fotos", of everything by hand "Von Hand · alles", of one kind alone "Von Hand · Docker" („Nur
+ * Docker" beside „Jetzt sichern"); the continuing of first uploads by its own name.
  * Without the name of the target or of the folder (it is gone), or for other scopes, only who started it.
  */
 function titleOf(run: RunSummary): string {
@@ -98,6 +99,10 @@ function titleOf(run: RunSummary): string {
     return texts.runTitle(who, run.scopeName);
   }
   if (run.scope.kind === 'all' && run.trigger === 'manual') return texts.runTitle(who, texts.everything);
+  // A kind only a newer server knows has no word here.
+  if (run.scope.kind === 'area' && Object.hasOwn(t.overview.areas, run.scope.area)) {
+    return texts.runTitle(who, t.overview.areas[run.scope.area]);
+  }
   return who;
 }
 

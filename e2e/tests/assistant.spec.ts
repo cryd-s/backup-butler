@@ -87,10 +87,11 @@ test('assistant: two targets, a folder into both, a schedule of its own for one 
   await folderPart.getByRole('button', { name: 'Ordner hinzufügen' }).click();
   const folders = page.getByRole('dialog', { name: 'Ordner hinzufügen' });
   await folders.getByRole('checkbox', { name: 'Dokumente auswählen' }).check();
-  await expect(folders.getByRole('heading', { name: '1 Ordner ausgewählt' })).toBeVisible();
+  // The tick adds it at once; „Fertig" only closes.
+  await expect(folders.getByRole('heading', { name: '1 Ordner hinzugefügt' })).toBeVisible();
   // The targets stand in the step: the dialog does not ask for them.
   await expect(folders.getByText('Sichern in', { exact: true })).toHaveCount(0);
-  await folders.getByRole('button', { name: 'Hinzufügen', exact: true }).click();
+  await folders.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(folders).toHaveCount(0);
   await expect(folderPart.getByRole('checkbox', { name: /^Dokumente/ })).toBeChecked();
   await shots(page, 'assistent-schritt-4');

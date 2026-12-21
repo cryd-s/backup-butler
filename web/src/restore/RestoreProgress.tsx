@@ -38,6 +38,14 @@ const WHOLE_TOLD: readonly RunStep['code'][] = [
   'vm_state_unknown', 'libvirt_unreachable',
 ];
 
+/**
+ * The steps of a run that only puts the Unraid template of a container back („Nur Docker“, 21.12.2026): each says what
+ * became of the template, and where the container is gone from Docker, what to do in Unraid.
+ */
+const TEMPLATE_ALONE: readonly RunStep['code'][] = [
+  'template_written', 'template_kept', 'template_write_failed', 'template_not_mounted', 'template_not_in_state', 'template_install_next',
+];
+
 /** What the page tells of a whole VM: WHOLE_TOLD, and a first replace that failed with nothing changed (B11, phase swap). */
 function toldOfVm(one: RunStep): boolean {
   return WHOLE_TOLD.includes(one.code) || (one.code === 'whole_restore_failed' && one.data.phase === 'swap');
@@ -139,6 +147,12 @@ export function outcomeOf(run: RunDetail, host: RestoreHost = APP_HOST): string[
     const besides = steps.filter((one) => WHOLE_TOLD.includes(one.code)).map((one) => formatStep(one, 'restore'));
     return [formatStep(wholeDone, 'restore'), ...besides];
   }
+  // „Nur Docker“ writes no restore_* step and no step of a whole restore (one that wrote its template has
+  // whole_restore_done, above; one ended before that has set its data aside): its own steps are the result, in their order.
+  const templateAlone = steps.some((one) => one.code.startsWith('whole_restore_'))
+    ? []
+    : steps.filter((one) => TEMPLATE_ALONE.includes(one.code)).map((one) => formatStep(one, 'restore'));
+  if (templateAlone.length > 0) return templateAlone;
   // A whole VM (Etappe 5) writes no restore_* step either. Back (vm_restored): that, with what the owner must know besides
   // (created anew, the start failed); not back: the general sentence of an error or a restart, then the steps that name
   // the VM and what became of it (unchanged, off with files back and not yet back, no TPM state).

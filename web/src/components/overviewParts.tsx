@@ -324,16 +324,18 @@ export interface AreaCount {
 
 /**
  * The count of a group (one function for the head of the group and the map, T4.4): the containers Docker has, without
- * „diese App"; the VMs Unraid keeps, without those gone; else (the folders, the examples of the demo) every entry.
+ * „diese App"; the VMs Unraid keeps, without those gone; neither counts one the owner hid; else (the folders, the examples of the demo) every entry.
  */
 export function areaCount(area: OverviewArea): AreaCount {
   let counted: OverviewItem[];
   let backedUp: number;
   if (area.kind === 'docker' && area.docker !== undefined) {
-    counted = area.items.filter((item) => item.container !== undefined && item.container.state !== 'gone' && !item.container.own);
+    counted = area.items.filter(
+      (item) => item.container !== undefined && item.container.state !== 'gone' && !item.container.own && !item.container.hidden,
+    );
     backedUp = counted.filter(isCopyBackedUp).length;
   } else if (area.kind === 'vms' && area.vms !== undefined) {
-    counted = area.items.filter((item) => item.vm !== undefined && item.vm.state !== 'gone' && item.vm.persistent);
+    counted = area.items.filter((item) => item.vm !== undefined && item.vm.state !== 'gone' && item.vm.persistent && !item.vm.hidden);
     backedUp = counted.filter(isCopyBackedUp).length;
   } else {
     counted = area.items;

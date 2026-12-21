@@ -4,6 +4,7 @@ import { SHUTDOWN_WAIT_DEFAULT_S, SHUTDOWN_WAIT_MAX_S, SHUTDOWN_WAIT_MIN_S } fro
 import { UUID_PATTERN } from '../vm/types.ts';
 import type { AreaStore } from './areas.ts';
 import type { ItemStore, Item } from './items.ts';
+import { readHidden, setHidden, unhide } from './hidden-entries.ts';
 import type { SettingsStore } from './settings.ts';
 
 /** The settings key of the UUIDs the owner has seen (a JSON list, lower case). */
@@ -157,6 +158,21 @@ export class VmStore {
       }
     }
     this.settingsStore.set(SEEN_KEY, JSON.stringify(seen));
+  }
+
+  /** The UUIDs the owner hid from the list (switched-off VMs), by UUID: a VM without a row can be hidden. */
+  hiddenUuids(): string[] {
+    return readHidden(this.settingsStore, 'vms');
+  }
+
+  /** Hides or shows one VM; UUIDs that are not in `known` any more are dropped. */
+  setHidden(uuid: string, hidden: boolean, known: Iterable<string>): void {
+    setHidden(this.settingsStore, 'vms', uuidOf(uuid), hidden, known);
+  }
+
+  /** Takes VMs out of the hidden list (switching on does that); no write when none of them is in it. */
+  unhide(uuids: Iterable<string>): void {
+    unhide(this.settingsStore, 'vms', [...uuids].map(uuidOf));
   }
 
   introShown(): boolean {

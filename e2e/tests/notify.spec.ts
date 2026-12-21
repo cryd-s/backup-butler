@@ -164,8 +164,10 @@ async function addFolder(name: string): Promise<void> {
   await folders().getByRole('button', { name: 'Ordner hinzufügen' }).click();
   const adding = page.getByRole('dialog', { name: 'Ordner hinzufügen' });
   await adding.getByRole('button', { name, exact: true }).click();
+  // „Diesen Ordner nehmen" adds it at once; „Fertig" only closes.
   await adding.getByRole('button', { name: 'Diesen Ordner nehmen' }).click();
-  await adding.getByRole('button', { name: 'Hinzufügen' }).click();
+  await expect(adding.getByRole('heading', { name: '1 Ordner hinzugefügt' })).toBeVisible({ timeout: 30_000 });
+  await adding.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(adding).toHaveCount(0, { timeout: 30_000 });
 }
 

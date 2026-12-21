@@ -68,6 +68,8 @@ const SEARCH_MIN = 3;
 const SEARCH_MAX = 200;
 /** The value of „Entfernte Einträge …" in „Was"; no id of a folder can be it. */
 const FORMER = '/former';
+/** For `startWith`: the removed entries, in place of an entry of the app. */
+export const FORMER_ENTRIES = FORMER;
 /** No read of the restore is repeated when the window regains focus: each one is a read at the target's gate. */
 const READ_ONCE = { retry: false, refetchOnWindowFocus: false } as const;
 
@@ -128,6 +130,9 @@ function Problem(props: { error: unknown; target: string | null; onRetry(): void
     </div>
   );
 }
+
+/** The same box for a list beside this view (the containers of the tab „Docker“). */
+export const ReadProblem = Problem;
 
 /** A labelled choice; `placeholder`: an empty first option, shown while nothing listed is chosen. */
 function Choice(props: { label: string; value: string; onChange(value: string): void; placeholder?: boolean; children: ReactNode }) {
@@ -213,13 +218,20 @@ export function RestoreView(props: {
    * reload, with the name of the target it belongs to; the folder's name comes from the run. App: none.
    */
   lastRun?: { runId: string; targetName: string } | null;
+  /**
+   * App, since 21.12.2026: folders, containers and VMs stand on a tab each, and the view offers only the entries of
+   * that kind, among the removed ones too; a container or a VM is then called by its plain name. 3b: nothing (one list).
+   */
+  only?: 'folders' | 'docker' | 'vms';
+  /** App: the entry chosen when the view opens (an itemId, or FORMER_ENTRIES); after that the owner's choice counts. */
+  startWith?: string;
 }): React.JSX.Element {
   const host = useRestoreHost();
   const texts = host.texts;
   const client = useQueryClient();
   const barId = useId();
   const live = useLiveRun();
-  const [what, setWhat] = useState<string | null>(null);
+  const [what, setWhat] = useState<string | null>(props.startWith ?? null);
   const [formerTarget, setFormerTarget] = useState('');
   const [formerItem, setFormerItem] = useState<string | null>(null);
   const [from, setFrom] = useState<string | null>(null);
@@ -230,11 +242,16 @@ export function RestoreView(props: {
   const [newFolder, setNewFolder] = useState<PickContext | null>(null);
 
   const folders = useQuery({ queryKey: ['restore', 'folders'], queryFn: getRestoreFolders, ...READ_ONCE });
+  const { only } = props;
+  /** Of the kind this view is for (`only`); without it, every entry. */
+  const ofKind = (one: { container?: true; vm?: true }): boolean =>
+    only === undefined || (only === 'vms' ? one.vm === true : only === 'docker' ? one.container === true : one.container !== true && one.vm !== true);
   // The containers come after the folders, the VMs after the containers (each group in the order the server sent).
-  const folderList = [...(folders.data ?? [])].sort((a, b) => kindRank(a) - kindRank(b));
-  /** A container or a VM by its name and kind; a folder by its name. */
+  const folderList = (folders.data ?? []).filter(ofKind).sort((a, b) => kindRank(a) - kindRank(b));
+  /** A container or a VM by its name and kind; a folder by its name. On a tab of its own the kind is said already. */
   const optionName = (one: { name: string; container?: true; vm?: true }): string =>
-    one.vm === true ? t.restore.vm.label(one.name) : one.container === true ? t.docker.row.nameWithKind(one.name) : one.name;
+    only !== undefined ? one.name
+      : one.vm === true ? t.restore.vm.label(one.name) : one.container === true ? t.docker.row.nameWithKind(one.name) : one.name;
   // Nothing is chosen before the list is there; then the owner's choice while it is listed, else the first folder.
   const chosenWhat = folders.data === undefined
     ? null
@@ -252,9 +269,11 @@ export function RestoreView(props: {
     ...READ_ONCE,
     enabled: formerTargetView !== undefined,
   });
+  /** The removed entries of the target named, of this view's kind; undefined until they are read. */
+  const formerEntries = formerList.data?.filter(ofKind);
   const formerFolder = formerTargetView === undefined
     ? undefined
-    : formerList.data?.find((one) => one.itemId === formerItem) ?? formerList.data?.[0];
+    : formerEntries?.find((one) => one.itemId === formerItem) ?? formerEntries?.[0];
 
   // The folder and the target whose states are shown.
   let target: { id: string; name: string; kind: TargetKind } | undefined;
@@ -476,10 +495,10 @@ export function RestoreView(props: {
       </Choice>,
     );
   }
-  if (former && formerTargetView !== undefined && formerList.data !== undefined && formerFolder !== undefined) {
+  if (former && formerTargetView !== undefined && formerEntries !== undefined && formerFolder !== undefined) {
     choices.push(
       <Choice key="former-folder" label={texts.formerEntry} value={formerFolder.itemId} onChange={setFormerItem}>
-        {formerList.data.map((one) => (
+        {formerEntries.map((one) => (
           <option key={one.itemId} value={one.itemId}>
             {/* A removed container or VM by its name and kind: its first saved path says less than the name. */}
             {one.container === true || one.vm === true ? optionName(one) : texts.formerOption(one.name, one.path)}
@@ -535,7 +554,7 @@ export function RestoreView(props: {
       below = formerList.isError
         ? <Problem error={formerList.error} target={formerTargetView.name} onRetry={() => void formerList.refetch()} />
         : <p className="rs-note" role="status">{loadingText(formerTargetView.name, formerTargetView.kind)}</p>;
-    } else if (formerTargetView !== undefined && formerList.data?.length === 0) {
+    } else if (formerTargetView !== undefined && formerEntries?.length === 0) {
       below = <p className="rs-note">{texts.noFormer}</p>;
     }
   }

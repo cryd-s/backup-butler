@@ -322,6 +322,16 @@ describe('the subfolders of an entry', () => {
 });
 
 describe('the folders in the overview', () => {
+  it('names the share of a folder inside one in the answers of adding and changing, as the overview does', async () => {
+    const steuer = path.join(docs, 'Steuer');
+    const res = await post(app, '/api/items/folders', { path: steuer, excluded: [] }, cookie);
+    expect(res.statusCode).toBe(201);
+    expect(res.json().parent).toEqual({ name: 'Dokumente', path: docs, rest: 'Steuer' });
+    const changed = await patch(app, `/api/items/${res.json().id}`, { enabled: false }, cookie);
+    expect(changed.json().parent).toEqual({ name: 'Dokumente', path: docs, rest: 'Steuer' });
+    expect((await overview()).areas[0]!.items).toEqual([changed.json()]);
+  });
+
   it('includes a subfolder that appears later', async () => {
     await add(docs, ['Downloads']);
     fs.mkdirSync(path.join(docs, 'Neu'));

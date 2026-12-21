@@ -5,6 +5,8 @@ import { DOCKER_LIMITS, FOLDER_WAIT_MS, limitSignal, STOP_WAIT_DEFAULT_S, type D
 import type { ContainerStore, SetAsideRow } from '../store/containers.ts';
 import type { Item, ItemStore } from '../store/items.ts';
 import type { SettingsStore } from '../store/settings.ts';
+import { readHidden } from '../store/hidden-entries.ts';
+import { readNoPathsOk } from './no-paths-ok.ts';
 import type { DockerEngine } from './engine.ts';
 import { componentOf, stopOrder } from './groups.ts';
 import { classifyMount, classifyWithoutDisk, isTicked, uniqueMounts } from './paths.ts';
@@ -243,7 +245,17 @@ export class DockerCatalog {
       setAside: item === null ? [] : this.viewsOf(this.containers.setAsideOf(item.id)),
       startFailedAt: settings?.startFailedAt ?? null,
       image: entry?.summary.image ?? '',
+      noPathsOk: item !== null && this.settingsStore !== undefined && readNoPathsOk(this.settingsStore).includes(item.id),
+      hidden: this.hiddenFact(entry, item),
     };
+  }
+
+  /** Hidden by the owner (by name) and switched off; a switched-on container is never hidden, whatever the list says. */
+  private hiddenFact(entry: CatalogEntry | null, item: Item | null): boolean {
+    const name = entry?.summary.name ?? item?.ref;
+    if (name === undefined || this.settingsStore === undefined) return false;
+    const on = item?.enabled === true && entry?.own !== true;
+    return !on && readHidden(this.settingsStore, 'docker').includes(name);
   }
 
   /** Reads only memory and the database: the suggestions from the cache (a refresh it starts is never waited for). */

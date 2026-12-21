@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
+import { containerItem } from '../test/docker-fixture.ts';
 import { demoFixture, folderItem, reasonOf } from '../test/overview-fixture.ts';
 import { FlowMap, flowGeometry, linkState, runningLink } from './FlowMap.tsx';
 import { Section } from './Section.tsx';
@@ -377,5 +378,21 @@ describe('FlowMap', () => {
     } finally {
       window.removeEventListener('ub:open-section', listen);
     }
+  });
+});
+
+describe('FlowMap and hidden entries', () => {
+  it('says the count of Docker and of the VMs without what the owner hid', () => {
+    const container = (name: string, hidden: boolean, enabled: boolean) =>
+      containerItem(name, { enabled, pairs: enabled ? [pair('a')] : [], targetIds: enabled ? ['a'] : [] }, { hidden });
+    const dockerHere: OverviewArea = {
+      kind: 'docker', targets: [], sameTargets: true, defaultTargetIds: [],
+      items: [container('Nextcloud', false, true), container('Plex', false, false), container('Paperless', true, false)],
+      docker: { access: 'ok', apiVersion: '1.47', templates: 'ok', intro: false, newNames: [], suggestions: 0, setAside: [] },
+    };
+    const view = show({ ...overviewOf([LOCAL], {}), areas: [area('folders', []), dockerHere, area('vms', [])] });
+    const nodes = [...mapOf(view.container).querySelectorAll<HTMLElement>('.ov-node-kind')];
+    // Two entries count (one hidden), one of them is backed up.
+    expect(nodes[1]!.querySelector('.ov-node-line')).toHaveTextContent('1 von 2 gesichert');
   });
 });

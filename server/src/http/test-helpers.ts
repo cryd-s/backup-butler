@@ -397,6 +397,7 @@ export function makeApp(options: TestAppOptions = {}): TestApp {
         engine: fakeDocker, containers, items: given.items, dataRoot: given.dataRoot, templatesDir: path.join(dir, 'templates-user'),
         // The data folder of the app and the places of the targets on disk are marked, as main.ts marks them.
         marked: () => [configDir, ...given.targets.list().flatMap((target) => (target.location === null ? [] : [target.location]))],
+        settings: given.settings,
       }),
     };
   }

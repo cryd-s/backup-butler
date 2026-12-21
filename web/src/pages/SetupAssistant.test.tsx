@@ -315,11 +315,14 @@ describe('the assistant, step 4 „Was wird wohin gesichert?"', () => {
     await userEvent.click(saveIn('Ordner sichern in', 'Storage Box'));
     await press('Ordner hinzufügen');
     const dialog = screen.getByRole('dialog', { name: 'Ordner hinzufügen' });
-    await userEvent.click(await within(dialog).findByRole('checkbox', { name: 'Fotos auswählen' }));
     // The targets stand beside the list of the step: the dialog does not ask for them again.
     expect(within(dialog).queryByText('Sichern in')).not.toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Hinzufügen' }));
+    // The tick adds the folder; there is nothing to confirm, „Fertig“ only closes.
+    await userEvent.click(await within(dialog).findByRole('checkbox', { name: 'Fotos auswählen' }));
     expect(addFolder).toHaveBeenCalledWith('/mnt/user/Fotos', [], ['t1', 't2']);
+    expect(await within(dialog).findByRole('heading', { name: '1 Ordner hinzugefügt' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Hinzufügen' })).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Fertig' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(await within(part('Ordner')).findByRole('checkbox', { name: /^Fotos/ })).toBeChecked();
     expect(screen.queryByText('Noch kein Ordner gewählt.')).not.toBeInTheDocument();

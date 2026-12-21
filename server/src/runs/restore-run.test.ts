@@ -9,7 +9,7 @@ import { DockerError } from '../docker/types.ts';
 import { FakeDocker } from '../docker/fake.ts';
 import { runGroup, type DockerRunDeps } from '../docker/group-run.ts';
 import { callOrder, expectNothingLeftStopped, noteRunning } from '../docker/group-run.test-helper.ts';
-import { applyWhole, readJournal, WHOLE_JOURNAL_KEY, WholeRefused } from '../docker/whole-restore.ts';
+import { applyWhole, readJournal, REAL_DISK, WHOLE_JOURNAL_KEY, WholeRefused } from '../docker/whole-restore.ts';
 import { treePathOf } from '../restic/tree-path.ts';
 import { SettingsStore } from '../store/settings.ts';
 import { hangingFileCalls } from '../fs/bounded.ts';
@@ -1503,6 +1503,118 @@ describe('runRestore', () => {
       expect(lines.join('\n')).not.toContain(SECRET);
       expect(JSON.stringify(events)).not.toContain(SECRET);
       await expectNothingLeftStopped(fake, units);
+    });
+
+    describe('only the template („nur Docker“, 21.12.2026)', () => {
+      const onlyTemplate = (patch: Partial<WholeRunRequest> = {}): WholeRunRequest =>
+        wholeRequest({ only: 'template', paths: [], expect: [], ...patch });
+      const templateFile = (): string => path.join(templatesDir, 'my-nextcloud.xml');
+
+      it('writes the missing template and touches nothing else: no stop, no rename, no restore', async () => {
+        fs.mkdirSync(templatesDir);
+        expect(await runWhole(onlyTemplate())).toBe('ok');
+        expect(fs.readFileSync(templateFile())).toEqual(TEMPLATE);
+        expect(codes()).toEqual(['template_written']);
+        expect(stepOf('template_written')).toMatchObject({ itemName: 'nextcloud', level: 'info' });
+        expect(stopsAndStarts()).toEqual([]);
+        expect(restore).not.toHaveBeenCalled();
+        expect(contentsOf(ncDir)).toEqual(['config.php']);
+        expect(asidesIn(appdata, 'nextcloud')).toEqual([]);
+        expect(settings.get(WHOLE_JOURNAL_KEY)).toBeNull();
+        expect(JSON.stringify(steps())).not.toContain(SECRET);
+        expect(lines.join('\n')).not.toContain(SECRET);
+        expect(JSON.stringify(events)).not.toContain(SECRET);
+      });
+
+      it('keeps a template that is there, byte for byte, and says so', async () => {
+        fs.mkdirSync(templatesDir);
+        fs.writeFileSync(templateFile(), '<Container><Name>nextcloud</Name></Container>');
+        expect(await runWhole(onlyTemplate())).toBe('ok');
+        expect(fs.readFileSync(templateFile(), 'utf8')).toBe('<Container><Name>nextcloud</Name></Container>');
+        expect(codes()).toEqual(['template_kept']);
+        expect(stepOf('template_kept')).toMatchObject({ itemName: 'nextcloud', level: 'info' });
+      });
+
+      it('a container Docker no longer has: the template comes back and the last step says to install it in Unraid', async () => {
+        fs.mkdirSync(templatesDir);
+        fake.remove('nextcloud');
+        expect(await runWhole(onlyTemplate())).toBe('ok');
+        expect(fs.readFileSync(templateFile())).toEqual(TEMPLATE);
+        expect(codes()).toEqual(['template_written', 'template_install_next']);
+        expect(stepOf('template_install_next')).toMatchObject({ itemName: 'nextcloud', level: 'info' });
+      });
+
+      it('a container Docker no longer has, its template already there: only the step that says to install it', async () => {
+        fs.mkdirSync(templatesDir);
+        fs.writeFileSync(templateFile(), '<Container><Name>nextcloud</Name></Container>');
+        fake.remove('nextcloud');
+        expect(await runWhole(onlyTemplate())).toBe('ok');
+        expect(codes()).toEqual(['template_kept', 'template_install_next']);
+      });
+
+      it('the templates are not mounted: a warning, and the state is never read', async () => {
+        expect(await runWhole(onlyTemplate())).toBe('warning');
+        expect(codes()).toEqual(['template_not_mounted']);
+        expect(stepOf('template_not_mounted')).toMatchObject({ itemName: 'nextcloud', level: 'warning' });
+        expect(dump).not.toHaveBeenCalled();
+      });
+
+      it('no template in the state: a warning, nothing written', async () => {
+        fs.mkdirSync(templatesDir);
+        dump.mockImplementation(() => ({ stream: Readable.from([]), done: Promise.reject(new Error('no such file')) }));
+        expect(await runWhole(onlyTemplate())).toBe('warning');
+        expect(codes()).toEqual(['template_not_in_state']);
+        expect(stepOf('template_not_in_state')).toMatchObject({ itemName: 'nextcloud', level: 'warning' });
+        expect(contentsOf(templatesDir)).toEqual([]);
+      });
+
+      it('the file cannot be written: a warning that names no data, and no content in a step or a log', async () => {
+        fs.mkdirSync(templatesDir);
+        const failing = { ...REAL_DISK, writeNew: async () => { throw Object.assign(new Error(SECRET), { code: 'EACCES' }); } };
+        expect(await runWhole(onlyTemplate(), { whole: { ...whole, disk: failing } })).toBe('warning');
+        expect(codes()).toEqual(['template_write_failed']);
+        expect(stepOf('template_write_failed')).toMatchObject({ level: 'warning', data: { alone: 1 } });
+        expect(contentsOf(templatesDir)).toEqual([]);
+        expect(JSON.stringify(steps())).not.toContain(SECRET);
+        expect(lines.join('\n')).not.toContain(SECRET);
+      });
+
+      it('the target does not answer: an error before the state is read', async () => {
+        fs.mkdirSync(templatesDir);
+        check.mockResolvedValue({ reachable: false, freeBytes: null, totalBytes: null });
+        expect(await runWhole(onlyTemplate())).toBe('error');
+        expect(codes()).toEqual(['target_unreachable']);
+        expect(dump).not.toHaveBeenCalled();
+        expect(contentsOf(templatesDir)).toEqual([]);
+      });
+
+      it('the entry was removed since the order: whole_restore_changed, nothing written', async () => {
+        fs.mkdirSync(templatesDir);
+        // Removed while the run checks the target: after the order, before the run looks for the entry.
+        check.mockImplementation(async () => {
+          items.remove(ncId);
+          return { reachable: true, freeBytes: null, totalBytes: null };
+        });
+        expect(await runWhole(onlyTemplate())).toBe('error');
+        expect(codes()).toEqual(['whole_restore_changed']);
+        expect(contentsOf(templatesDir)).toEqual([]);
+      });
+
+      it('an open journal of another whole restore does not hold it up, and stays as it is', async () => {
+        fs.mkdirSync(templatesDir);
+        settings.set(WHOLE_JOURNAL_KEY, JSON.stringify({ runId: 'r0', itemId: dbId, name: 'mariadb', noCopy: false, entries: [] }));
+        const before = settings.get(WHOLE_JOURNAL_KEY);
+        expect(await runWhole(onlyTemplate())).toBe('ok');
+        expect(codes()).toEqual(['template_written']);
+        expect(settings.get(WHOLE_JOURNAL_KEY)).toBe(before);
+      });
+
+      it('Docker does not answer: the template is written all the same, without the step about Unraid', async () => {
+        fs.mkdirSync(templatesDir);
+        fake.failNext('list', new DockerError('list', 'refused', 500, 'nein'));
+        expect(await runWhole(onlyTemplate())).toBe('ok');
+        expect(codes()).toEqual(['template_written']);
+      });
     });
 
     it('whole: set aside sizes measured after the start', async () => {

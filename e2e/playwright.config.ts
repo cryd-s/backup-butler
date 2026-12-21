@@ -40,6 +40,9 @@ const servers: { name: string; port: number; spec?: string; grep?: RegExp; env?:
   { name: 'docker-whole', port: 8489, spec: 'docker', grep: /docker: whole/ },
   // Etappe 16: „Ordner auslassen …“ in a path of a container; a server of its own like the two above.
   { name: 'docker-leave-out', port: 8476, spec: 'docker', grep: /docker: leave out/ },
+  // 21.12.2026: several containers back in one go („Nur Docker“, then „Docker mit appdata“), and the note „Kein Pfad
+  // angehakt“ answered; a server of its own like the ones above.
+  { name: 'docker-several', port: 8472, spec: 'docker', grep: /docker: several/ },
   // vms.spec.ts: the first test and the password test share the server `vms` (the second signs in to the account the
   // first made and reads every answer of the page); the whole restore has a server of its own.
   { name: 'vms', port: 8488, grep: /vms: (switch on|no answer)/ },

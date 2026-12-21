@@ -604,6 +604,33 @@ export function registerRestoreRoutes(app: FastifyInstance, deps: AppDeps, log: 
     return reply.code(202).send({ runId });
   });
 
+  // „Nur Docker“ (21.12.2026): only the Unraid template of the state, put back where the container has none. Only a
+  // container with an entry of the app (P45). Nothing of the body is read: the run gets the name of the container and
+  // the time of the state from the server, and no path at all. The run checks the target and the templates itself.
+  app.post(`${FOLDER}/states/:stateId/template`, NAMED_ERRORS, async (request, reply) => {
+    const found = folderOf(request);
+    if ('refused' in found) return refuse(reply, found.refused, found.named);
+    const { ref, stateId } = found;
+    if (ref.kind !== 'app' || areaOfRef(ref) !== 'docker') return refuse(reply, 'not_found');
+    if (!deps.secrets.hasBackupPassword()) return refuse(reply, 'backup_password_required');
+    const browser = browserLeaving(reply);
+    let stateTime: string | undefined;
+    try {
+      stateTime = (await deps.restore.states(ref, browser.signal)).find((one) => one.id === stateId)?.time;
+    } catch (err) {
+      if (browser.gone()) return closeGone(reply);
+      return answerFailure(request, reply, err, ref.target);
+    }
+    if (browser.gone()) return closeGone(reply);
+    if (stateTime === undefined) return refuse(reply, 'state_not_found');
+    const job: WholeRunRequest = {
+      whole: true, only: 'template', targetId: ref.target.id, itemId: ref.item.id, itemName: ref.item.ref, stateId, stateTime,
+      paths: [], expect: [], noCopy: false,
+    };
+    const runId = deps.queue.enqueueRestore(job);
+    return reply.code(202).send({ runId });
+  });
+
   // Herunterladen (Spec 3.3): not in the queue, but at the gate of the target. No HEAD: it would read the whole state.
   app.get(`${FOLDER}/states/:stateId/download`, { ...NAMED_ERRORS, exposeHeadRoute: false }, async (request, reply) => {
     const found = folderOf(request);

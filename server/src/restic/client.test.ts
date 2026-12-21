@@ -9,6 +9,7 @@ import {
   APP_SETTINGS_FILE, APP_SETTINGS_TAGS, AppSettingsTooLargeError, COPY_IDS_MAX, escapeInclude, kindTagOf, ResticClient, ResticError, ResticRetryError, RestoreVerifyError, StatesCheckError, type ConfigReadOptions,
   type PreviewItem, type RepoAccess, type RestoreProgress, type SnapshotInfo,
 } from './client.ts';
+import type { BackupProgress } from './parse.ts';
 
 // Drives the client with a stand-in for the child process, so that cases a real
 // restic cannot produce on this machine (killed, full target, no pipes) are covered.
@@ -2832,5 +2833,79 @@ describe('the calls of stage 7 with a stand-in process', () => {
     await vi.waitFor(() => expect(cancelled.child.kills).toEqual(['SIGTERM']));
     endCheck(cancelled.child, SUMMARY_DAMAGED, 1, CONTAINS_ERRORS);
     expect(await stopped).toMatchObject({ name: 'ResticError', command: 'check', kind: 'cancelled' });
+  });
+});
+
+// A first upload asks for one line per finished file (BackupRequest.countAdded): the sum of what they added to the
+// target goes with every progress, and the lines themselves, which carry paths, stay out of everything that is kept.
+describe('backup with countAdded and a stand-in process', () => {
+  const request = { paths: ['/mnt/user/Fotos'], excludes: [], tags: ['kind-folder', 'item-1'], host: 'h' };
+  const status = (done: number): string =>
+    `${JSON.stringify({ message_type: 'status', percent_done: done / 1000, total_files: 3, total_bytes: 1000, bytes_done: done, files_done: 1 })}\n`;
+  const file = (inRepo: number, meta = 0): string => `${JSON.stringify({
+    message_type: 'verbose_status', action: 'new', item: '/mnt/user/Fotos/geheim.jpg', data_size: inRepo * 2, data_size_in_repo: inRepo,
+    metadata_size: meta * 2, metadata_size_in_repo: meta, total_files: 0,
+  })}\n`;
+  const summary = `${JSON.stringify({
+    message_type: 'summary', snapshot_id: 'a'.repeat(64), data_added: 500, total_bytes_processed: 1000, total_files_processed: 3, total_duration: 1,
+  })}\n`;
+
+  it('passes --verbose=2 once, right after --json, and reports the sum of what the finished files added', async () => {
+    const r = recording();
+    const seen: BackupProgress[] = [];
+    const done = r.client.backup(repo, { ...request, countAdded: true }, (p) => seen.push(p));
+    finish(r.child, status(100) + file(40, 2) + file(60) + status(600) + file(7, 1) + status(1000) + summary);
+    await done;
+    expect(r.spawned.args.slice(0, 3)).toEqual(['backup', '--json', '--verbose=2']);
+    expect(r.spawned.args.filter((arg) => arg.startsWith('--verbose'))).toEqual(['--verbose=2']);
+    // The last one is the call's own, at its end: it keeps the sum.
+    expect(seen.map((p) => [p.bytesDone, p.addedBytes])).toEqual([[100, 0], [600, 102], [1000, 110], [1000, 110]]);
+  });
+
+  it('without it restic is asked as before, and the progress carries no such number', async () => {
+    for (const countAdded of [undefined, false]) {
+      const r = recording();
+      const seen: BackupProgress[] = [];
+      const done = r.client.backup(repo, { ...request, ...(countAdded === undefined ? {} : { countAdded }) }, (p) => seen.push(p));
+      // A line of a file restic was not asked for counts as nothing.
+      finish(r.child, status(100) + file(40) + status(1000) + summary);
+      await done;
+      expect(r.spawned.args.some((arg) => arg.startsWith('--verbose'))).toBe(false);
+      expect(seen).toHaveLength(3);
+      for (const p of seen) expect(Object.keys(p).sort()).toEqual(['bytesDone', 'filesDone', 'percent', 'totalBytes']);
+    }
+  });
+
+  it('keeps the lines of the files out of the detail of an error: what restic said stays, no path enters', async () => {
+    const r = recording();
+    const failed = r.client.backup(repo, { ...request, countAdded: true }).catch((e: unknown) => e);
+    process.nextTick(() => {
+      r.child.stderr!.write('Fatal: unable to save snapshot: etwas ging schief\n');
+      // More lines of files than the detail holds.
+      r.child.stdout!.write(file(5).repeat(40));
+      r.child.stdout!.end();
+      r.child.stderr!.end();
+      r.child.emit('close', 1, null);
+    });
+    const error = (await failed) as { name: string; detail: string };
+    expect(error.name).toBe('ResticError');
+    expect(error.detail).toContain('unable to save snapshot');
+    expect(error.detail).not.toContain('geheim');
+    expect(error.detail).not.toContain('verbose_status');
+  });
+
+  it('a line of a file is no progress for the watchdog: a backup in which only files end still stalls', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const r = recording();
+    const failed = r.client.backup(repo, { ...request, countAdded: true }, undefined, undefined, 1000).catch((e: unknown) => e);
+    r.child.stdout!.write(status(100));
+    await vi.advanceTimersByTimeAsync(600);
+    r.child.stdout!.write(file(5));
+    await vi.advanceTimersByTimeAsync(600);
+    expect(r.child.kills).toEqual(['SIGTERM']);
+    r.child.stdout!.end();
+    r.child.stderr!.end();
+    r.child.emit('close', null, 'SIGTERM');
+    expect(await failed).toMatchObject({ name: 'ResticError', kind: 'stalled' });
   });
 });

@@ -99,6 +99,36 @@ describe('GET /api/ha/status', () => {
     expect((await get(t.app, '/api/ha/key', cookie)).json<HaKeyView>().lastUsedAt).not.toBeNull();
   });
 
+  it('tells the last finished runs with their finished backups, and nothing of the steps beyond that', async () => {
+    const t = open();
+    const cookie = await signedIn(t.app);
+    const { key } = (await post(t.app, '/api/ha/key', undefined, cookie)).json<HaKeyCreated>();
+    expect((await asHa(t, key)).json<HaStatus>().recent).toEqual([]);
+
+    const id = t.runs.add('schedule', { kind: 'all' });
+    t.runs.begin(id, { itemCount: 1, areas: ['folders'] });
+    t.runs.addStep(id, {
+      itemName: 'Dokumente', level: 'info', code: 'backup_done', detail: null,
+      data: { targetName: 'Lokale Platte', newBytes: 120, files: 3, durationSeconds: 2 },
+    });
+    t.runs.addStep(id, {
+      itemName: 'Fotos', level: 'error', code: 'backup_failed', data: { path: '/mnt/user/geheim' },
+      detail: 'restic: Fatal: wrong password GEHEIMER-FEHLERTEXT',
+    });
+    t.runs.finish(id, 'warning', { newBytes: 120, itemCount: 1, areas: ['folders'] });
+    t.runs.add('manual', { kind: 'all' }); // waiting: not listed
+
+    const res = await asHa(t, key);
+    const { recent } = res.json<HaStatus>();
+    expect(recent).toHaveLength(1);
+    expect(recent[0]).toMatchObject({
+      kind: 'backup', trigger: 'schedule', what: 'alles', result: 'warning', newBytes: 120, itemCount: 1, areas: ['folders'],
+      done: [{ entry: 'Dokumente', destination: 'Lokale Platte', newBytes: 120 }], more: 0,
+    });
+    expect(res.body).not.toContain('GEHEIMER-FEHLERTEXT');
+    expect(res.body).not.toContain('/mnt/user/geheim');
+  });
+
   it('puts nothing of the key into any line of the log', async () => {
     const t = open();
     const cookie = await signedIn(t.app);

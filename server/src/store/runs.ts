@@ -147,6 +147,36 @@ export class RunStore {
     return { ...toSummary(row), steps: steps.map(toStep) };
   }
 
+  /**
+   * The last `limit` finished runs (a result is set), newest first by the time they were queued: the order of `list`, over
+   * the index runs_queued. For Home Assistant's status, which asks every minute.
+   */
+  recentFinished(limit: number): StoredRunSummary[] {
+    const rows = this.db
+      .prepare(`select ${RUN_COLUMNS} from runs where finished_at is not null ${NEWEST_FIRST} limit ?`)
+      .all(limit) as unknown as RunRow[];
+    return rows.map(toSummary);
+  }
+
+  /**
+   * The finished backups (step code backup_done) of the given runs, by run id, in step order. Only the entry's name and
+   * the step's data come out: never its `detail`. One query over the index run_steps_run; a run without any is not in it.
+   */
+  backupDoneOf(runIds: readonly string[]): Map<string, { entry: string | null; data: RunStep['data'] }[]> {
+    const found = new Map<string, { entry: string | null; data: RunStep['data'] }[]>();
+    if (runIds.length === 0) return found;
+    const marks = runIds.map(() => '?').join(', ');
+    const rows = this.db
+      .prepare(`select run_id, item_name, data from run_steps where code = 'backup_done' and run_id in (${marks}) order by id`)
+      .all(...runIds) as unknown as { run_id: string; item_name: string | null; data: string }[];
+    for (const row of rows) {
+      const list = found.get(row.run_id) ?? [];
+      list.push({ entry: row.item_name, data: JSON.parse(row.data) as RunStep['data'] });
+      found.set(row.run_id, list);
+    }
+    return found;
+  }
+
   /** itemName des ersten Schritts mit itemName; null ohne. Für den Titel eines Laufs, dessen Ordner die App nicht kennt. */
   firstItemName(runId: string): string | null {
     const row = this.db

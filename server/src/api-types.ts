@@ -590,6 +590,12 @@ export interface OverviewItem {
   /** The folder of a folder entry; null for the examples. */
   path: string | null;
   /**
+   * Only for a folder entry that lies inside a share, not the share itself: the share („Hauptordner“, the first level of
+   * the folder picker under „Freigaben“), its path, and the path of the folder below it, its parts joined with `/`. The
+   * overview shows such entries under one row of their share; nothing else changes.
+   */
+  parent?: { name: string; path: string; rest: string };
+  /**
    * Only for a folder entry (Etappe 16): the folders left out that lie deeper than the first level, each relative to the
    * folder, its parts joined with `/` (`a/b`). The first level is the list of the subfolders (`SubfolderView`).
    */
@@ -650,6 +656,10 @@ export interface ContainerFacts {
   startFailedAt: string | null;
   /** As Docker names it, e.g. `lscr.io/linuxserver/nextcloud:latest`. */
   image: string;
+  /** The owner confirmed that this container is backed up without any path. */
+  noPathsOk: boolean;
+  /** The owner hid this switched-off container from the list; it is not counted there. Never true for a switched-on one. */
+  hidden: boolean;
 }
 /** A folder the app set aside while restoring a whole container: `id` is what deletes it, `path` where it lies now. */
 export interface SetAsideView { id: string; path: string; originalPath: string; createdAt: string; sizeBytes: number | null; deleting: boolean }
@@ -672,6 +682,10 @@ export interface ContainerPatch {
   targetIds?: string[]; retention?: Retention | null; confirmedFirstUpload?: true;
   /** Etappe 16: the whole list of the folders left out (`ContainerFacts.excluded`); it replaces the stored one. */
   excluded?: string[];
+  /** Confirms (or takes back) that the container is backed up without any path (`ContainerFacts.noPathsOk`). */
+  noPathsOk?: boolean;
+  /** Hides (or shows again) a switched-off container (`ContainerFacts.hidden`); true on a switched-on one is `invalid_input`. */
+  hidden?: boolean;
 }
 /**
  * `PATCH /api/items/:id` (a folder entry); at least one field. `excluded`: the deselected subfolders of the first level,
@@ -759,6 +773,8 @@ export interface VmFacts {
   estimateSeconds: Record<string, number>;
   startFailedAt: string | null;
   restoreIncompleteAt: string | null;
+  /** The owner hid this switched-off VM from the list; it is not counted there. Never true for a switched-on one. */
+  hidden: boolean;
 }
 export interface VmAreaFacts {
   access: VmAccessState;
@@ -772,6 +788,8 @@ export interface VmAreaFacts {
 export interface VmPatch {
   enabled?: boolean; shutdownWaitSeconds?: number; forceOff?: boolean;
   targetIds?: string[]; retention?: Retention | null; confirmed?: true;
+  /** Hides (or shows again) a switched-off VM (`VmFacts.hidden`); true on a switched-on one is `invalid_input`. */
+  hidden?: boolean;
 }
 /** One per target in the body of `vm_confirm`: how long a first backup holds the VM off, estimated. */
 export interface VmEstimate { targetId: string; seconds: number; remote: boolean; sizeBytes: number | null; uploadLimitMbit: number | null }
@@ -1036,7 +1054,15 @@ export type StepCode =
   | 'whole_restore_container_gone'
   /** Info: the Unraid template was written again. data {}. */
   | 'template_written'
-  /** Warning: the Unraid template could not be written; the data is back. data {}. */
+  /** Info, „nur Docker“ (21.12.2026): a template of the container is there already; the app changed nothing. data {}. */
+  | 'template_kept'
+  /** Info, „nur Docker“: Docker has no container of this name; the owner installs it again in Unraid. data {}. */
+  | 'template_install_next'
+  /** Warning, „nur Docker“: the app does not see the folder of Unraid's templates; nothing was written. data {}. */
+  | 'template_not_mounted'
+  /** Warning, „nur Docker“: the state holds no template that could be read; nothing was written. data {}. */
+  | 'template_not_in_state'
+  /** Warning: the Unraid template could not be written; the data is back. data {}, or { alone: 1 } for „nur Docker“ (no data came with it). */
   | 'template_write_failed'
   // VMs (Etappe 5); `itemName` is the name of the VM, data as written ({} where none is named).
   /** Info: data { seconds } (how long the shutdown took). */
@@ -1257,9 +1283,15 @@ export interface LiveRun {
   firstUpload?: boolean;
   /** True while restic reads again up to where an attempt before got (rereadOf). */
   rereading?: boolean;
-  /** bytes_done and total_bytes of restic's last status line. */
+  /** bytes_done and total_bytes of restic's last status line: what this attempt has read and what there is to read. */
   doneBytes?: number;
   totalBytes?: number;
+  /**
+   * What this attempt has really added to the target so far, as it lies there (packed): less than doneBytes, since
+   * restic sends nothing the target holds already. Counted from the files restic has finished, so a file still being
+   * read is not in it. Only a first upload by a backup carries it (a copy from a target in the house does not).
+   */
+  addedBytes?: number;
   /** While rereading: the bytes an attempt before got to. */
   rereadOf?: number;
   /** About how long the first upload still takes; null when that is not known. */
@@ -1515,6 +1547,33 @@ export interface HaStatus {
   running: { entry: string | null; destination: string | null; percent: number | null } | null;
   entries: HaEntry[];
   destinations: HaDestination[];
+  /** The last HA_RECENT_MAX finished runs, newest first. Added later within api 1: an older app does not send it. */
+  recent: HaRun[];
+}
+
+/** One backup of an entry to a destination, finished in a run. Facts only: no path, no error text. */
+export interface HaDone {
+  entry: string;
+  destination: string | null;
+  newBytes: number | null;
+}
+
+/** A finished run, as harmless facts: no step text, no path, no error text of restic or rclone. */
+export interface HaRun {
+  kind: RunKind;
+  trigger: RunTrigger;
+  /** What the run was about, in the app's language, as the log page names it (a folder, a destination, "alles", a kind). */
+  what: string;
+  areas: AreaKind[];
+  startedAt: string | null;
+  finishedAt: string | null;
+  result: RunResult | null;
+  newBytes: number;
+  itemCount: number;
+  /** The backups this run finished (backup runs only), at most HA_RUN_DONE_MAX; empty for the other kinds. */
+  done: HaDone[];
+  /** How many more finished backups the run has than `done` lists. */
+  more: number;
 }
 
 /** The key Home Assistant asks with, as the settings show it: never the key itself. */

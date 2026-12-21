@@ -150,14 +150,33 @@ describe('starting a run', () => {
   it.each([
     { scope: null }, { scope: [] }, { scope: { kind: 'alles' } }, { scope: { kind: 'item', itemId: 7 } },
     { scope: { kind: 'area' } }, { scope: { area: 'folders' } },
-    // No new run of the area of the folders arises (Spec 2.4); the interface sends none.
-    { scope: { kind: 'area', area: 'folders' } },
   ])('refuses the body %j as well', async (b) => {
     await open();
     ready();
     const res = await startRun(b);
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual({ error: { code: 'invalid_input', field: 'scope' } });
+  });
+
+  // „Nur Ordner" beside „Jetzt sichern" (the owner's wish of 21.12.2026): until then no run of that scope arose.
+  it('accepts the area folders: the run holds the folders alone and records the scope with only its own fields', async () => {
+    await open();
+    const disk = stored();
+    const enqueue = vi.spyOn(t.queue, 'enqueue').mockReturnValue('lauf-1');
+    // No folder yet: nothing to back up.
+    const none = await startRun({ scope: { kind: 'area', area: 'folders' } });
+    expect(none.statusCode).toBe(409);
+    expect(none.json()).toEqual({ error: { code: 'nothing_to_back_up' } });
+    // A folder whose area names no target: no target.
+    folder();
+    const bare = await startRun({ scope: { kind: 'area', area: 'folders' } });
+    expect(bare.statusCode).toBe(409);
+    expect(bare.json()).toEqual({ error: { code: 'no_target' } });
+    t.areas.setTargets('folders', [disk.id]);
+    const res = await startRun({ scope: { kind: 'area', area: 'folders', itemId: 'x' } });
+    expect(res.statusCode).toBe(202);
+    expect(res.json()).toEqual({ runId: 'lauf-1' });
+    expect(enqueue.mock.calls).toEqual([['manual', { kind: 'area', area: 'folders' }]]);
   });
 
   it('accepts the area docker and the item of a container', async () => {

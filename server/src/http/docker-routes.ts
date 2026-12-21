@@ -1,6 +1,8 @@
 import path from 'node:path';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { ApiErrorBody, ApiErrorCode, DockerSeenRequest, OverviewItem, SuggestionsResponse } from '../api-types.ts';
+import { setNoPathsOk } from '../docker/no-paths-ok.ts';
+import { setHidden, unhide } from '../store/hidden-entries.ts';
 import { SetAsideDeleteRefused } from '../docker/set-aside.ts';
 import { openSuggestions } from '../docker/suggestions.ts';
 import { DockerError, CONTAINER_NAME } from '../docker/types.ts';
@@ -103,6 +105,8 @@ export function registerDockerRoutes(
     if (wait !== undefined && !(typeof wait === 'number' && Number.isInteger(wait) && wait >= STOP_WAIT_MIN_S && wait <= STOP_WAIT_MAX_S)) {
       return refuse(reply, 'invalid_input', 'stopWaitSeconds');
     }
+    const noPathsOk = fieldOf(body, 'noPathsOk');
+    if (noPathsOk !== undefined && typeof noPathsOk !== 'boolean') return refuse(reply, 'invalid_input', 'noPathsOk');
     const pathChange = fieldOf(body, 'path');
     if (pathChange !== undefined) {
       const source = fieldOf(pathChange, 'source');
@@ -120,9 +124,15 @@ export function registerDockerRoutes(
     const sentExcluded = fieldOf(body, 'excluded');
     const excluded = sentExcluded === undefined ? undefined : containerExcludedOf(sentExcluded);
     if (excluded === null) return refuse(reply, 'invalid_input', 'excluded');
+    const hidden = fieldOf(body, 'hidden');
+    if (hidden !== undefined && typeof hidden !== 'boolean') return refuse(reply, 'invalid_input', 'hidden');
+    // A container that is switched on (or is being) cannot be hidden.
+    if (hidden === true && enabled === true) return refuse(reply, 'invalid_input', 'hidden');
+    const hiddenOnly = hidden !== undefined && enabled === undefined && wait === undefined && pathChange === undefined
+      && targetIds === undefined && sentRetention === undefined && excluded === undefined && noPathsOk === undefined;
     if (
-      enabled === undefined && wait === undefined && pathChange === undefined && targetIds === undefined && sentRetention === undefined
-      && excluded === undefined
+      hidden === undefined && enabled === undefined && wait === undefined && pathChange === undefined && targetIds === undefined
+      && sentRetention === undefined && excluded === undefined && noPathsOk === undefined
     ) {
       return refuse(reply, 'invalid_input');
     }
@@ -131,7 +141,27 @@ export function registerDockerRoutes(
     if (docker === undefined) return refuse(reply, 'docker_unreachable');
     const { catalog, containers } = docker;
 
+    // Hiding or showing alone: remembered by the name, no row is made, and „diese App" may be hidden too. The cached
+    // list is enough to know the name; a name without a row that Docker does not list is not_found.
+    if (hiddenOnly) {
+      const look = await catalog.look();
+      const listed = look.access === 'ok' || look.access === 'own_unknown';
+      const entry = listed ? look.entries.find((one) => one.summary.name === name) : undefined;
+      const row = containers.byName(name);
+      if (row === null && entry === undefined) return refuse(reply, listed ? 'not_found' : 'docker_unreachable');
+      if (hidden === true && row?.enabled === true && entry?.own !== true) return refuse(reply, 'invalid_input', 'hidden');
+      const known = [...look.entries.map((one) => one.summary.name), ...deps.items.list('docker').map((one) => one.ref)];
+      setHidden(deps.settings, 'docker', name, hidden === true, known);
+      // Hidden by the owner: he has seen it, so it is no „neu" any more.
+      if (hidden === true && entry !== undefined) containers.addSeen([name]);
+      catalog.dropCache();
+      deps.events.emit({ type: 'changed', what: 'overview' });
+      return await itemOf(name);
+    }
+
     let row = containers.byName(name);
+    // Hiding needs the container to be off afterwards: what the request leaves of its switch.
+    if (hidden === true && (enabled ?? row?.enabled ?? false)) return refuse(reply, 'invalid_input', 'hidden');
     // Etappe 16: only a folder not stored yet is checked against the paths; one stored is taken as it is (the path of the
     // container may be gone), so a list that only takes away needs no Docker.
     const stored = new Set(row?.excluded ?? []);
@@ -195,6 +225,7 @@ export function registerDockerRoutes(
     // Everything is valid: now the row, and what is named.
     row ??= containers.ensureItem(name);
     if (wait !== undefined) containers.setStopWait(row.id, wait as number);
+    if (noPathsOk !== undefined) setNoPathsOk(deps.settings, row.id, noPathsOk, deps.items.list('docker').map((one) => one.id));
     if (pathSource !== null) containers.setPathChoice(row.id, pathSource, fieldOf(pathChange, 'ticked') as boolean);
     const nextExcluded = excluded === undefined ? undefined : withoutInner(excluded);
     if (enabled !== undefined || targetIds !== undefined || retention !== undefined || nextExcluded !== undefined) {
@@ -204,6 +235,12 @@ export function registerDockerRoutes(
     }
     // Etappe 16: more left out, so the next backup may be much smaller without anything being wrong.
     if (nextExcluded !== undefined) noteShrinkExpected(deps.settings, row.id, [...stored], nextExcluded);
+    // Switched on, it leaves the hidden list (so it shows when it is off again later); hidden is a state of an off one.
+    if (enabled === true) unhide(deps.settings, 'docker', [name]);
+    else if (hidden !== undefined) {
+      const known = [...look.entries.map((one) => one.summary.name), ...deps.items.list('docker').map((one) => one.ref)];
+      setHidden(deps.settings, 'docker', name, hidden, known);
+    }
     catalog.dropCache();
     deps.events.emit({ type: 'changed', what: 'overview' });
     return await itemOf(name);

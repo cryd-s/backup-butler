@@ -16,7 +16,7 @@ export const okPair = (targetName = 'Lokale Platte', partial: Partial<OverviewPa
 export function facts(partial: Partial<ContainerFacts> = {}): ContainerFacts {
   return {
     state: 'running', own: false, isNew: false, configured: true, stopWaitSeconds: 60, paths: [readablePath('/mnt/user/appdata/x')],
-    excluded: [], needs: [], group: [], setAside: [], startFailedAt: null, image: 'lscr.io/linuxserver/x:latest', ...partial,
+    excluded: [], needs: [], group: [], setAside: [], startFailedAt: null, image: 'lscr.io/linuxserver/x:latest', noPathsOk: false, hidden: false, ...partial,
   };
 }
 

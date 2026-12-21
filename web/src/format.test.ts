@@ -742,9 +742,9 @@ describe('formatStep', () => {
     it('tells a first upload that stopped, with its progress in one unit', () => {
       const paused = (reason: string) =>
         formatStep(step({ code: 'upload_paused', itemName: 'Fotos', data: { targetName: 'Google Drive', reason, doneBytes: 120_000_000_000, totalBytes: 312_000_000_000 } }));
-      expect(paused('yield')).toBe('Fotos \u2192 Google Drive: 120 von 312\u00a0GB hochgeladen. Macht Platz und geht danach weiter.');
+      expect(paused('yield')).toBe('Fotos \u2192 Google Drive: 120 von 312\u00a0GB durchgesehen. Macht Platz und geht danach weiter.');
       expect(paused('cancelled')).toBe(
-        'Fotos \u2192 Google Drive: 120 von 312\u00a0GB hochgeladen. Geht nach dem nächsten geplanten Backup weiter oder mit \u201eJetzt sichern\u201c.',
+        'Fotos \u2192 Google Drive: 120 von 312\u00a0GB durchgesehen. Geht nach dem nächsten geplanten Backup weiter oder mit \u201eJetzt sichern\u201c.',
       );
     });
 
@@ -1396,7 +1396,7 @@ describe('formatStep of a copy', () => {
     expect(formatStep(step({ code: 'limit_changed', data: { targetName: 'Google Drive', fromMbit: 10, toMbit: 20 } })))
       .toBe(t.log.steps.limit_changed('Google Drive', 10, 20, 'Home Assistant'));
     const paused = formatStep(step({ code: 'upload_paused', data: { reason: 'yield', doneBytes: 1e9, totalBytes: 3e9 } }));
-    expect(paused).toContain('hochgeladen');
+    expect(paused).toContain('durchgesehen');
     expect(paused).not.toContain('kopiert');
   });
 });

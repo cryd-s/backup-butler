@@ -162,6 +162,21 @@ describe('the real overview', () => {
     expect(item).toMatchObject({ id: docs.id, excludedPaths: ['Filme/Metadata', 'Musik/alt/b'], subfolders: { selected: 2, total: 3 } });
   });
 
+  it('names the share of a folder inside one, with the path below it; a share itself and a folder outside get none', async () => {
+    const share = folder('Medien');
+    const deep = folder(path.join('Medien', 'Fotos', '2023'));
+    const direct = folder(path.join('Dokumente', 'Steuer'));
+    const outside = path.join(dir, 'mnt', 'disk1', 'Fremd');
+    fs.mkdirSync(path.join(outside, 'innen'), { recursive: true });
+    const away = items.addFolder(path.join(outside, 'innen'), [], []);
+    const shown = await folderItems();
+    const of = (item: Item) => shown.find((candidate) => candidate.id === item.id)!;
+    expect(of(deep).parent).toEqual({ name: 'Medien', path: path.join(shares, 'Medien'), rest: 'Fotos/2023' });
+    expect(of(direct).parent).toEqual({ name: 'Dokumente', path: path.join(shares, 'Dokumente'), rest: 'Steuer' });
+    expect(of(share)).not.toHaveProperty('parent');
+    expect(of(away)).not.toHaveProperty('parent');
+  });
+
   it('is idle before the first backup', async () => {
     const disk = target('Lokale Platte');
     const docs = ticking('Dokumente', disk, ['Steuer']);

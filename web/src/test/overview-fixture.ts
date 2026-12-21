@@ -293,6 +293,7 @@ export function vmFacts(overrides: Partial<VmFacts> = {}): VmFacts {
     estimateSeconds: {},
     startFailedAt: null,
     restoreIncompleteAt: null,
+    hidden: false,
     ...overrides,
   };
 }

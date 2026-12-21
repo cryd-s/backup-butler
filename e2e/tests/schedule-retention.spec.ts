@@ -56,8 +56,9 @@ test('schedule and retention: a daily schedule, a scheduled run that removes the
   const adding = page.getByRole('dialog', { name: 'Ordner hinzufügen' });
   await adding.getByRole('button', { name: 'Dokumente', exact: true }).click();
   await adding.getByRole('button', { name: 'Diesen Ordner nehmen' }).click();
-  await expect(adding.getByRole('heading', { name: '1 Ordner ausgew\u00e4hlt' })).toBeVisible();
-  await adding.getByRole('button', { name: 'Hinzufügen' }).click();
+  // „Diesen Ordner nehmen" adds it at once; „Fertig" only closes.
+  await expect(adding.getByRole('heading', { name: '1 Ordner hinzugef\u00fcgt' })).toBeVisible({ timeout: 30_000 });
+  await adding.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(adding).toHaveCount(0);
   const row = folders.getByRole('listitem').filter({ has: page.getByRole('button', { name: 'Dokumente', exact: true }) });
   await expect(row).toContainText('wartet auf das erste Backup');

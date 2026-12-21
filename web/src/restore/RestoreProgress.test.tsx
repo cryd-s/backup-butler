@@ -359,6 +359,53 @@ describe('RestoreProgress', () => {
     });
   });
 
+  // „Nur Docker“ (21.12.2026): a run that only puts the Unraid template back writes neither restore_* nor
+  // whole_restore_done; its own steps say what became of the template, never „… hat nicht geklappt“.
+  describe('only the template („Nur Docker“)', () => {
+    const only = (code: RunStep['code'], data: RunStep['data'] = {}, level: RunStep['level'] = 'info'): RunStep => ({
+      ...step(code, data, level), itemName: 'Nextcloud',
+    });
+    const lines = () => screen.getAllByText((_, element) => element?.classList.contains('rs-progress-line') === true && element.querySelector('a') === null)
+      .map((element) => element.textContent);
+
+    it('written, the container gone from Docker: says both, the template first', async () => {
+      const written = only('template_written');
+      const next = only('template_install_next');
+      vi.mocked(getRun).mockResolvedValue(finished('ok', [written, next]));
+      show();
+      expect(await screen.findByText(formatStep(written, 'restore'))).toBeInTheDocument();
+      expect(lines()).toEqual([formatStep(written, 'restore'), formatStep(next, 'restore')]);
+      expect(screen.queryByText(/Das Zurückholen hat nicht geklappt/)).not.toBeInTheDocument();
+    });
+
+    it('a template that is there already: says that nothing was changed', async () => {
+      const kept = only('template_kept');
+      vi.mocked(getRun).mockResolvedValue(finished('ok', [kept]));
+      show();
+      expect(await screen.findByText(formatStep(kept, 'restore'))).toBeInTheDocument();
+      expect(lines()).toEqual([formatStep(kept, 'restore')]);
+    });
+
+    it.each([
+      ['template_write_failed', { alone: 1 }],
+      ['template_not_mounted', {}],
+      ['template_not_in_state', {}],
+    ] as const)('%s: says why no template came, not „… hat nicht geklappt“', async (code, data) => {
+      const failed = only(code, data, 'warning');
+      vi.mocked(getRun).mockResolvedValue(finished('warning', [failed]));
+      show();
+      expect(await screen.findByText(formatStep(failed, 'restore'))).toBeInTheDocument();
+      expect(lines()).toEqual([formatStep(failed, 'restore')]);
+      expect(formatStep(failed, 'restore')).not.toContain('Die Daten sind zurück');
+    });
+
+    it('ended with an error before anything was read: the general sentence stays', async () => {
+      vi.mocked(getRun).mockResolvedValue(finished('error', [only('whole_restore_changed', {}, 'error')]));
+      show();
+      expect(await screen.findByText('Das Zurückholen hat nicht geklappt. Das Protokoll sagt, warum.')).toBeInTheDocument();
+    });
+  });
+
   // Etappe 5: a whole VM writes no restore_* step either; its own steps name the VM.
   describe('a whole VM restore', () => {
     const VM = 'Windows 11';

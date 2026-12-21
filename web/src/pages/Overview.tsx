@@ -1,5 +1,8 @@
 import type {
   BrowseResponse,
+  BulkPlan,
+  BulkRequest,
+  BulkResponse,
   OverviewArea,
   OverviewItem,
   SubfolderView,
@@ -11,18 +14,22 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import {
+  ApiFailure,
   addFolder,
   browse,
   closeConnectHint,
   getOverview,
   getSubfolders,
   getTargets,
+  removeItem,
   startRun,
   updateItem,
 } from '../api.ts';
 import { Amount } from '../components/Amount.tsx';
 import { BulkBar, pickOf, useBulkSelection } from '../components/BulkBar.tsx';
-import { bulkEntriesOf, bulkEntryOf } from '../components/bulk.ts';
+import type { BulkSelection } from '../components/BulkBar.tsx';
+import { BulkConfirm } from '../components/BulkConfirm.tsx';
+import { bulkEntriesOf, bulkEntryOf, bulkFailureText, sendBulk, withNames } from '../components/bulk.ts';
 import { Checkbox } from '../components/Checkbox.tsx';
 import { Dialog } from '../components/Dialog.tsx';
 import { DockerArea, DockerHints } from '../components/DockerArea.tsx';
@@ -41,7 +48,7 @@ import { RemoveFolderDialog } from '../components/RemoveFolderDialog.tsx';
 import { Section } from '../components/Section.tsx';
 import { ShrunkNote } from '../components/ShrunkNote.tsx';
 import { StateIcon } from '../components/StateIcon.tsx';
-import { RunStrip, StatusBox, canStartAll, statusLine } from '../components/StatusBox.tsx';
+import { RunStrip, StatusBox, canStartAll, partsOf, statusLine } from '../components/StatusBox.tsx';
 import { Switch } from '../components/Switch.tsx';
 import { Weeks } from '../components/Weeks.tsx';
 import {
@@ -211,9 +218,12 @@ function FolderEntry(props: {
   onError(kind: keyof EntryErrors, text: string | null): void;
   /** The tick of „Mehrere auswählen“ in front of the name (Etappe 9). */
   pick?: ItemProps['pick'];
+  /** The name in its row, when not its own: inside the row of its share, the path below the share (21.12.2026). */
+  label?: string;
 }) {
   const { item, look } = props;
   const texts = t.overview;
+  const label = props.label ?? item.name;
   const client = useQueryClient();
   const failureText = useFailureText();
   const switchErrorId = useId();
@@ -349,11 +359,11 @@ function FolderEntry(props: {
   return (
     <Item
       id={item.id}
-      name={item.name}
+      name={label}
       {...(tags === undefined ? {} : { tags })}
       hints={{ warn, info: [] }}
       toggle={{
-        label: texts.switchLabel(item.name),
+        label: texts.switchLabel(label),
         checked: enabled,
         disabled: switching !== null,
         ...(switchError === null ? {} : { describedBy: switchErrorId }),
@@ -386,15 +396,202 @@ function FolderGroup(props: { group: Group; count: number; children: ReactNode }
   );
 }
 
+/** The share of entries inside it, as the server names it (`OverviewItem.parent`). */
+type MainFolder = NonNullable<OverviewItem['parent']>;
+
+/** A row of a group: an entry as it is, or the row of a share with the entries inside it (worst state first). */
+type FolderUnit =
+  | { kind: 'entry'; item: OverviewItem; look: ItemLook }
+  | { kind: 'main'; parent: MainFolder; members: { item: OverviewItem; look: ItemLook }[] };
+
+/** The id of the row of a share: data-item-id, the key of its open state and of its error. */
+const mainIdOf = (parent: MainFolder): string => `main:${parent.path}`;
+
 /**
- * The direct subfolders of a folder chosen for adding, all ticked to begin with, as `query` (its row's) brings them.
- * Below the row of the folder, while „Unterordner abwählen" there is open; focus stays on that button.
+ * The groups with their rows (21.12.2026, „der Hauptordner soll angezeigt werden“): the entries inside one share stand
+ * under one row of the share, in the group of their worst state (the groups come in the order attention, running, ok,
+ * off, so the first group that holds one of them is that of the worst), its entries in the order of the groups. An entry
+ * that is a share itself, or lies outside the shares, stays a row of its own. The count of a group is its entries.
+ */
+function unitsOf(
+  groups: { group: Group; items: { item: OverviewItem; look: ItemLook }[] }[],
+): { group: Group; units: FolderUnit[]; count: number }[] {
+  const byParent = new Map<string, { item: OverviewItem; look: ItemLook }[]>();
+  for (const { items } of groups) {
+    for (const entry of items) {
+      const parent = entry.item.parent;
+      if (parent !== undefined) byParent.set(parent.path, [...(byParent.get(parent.path) ?? []), entry]);
+    }
+  }
+  const placed = new Set<string>();
+  return groups.flatMap(({ group, items }) => {
+    const units: FolderUnit[] = [];
+    let count = 0;
+    for (const entry of items) {
+      const parent = entry.item.parent;
+      if (parent === undefined) {
+        units.push({ kind: 'entry', ...entry });
+        count += 1;
+      } else if (!placed.has(parent.path)) {
+        placed.add(parent.path);
+        const members = byParent.get(parent.path) ?? [entry];
+        units.push({ kind: 'main', parent, members });
+        count += members.length;
+      }
+    }
+    return units.length === 0 ? [] : [{ group, units, count }];
+  });
+}
+
+/**
+ * The row of a share whose subfolders are entries (21.12.2026): only a view, nothing of it is stored. The worst state of
+ * its entries with their words, their size together, „nur N Unterordner“ behind the name; opened, the entries as rows
+ * of their own (`children`), indented. Its switch is on while one of them is on and switches all of them through the
+ * bulk call, with the one question of the server first where it asks. While several are picked its tick picks all of
+ * them, mixed while only some are.
+ */
+function MainFolderEntry(props: {
+  parent: MainFolder;
+  members: { item: OverviewItem; look: ItemLook }[];
+  now: Date;
+  open: boolean;
+  onToggle(): void;
+  selection: BulkSelection;
+  /** The server took the switch: the area gives the focus back to it once the overview is loaded again. */
+  onSwitched(enabled: boolean): void;
+  /** What the server said to the switch, kept by the area: a move to another group draws the row anew. */
+  error: string | null;
+  onError(text: string | null): void;
+  children: ReactNode;
+}) {
+  const { parent, members, selection } = props;
+  const texts = t.overview;
+  const client = useQueryClient();
+  const { refresh } = useSession();
+  const errorId = useId();
+  const listLabel = texts.addFolder.subfoldersOf(parent.name);
+  /** The value asked for while it is sent. */
+  const [switching, setSwitching] = useState<boolean | null>(null);
+  const [asking, setAsking] = useState<{ request: BulkRequest; plan: BulkPlan; enabled: boolean } | null>(null);
+  const worst = members[0]!.look;
+  const on = members.some(({ item }) => item.enabled);
+  const names = new Map(members.map(({ item }) => [item.id, item.parent?.rest ?? item.name]));
+
+  function done(response: BulkResponse, enabled: boolean): void {
+    setAsking(null);
+    props.onError(response.skipped.length > 0 ? t.bulk.skipped(response.skipped) : null);
+    reloadOverview(client);
+    void client.invalidateQueries({ queryKey: ['targets'] });
+    props.onSwitched(enabled);
+  }
+
+  async function onSwitch(next: boolean): Promise<void> {
+    if (switching !== null) return;
+    props.onError(null);
+    setSwitching(next);
+    const request: BulkRequest = { changes: members.map(({ item }) => ({ entry: { kind: 'folders', id: item.id }, enabled: next })) };
+    try {
+      const outcome = await sendBulk(request);
+      if (outcome.kind === 'ask') setAsking({ request, plan: outcome.plan, enabled: next });
+      else done(withNames(outcome.response, names), next);
+    } catch (caught) {
+      const failure = caught instanceof ApiFailure ? caught : new ApiFailure(0, 'unknown');
+      // The session has ended: loading it again brings the login page.
+      if (failure.code === 'not_logged_in') void refresh();
+      props.onError(bulkFailureText(failure).text);
+    } finally {
+      setSwitching(null);
+    }
+  }
+
+  let pick: ItemProps['pick'];
+  if (selection.selecting) {
+    const keys = members.map(({ item }) => item.id);
+    const picked = keys.filter((key) => selection.isPicked(key)).length;
+    pick = {
+      name: parent.name,
+      checked: picked === keys.length,
+      mixed: picked > 0 && picked < keys.length,
+      onChange: (next) => {
+        for (const key of keys) selection.toggle(key, next);
+      },
+    };
+  }
+
+  const sizes = members.flatMap(({ item }) => (item.sizeBytes === null ? [] : [item.sizeBytes]));
+  const latestBackup = members.reduce<string | null>(
+    (latest, { item }) => (item.lastBackupAt !== null && (latest === null || item.lastBackupAt > latest) ? item.lastBackupAt : latest),
+    null,
+  );
+  const alert =
+    props.error === null ? undefined : (
+      <div className="dk-alerts">
+        <p className="ov-error dk-alert" role="alert" id={errorId}>
+          <StateIcon kind="error" /> {props.error}
+        </p>
+      </div>
+    );
+
+  return (
+    <>
+      <Item
+        id={mainIdOf(parent)}
+        name={parent.name}
+        tags={texts.onlySubfolders(members.length)}
+        toggle={{
+          label: texts.switchLabel(parent.name),
+          checked: switching ?? on,
+          disabled: switching !== null,
+          ...(props.error === null ? {} : { describedBy: errorId }),
+          onChange: (next) => void onSwitch(next),
+        }}
+        {...(alert === undefined ? {} : { alert })}
+        state={{ icon: worst.icon, say: worst.say, sayClass: worst.sayClass }}
+        meta={{
+          last: worst.saysTime || latestBackup === null ? null : formatAgo(latestBackup, props.now),
+          size: sizes.length === 0 ? texts.unknownSize : formatBytes(sizes.reduce((sum, size) => sum + size, 0)),
+        }}
+        more={
+          <ul className="it-list ov-sub-list" aria-label={listLabel}>
+            {props.children}
+          </ul>
+        }
+        open={props.open}
+        onToggle={props.onToggle}
+        {...(pick === undefined ? {} : { pick })}
+      />
+      {asking !== null && (
+        <BulkConfirm
+          title={asking.enabled ? t.bulk.onTitle(t.bulk.count(members.length, 'folders')) : t.bulk.count(members.length, 'folders')}
+          confirmLabel={asking.enabled ? t.bulk.on : t.bulk.off}
+          request={asking.request}
+          plan={asking.plan}
+          names={names}
+          onDone={(response) => done(response, asking.enabled)}
+          onOutdated={(text) => {
+            setAsking(null);
+            props.onError(text);
+            reloadOverview(client);
+          }}
+          onClose={() => setAsking(null)}
+        />
+      )}
+    </>
+  );
+}
+
+/**
+ * The direct subfolders of a folder added in „Ordner hinzufügen", all ticked to begin with, as `query` (its row's)
+ * brings them. Below the row of the folder, while „Unterordner abwählen" there is open; focus stays on that button.
+ * A change is sent at once by the row: while it is sent the ticks are locked; what the server said stands below them.
  */
 function ChosenSubfolders(props: {
   id: string;
   path: string;
   query: UseQueryResult<BrowseResponse>;
   deselected: string[];
+  sending: boolean;
+  error: string | null;
   onChange(deselected: string[]): void;
 }) {
   const texts = t.overview.addFolder;
@@ -420,10 +617,16 @@ function ChosenSubfolders(props: {
                     )
                   }
                   label={entry.name}
+                  disabled={props.sending}
                 />
               </li>
             ))}
           </ul>
+          {props.error !== null && (
+            <p className="ov-error ov-error-below" role="alert">
+              {props.error}
+            </p>
+          )}
           <p className="ov-hint">{texts.hint}</p>
         </>
       );
@@ -451,25 +654,37 @@ function ChosenSubfolders(props: {
   );
 }
 
-/** A folder chosen for adding: its path as the overview shows paths, and the name the picker gave it. */
-interface ChosenFolder {
+/**
+ * A folder added in this opening of „Ordner hinzufügen": its path as the overview shows paths, the name the picker gave
+ * it, the id of the entry the server stored, and the subfolders deselected in it here.
+ */
+interface AddedFolder {
   path: string;
   name: string;
+  id: string;
+  deselected: string[];
 }
 
 /**
- * The row of a folder chosen for adding: its path, whether all its subfolders go with it, „Unterordner abwählen"
- * that opens them below the row (asked for only then), and „Entfernen".
+ * The row of a folder added in this opening: its path, whether all its subfolders go with it, „Unterordner abwählen"
+ * that opens them below the row (asked for only then; a change is sent at once), and „Entfernen", which takes the
+ * entry away again as unticking it does.
  */
-function ChosenRow(props: {
-  folder: ChosenFolder;
-  deselected: string[];
-  onDeselect(deselected: string[]): void;
+function AddedRow(props: {
+  folder: AddedFolder;
+  /** Its tick is being sent: „Entfernen" is locked. */
+  busy: boolean;
+  /** The server took the deselected subfolders. */
+  onDeselected(deselected: string[]): void;
   onRemove(): void;
 }) {
   const texts = t.overview.addFolder;
   const { folder } = props;
+  const failureText = useFailureText();
   const [open, setOpen] = useState(false);
+  /** The deselected names while they are sent. */
+  const [sending, setSending] = useState<string[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const pathId = useId();
   const listId = useId();
   const listing = useQuery({
@@ -477,6 +692,22 @@ function ChosenRow(props: {
     queryFn: () => browse('shares', folder.path),
     enabled: open,
   });
+  const deselected = sending ?? folder.deselected;
+
+  async function change(next: string[]): Promise<void> {
+    if (sending !== null) return;
+    setError(null);
+    setSending(next);
+    try {
+      await updateItem(folder.id, { excluded: next });
+      props.onDeselected(next);
+    } catch (caught) {
+      setError(failureText(caught));
+    } finally {
+      setSending(null);
+    }
+  }
+
   return (
     <li>
       <div className="ov-chosen">
@@ -484,7 +715,7 @@ function ChosenRow(props: {
           <FolderPath path={folder.path} />
         </span>
         <span className="ov-chosen-subs">
-          {props.deselected.length === 0 ? texts.allSubfolders : texts.deselectedCount(props.deselected.length)}
+          {deselected.length === 0 ? texts.allSubfolders : texts.deselectedCount(deselected.length)}
         </span>
         <span className="ov-chosen-actions">
           <button
@@ -498,7 +729,15 @@ function ChosenRow(props: {
           >
             {texts.deselect}
           </button>
-          <button type="button" className="ov-change" aria-label={texts.removeNamed(folder.name)} onClick={props.onRemove}>
+          <button
+            type="button"
+            className="ov-change"
+            aria-label={texts.removeNamed(folder.name)}
+            aria-disabled={props.busy ? true : undefined}
+            onClick={() => {
+              if (!props.busy) props.onRemove();
+            }}
+          >
             {texts.remove}
           </button>
         </span>
@@ -508,8 +747,10 @@ function ChosenRow(props: {
           id={listId}
           path={folder.path}
           query={listing}
-          deselected={props.deselected}
-          onChange={props.onDeselect}
+          deselected={deselected}
+          sending={sending !== null}
+          error={error}
+          onChange={(next) => void change(next)}
         />
       )}
     </li>
@@ -517,13 +758,15 @@ function ChosenRow(props: {
 }
 
 /**
- * „Sichern in" of „Ordner hinzufügen": a tick per target; with a single target one sentence that names it and its
- * rhythm; without a target the sentence that leads to the settings.
+ * „Sichern in" of „Ordner hinzufügen", above the folders: a tick per target; with a single target one sentence that
+ * names it and its rhythm; without a target the sentence that leads to the settings. `reasonId` names the sentence that
+ * says a target must be ticked, which also describes the locked ticks of the folders.
  */
 function SaveIn(props: {
   query: UseQueryResult<TargetView[]>;
   ticked: string[];
   noneTicked: boolean;
+  reasonId: string;
   onChange(ids: string[]): void;
 }) {
   const texts = t.overview.addFolder;
@@ -559,7 +802,11 @@ function SaveIn(props: {
               />
             ))}
           </div>
-          {props.noneTicked && <p className="ov-error ov-field-error">{t.overview.folderDialog.atLeastOne}</p>}
+          {props.noneTicked && (
+            <p className="ov-error ov-field-error" id={props.reasonId}>
+              {t.overview.folderDialog.atLeastOne}
+            </p>
+          )}
         </>
       );
     }
@@ -577,7 +824,7 @@ function SaveIn(props: {
     content = <p className="ov-dialog-text ov-muted">{t.common.loading}</p>;
   }
   return (
-    <section className="ov-step-part" aria-labelledby={headingId}>
+    <section aria-labelledby={headingId}>
       <h3 className="ov-step" id={headingId}>
         {texts.saveIn}
       </h3>
@@ -587,11 +834,14 @@ function SaveIn(props: {
 }
 
 /**
- * Adding folders, several at once (Etappe 15): the folder picker with ticks, then the folders chosen, each with
- * „Unterordner abwählen" and „Entfernen", then the targets for all of them. „Hinzufügen" sends one folder after the
- * other in the order chosen; a folder whose subfolders were never listed goes with all of them. Each one added leaves
- * the choice at once and the overview is told (`onAddedOne`); a refusal stops there and keeps the rest chosen. Folders
- * the overview holds already (`taken`) stand ticked and locked in the picker. Mounted only while open.
+ * Adding folders (Etappe 15; the owner, 21.12.2026: „der Haken soll reichen“): first „Sichern in“, the targets for every
+ * folder ticked from then on; then the folder picker with ticks; then the folders added in this opening. A tick adds the
+ * folder at once (its tick is locked while it is sent); a refusal puts the tick back and says why, with the folder's
+ * name. Unticking a folder added in this opening, or „Entfernen“ in its row, takes the entry away again (nothing was
+ * backed up yet). „Unterordner abwählen“ in a row sends each change at once. Folders the overview held when the dialog
+ * opened (`taken`) stand ticked and locked. While no target is ticked, or the targets are not known, nothing can be
+ * ticked on. „Fertig“ and the X only close: everything is stored already. The overview is told of every change
+ * (`onChanged`). Mounted only while open.
  *
  * With `targetIds` (the assistant of the first start, where the targets of all folders are ticked beside the list): the
  * folders go to exactly these, and the part „Sichern in" is left out.
@@ -600,13 +850,11 @@ export function AddFolderDialog(props: {
   defaultTargetIds: string[];
   /** The targets are decided where the dialog was opened: no part „Sichern in", and the list of targets is not asked. */
   targetIds?: readonly string[];
-  /** The paths of the folders the overview holds. */
+  /** The paths of the folders the overview holds; read when the dialog opens. */
   taken: readonly string[];
   onClose(): void;
-  /** One folder was added; the dialog may go on with the next. */
-  onAddedOne(): void;
-  /** All chosen were added. */
-  onAdded(): void;
+  /** Something was stored: a folder added, taken away again, or its subfolders changed. */
+  onChanged(): void;
 }) {
   const texts = t.overview.addFolder;
   const failureText = useFailureText();
@@ -626,67 +874,74 @@ export function AddFolderDialog(props: {
           );
   /** Targets exist and none is ticked: nothing to back up to. */
   const noneTicked = fixed === undefined && targets !== undefined && targets.length > 0 && ticked.length === 0;
-  /** What „Hinzufügen" needs to know is known: the targets given, or the list of them. */
+  /** What a tick needs to know is known: the targets given, or the list of them. */
   const ready = fixed !== undefined || targets !== undefined;
-  /** The folders chosen, in the order chosen. */
-  const [chosen, setChosen] = useState<ChosenFolder[]>([]);
-  /** The names of the subfolders deselected, by the path of their folder. */
-  const [deselected, setDeselected] = useState<ReadonlyMap<string, string[]>>(() => new Map());
-  const [busy, setBusy] = useState(false);
+  /** The folders the overview held when the dialog opened: those added here stay free to untick once it holds them too. */
+  const [taken] = useState<readonly string[]>(() => [...props.taken]);
+  /** The folders added in this opening, in the order the server took them. */
+  const [added, setAdded] = useState<AddedFolder[]>([]);
+  /** The ticks being sent, by path: true while the folder is added, false while it is taken away again. */
+  const [sending, setSending] = useState<ReadonlyMap<string, boolean>>(() => new Map());
+  /** What the server said to the last tick, with the folder's name. */
   const [error, setError] = useState<string | null>(null);
   const countId = useId();
-  /** False once the dialog is gone: „Abbrechen" while folders are sent stops after the one under way. */
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
+  const reasonId = useId();
 
-  function choose(folder: ChosenFolder): void {
-    setError(null);
-    setChosen((before) =>
-      before.some((other) => other.path === folder.path) || props.taken.includes(folder.path) ? before : [...before, folder],
-    );
-  }
-
-  /** Takes a folder out of the choice, with what was deselected in it: chosen again, it starts afresh. */
-  function forget(path: string): void {
-    setChosen((before) => before.filter((folder) => folder.path !== path));
-    setDeselected((before) => {
+  function sent(path: string): void {
+    setSending((before) => {
       const next = new Map(before);
       next.delete(path);
       return next;
     });
   }
 
-  function remove(path: string): void {
+  async function add(folder: { path: string; name: string }): Promise<void> {
+    if (!ready || noneTicked || sending.has(folder.path) || taken.includes(folder.path)) return;
+    if (added.some((other) => other.path === folder.path)) return;
     setError(null);
-    forget(path);
+    setSending((before) => new Map(before).set(folder.path, true));
+    try {
+      const item = await addFolder(folder.path, [], ticked);
+      setAdded((before) => [...before, { path: folder.path, name: folder.name, id: item.id, deselected: [] }]);
+      props.onChanged();
+    } catch (caught) {
+      setError(texts.failedFor(folder.name, failureText(caught)));
+    } finally {
+      sent(folder.path);
+    }
   }
 
-  async function add(): Promise<void> {
-    if (chosen.length === 0 || busy || !ready || noneTicked) return;
+  /** Takes a folder added here away again; one the server no longer knows counts as taken away. */
+  async function takeAway(folder: AddedFolder): Promise<void> {
+    if (sending.has(folder.path)) return;
     setError(null);
-    setBusy(true);
-    const sending = chosen;
-    for (const [done, folder] of sending.entries()) {
-      try {
-        await addFolder(folder.path, deselected.get(folder.path) ?? [], ticked);
-      } catch (caught) {
-        const reason = failureText(caught);
-        const named = sending.length > 1 ? texts.failedFor(folder.name, reason) : reason;
-        setError(done > 0 ? `${texts.addedSoFar(done, sending.length)} ${named}` : named);
-        setBusy(false);
-        return;
+    setSending((before) => new Map(before).set(folder.path, false));
+    let gone = true;
+    try {
+      await removeItem(folder.id);
+    } catch (caught) {
+      if (!(caught instanceof ApiFailure && caught.code === 'not_found')) {
+        gone = false;
+        setError(texts.failedFor(folder.name, failureText(caught)));
       }
-      forget(folder.path);
-      props.onAddedOne();
-      if (!alive.current) return;
+    } finally {
+      sent(folder.path);
     }
-    props.onAdded();
+    if (!gone) return;
+    setAdded((before) => before.filter((other) => other.path !== folder.path));
+    props.onChanged();
   }
+
+  function untick(path: string): void {
+    const folder = added.find((other) => other.path === path);
+    if (folder !== undefined) void takeAway(folder);
+  }
+
+  /** Ticked in the picker: added here and not being taken away, or being added. */
+  const ticks = [
+    ...added.filter((folder) => sending.get(folder.path) !== false).map((folder) => folder.path),
+    ...[...sending].filter(([, on]) => on).map(([path]) => path),
+  ];
 
   return (
     <Dialog
@@ -694,71 +949,65 @@ export function AddFolderDialog(props: {
       open
       onClose={props.onClose}
       footer={
-        <>
-          <button type="button" className="sb-btn sb-btn-quiet" onClick={props.onClose}>
-            {t.common.cancel}
-          </button>
-          <button
-            type="button"
-            className="sb-btn sb-btn-main"
-            disabled={chosen.length === 0 || busy}
-            // While the targets load or failed to, or none is ticked: locked, yet focusable, as the other locked
-            // buttons of the page.
-            aria-disabled={chosen.length > 0 && (!ready || noneTicked) ? true : undefined}
-            onClick={() => void add()}
-          >
-            {chosen.length > 1 ? texts.submitMany(chosen.length) : texts.submit}
-          </button>
-        </>
+        <button type="button" className="sb-btn sb-btn-main" onClick={props.onClose}>
+          {texts.done}
+        </button>
       }
     >
-      <h3 className="ov-step">{texts.choose}</h3>
-      <FolderPicker
-        root="shares"
-        value={null}
-        onChange={(path) => choose({ path, name: folderName(path) })}
-        focusOnStart
-        // Etappe 17: the appdata folder itself is never added; the folders in it are.
-        locked={(entry) => (entry.appdataRoot === true ? { note: texts.appdataNote, why: texts.appdataWhy } : undefined)}
-        multi={{
-          chosen: chosen.map((folder) => folder.path),
-          taken: props.taken,
-          onToggle: (entry, on) => (on ? choose(entry) : remove(entry.path)),
-        }}
-      />
-      <section className="ov-step-part ov-chosen-part" aria-labelledby={chosen.length > 0 ? countId : undefined}>
+      {fixed === undefined && (
+        <SaveIn query={targetsQuery} ticked={ticked} noneTicked={noneTicked} reasonId={reasonId} onChange={setChosenTargets} />
+      )}
+      <div className={fixed === undefined ? 'ov-step-part' : undefined}>
+        <h3 className="ov-step">{texts.choose}</h3>
+        <FolderPicker
+          root="shares"
+          value={null}
+          onChange={(path) => void add({ path, name: folderName(path) })}
+          focusOnStart
+          // Etappe 17: the appdata folder itself is never added; the folders in it are.
+          locked={(entry) => (entry.appdataRoot === true ? { note: texts.appdataNote, why: texts.appdataWhy } : undefined)}
+          multi={{
+            chosen: ticks,
+            taken,
+            busy: [...sending.keys()],
+            ...(ready && !noneTicked ? {} : { lockOn: noneTicked ? { describedBy: reasonId } : {} }),
+            onToggle: (entry, on) => (on ? void add(entry) : untick(entry.path)),
+          }}
+        />
+        {error !== null && (
+          <p className="ov-error ov-error-below" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+      <section className="ov-step-part ov-chosen-part" aria-labelledby={added.length > 0 ? countId : undefined}>
         {/* The count is read out when it changes. */}
         <div aria-live="polite">
-          {chosen.length === 0 ? (
+          {added.length === 0 ? (
             <p className="ov-dialog-text ov-muted">{texts.noneChosen}</p>
           ) : (
             <h3 className="ov-step" id={countId}>
-              {texts.chosenCount(chosen.length)}
+              {texts.addedCount(added.length)}
             </h3>
           )}
         </div>
-        {chosen.length > 0 && (
+        {added.length > 0 && (
           <ul className="ov-chosen-list">
-            {chosen.map((folder) => (
-              <ChosenRow
+            {added.map((folder) => (
+              <AddedRow
                 key={folder.path}
                 folder={folder}
-                deselected={deselected.get(folder.path) ?? []}
-                onDeselect={(names) => setDeselected((before) => new Map(before).set(folder.path, names))}
-                onRemove={() => remove(folder.path)}
+                busy={sending.has(folder.path)}
+                onDeselected={(names) => {
+                  setAdded((before) => before.map((other) => (other.path === folder.path ? { ...other, deselected: names } : other)));
+                  props.onChanged();
+                }}
+                onRemove={() => void takeAway(folder)}
               />
             ))}
           </ul>
         )}
       </section>
-      {chosen.length > 0 && fixed === undefined && (
-        <SaveIn query={targetsQuery} ticked={ticked} noneTicked={noneTicked} onChange={setChosenTargets} />
-      )}
-      {error !== null && (
-        <p className="ov-error ov-error-below" role="alert">
-          {error}
-        </p>
-      )}
     </Dialog>
   );
 }
@@ -840,11 +1089,36 @@ function FoldersArea(props: { area: OverviewArea; now: Date; hasTargets: boolean
     });
   }
 
-  function onRemoved(item: OverviewItem): void {
-    setRemoved((previous) => new Set(previous).add(item.id));
+  /** An entry was removed, by its question or by „Entfernen …“ of the selection. */
+  function onRemoved(id: string): void {
+    setRemoved((previous) => new Set(previous).add(id));
     setRemoving(null);
-    client.removeQueries({ queryKey: ['subfolders', item.id] });
+    client.removeQueries({ queryKey: ['subfolders', id] });
     reloadOverview(client);
+  }
+
+  /** The row of an entry; inside the row of its share named by `label`, the path below the share. */
+  function entry(item: OverviewItem, look: ItemLook, label?: string): ReactNode {
+    const pick = pickOf(selection, bulkEntryOf('folders', item));
+    return (
+      <FolderEntry
+        key={item.id}
+        pick={label !== undefined && pick !== undefined && pick !== 'gap' ? { ...pick, name: label } : pick}
+        {...(label === undefined ? {} : { label })}
+        item={item}
+        look={look}
+        now={props.now}
+        hasRhythm={hasRhythm}
+        hasTargets={props.hasTargets}
+        open={open.has(item.id)}
+        onToggle={() => toggle(item.id)}
+        onSwitched={(enabled) => setFocusSwitchOf({ id: item.id, enabled })}
+        onTargets={() => setChoosing(item)}
+        onRemove={() => setRemoving(item)}
+        errors={errors.get(item.id) ?? NO_ERRORS}
+        onError={(kind, text) => setError(item.id, kind, text)}
+      />
+    );
   }
 
   // The head of the group, as Docker and VMs have it: the count with its shape, „Bitte ansehen" with the worst shape of
@@ -872,30 +1146,32 @@ function FoldersArea(props: { area: OverviewArea; now: Date; hasTargets: boolean
         }
       >
         <div className="ov-folders" ref={sectionRef}>
-          {items.length > 0 && <BulkBar kind="folders" entries={pickable} selection={selection} />}
+          {items.length > 0 && <BulkBar kind="folders" entries={pickable} selection={selection} onRemoved={onRemoved} />}
           {items.length === 0 ? (
             <p className="ov-empty ov-folders-empty">{t.overview.empty.folders}</p>
           ) : (
-            groups.map(({ group, items: entries }) => (
-              <FolderGroup key={group} group={group} count={entries.length}>
-                {entries.map(({ item, look }) => (
-                  <FolderEntry
-                    key={item.id}
-                    pick={pickOf(selection, bulkEntryOf('folders', item))}
-                    item={item}
-                    look={look}
-                    now={props.now}
-                    hasRhythm={hasRhythm}
-                    hasTargets={props.hasTargets}
-                    open={open.has(item.id)}
-                    onToggle={() => toggle(item.id)}
-                    onSwitched={(enabled) => setFocusSwitchOf({ id: item.id, enabled })}
-                    onTargets={() => setChoosing(item)}
-                    onRemove={() => setRemoving(item)}
-                    errors={errors.get(item.id) ?? NO_ERRORS}
-                    onError={(kind, text) => setError(item.id, kind, text)}
-                  />
-                ))}
+            unitsOf(groups).map(({ group, units, count: inGroup }) => (
+              <FolderGroup key={group} group={group} count={inGroup}>
+                {units.map((unit) =>
+                  unit.kind === 'entry' ? (
+                    entry(unit.item, unit.look)
+                  ) : (
+                    <MainFolderEntry
+                      key={mainIdOf(unit.parent)}
+                      parent={unit.parent}
+                      members={unit.members}
+                      now={props.now}
+                      open={open.has(mainIdOf(unit.parent))}
+                      onToggle={() => toggle(mainIdOf(unit.parent))}
+                      selection={selection}
+                      onSwitched={(enabled) => setFocusSwitchOf({ id: mainIdOf(unit.parent), enabled })}
+                      error={errors.get(mainIdOf(unit.parent))?.switch ?? null}
+                      onError={(text) => setError(mainIdOf(unit.parent), 'switch', text)}
+                    >
+                      {unit.members.map(({ item, look }) => entry(item, look, item.parent?.rest))}
+                    </MainFolderEntry>
+                  ),
+                )}
               </FolderGroup>
             ))
           )}
@@ -911,12 +1187,11 @@ function FoldersArea(props: { area: OverviewArea; now: Date; hasTargets: boolean
           defaultTargetIds={area.defaultTargetIds}
           taken={items.flatMap((item) => (item.path === null ? [] : [item.path]))}
           onClose={() => setAdding(false)}
-          onAddedOne={() => {
+          onChanged={() => {
             reloadOverview(client);
             // Loaded anew when next asked for: while the dialog stays open, its targets are not checked again.
             void client.invalidateQueries({ queryKey: ['targets'], refetchType: 'none' });
           }}
-          onAdded={() => setAdding(false)}
         />
       )}
       {choosing !== null && (
@@ -935,7 +1210,7 @@ function FoldersArea(props: { area: OverviewArea; now: Date; hasTargets: boolean
           key={removing.id}
           item={removing}
           onClose={() => setRemoving(null)}
-          onRemoved={() => onRemoved(removing)}
+          onRemoved={() => onRemoved(removing.id)}
         />
       )}
     </>
@@ -1050,6 +1325,7 @@ export function Overview() {
           now={now}
           live={running}
           canStart={canStartAll(overview)}
+          parts={partsOf(overview)}
           line={statusLine(overview, now)}
           cleanUpId={cleanUpId}
         />

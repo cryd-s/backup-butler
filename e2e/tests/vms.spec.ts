@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Locator, type Page, type Response } from '@playwright/test';
 import { finishAssistant } from './first-start.ts';
+import { openVmTab } from './restore-open.ts';
 
 // VMs in the demo mode, from the first look to the way back: the four example VMs, Windows 11 and Stur switched on, a
 // backup with the stand-in for the VM service (shut down, back up, start again), the log, and a whole VM back. The demo
@@ -188,7 +189,9 @@ test('vms: no answer contains the demo password', async ({ page, baseURL }) => {
   await openEntry(area, 'Windows 11');
   await expect(area.getByText(/vdisk1\.img/).first()).toBeVisible();
   await page.getByRole('link', { name: 'Wiederherstellen' }).click();
-  await page.getByLabel('Was', { exact: true }).selectOption({ label: 'Windows 11 (VM)' });
+  // The tab „VMs“ shows the first VM of this server (Stur, switched on by the test before); Windows 11 is chosen by name.
+  await openVmTab(page);
+  await page.getByLabel('Was', { exact: true }).selectOption({ label: 'Windows 11' });
   await expect(page.getByLabel('Stand', { exact: true }).locator('option')).toHaveCount(1, { timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'Ganze VM zurückspielen …' })).toBeVisible({ timeout: 30_000 });
   await page.getByRole('button', { name: 'Ganze VM zurückspielen …' }).click();
@@ -231,7 +234,8 @@ test('vms: whole restore beside', async ({ page, baseURL }, testInfo) => {
 
   // „Wiederherstellen“ › „Windows 11 (VM)“ › the state › „Ganze VM zurückspielen …“.
   await page.getByRole('link', { name: 'Wiederherstellen' }).click();
-  await expect(page.getByLabel('Was', { exact: true }).locator('option:checked')).toHaveText('Windows 11 (VM)');
+  await openVmTab(page);
+  await expect(page.getByLabel('Was', { exact: true }).locator('option:checked')).toHaveText('Windows 11');
   await expect(page.getByLabel('Stand', { exact: true }).locator('option')).toHaveCount(1, { timeout: 30_000 });
   await page.getByRole('button', { name: 'Ganze VM zurückspielen …' }).click();
   const dialog = page.getByRole('dialog', { name: 'Windows 11 ganz zurückspielen' });

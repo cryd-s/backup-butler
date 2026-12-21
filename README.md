@@ -71,13 +71,19 @@ When the container runs, open `http://<your server>:8484/` in your browser.
 
 Good to know: a Docker container is stopped while it is backed up and started again afterwards; a VM is shut down and started again. Choose the schedule with that in mind.
 
+**Back up now** backs up everything. The small arrow beside it backs up one kind alone: **Folders only**, **Docker only** or **VMs only**.
+
 The appdata folder itself (`/mnt/user/appdata`, the folder that holds the data of all your containers) is never backed up as a whole: not as a path of a container, and it cannot be added as a folder either. A container's own folder inside it is backed up together with that container.
 
 For every folder, and for every path of a container, you can leave out subfolders you do not need back, such as caches or downloaded artwork: **Leave out folders …**. That saves space and time; after a restore they are missing.
 
+Under Docker and under VMs, **Hide switched-off ones** clears away the containers and VMs you do not back up. What is hidden is no longer counted, and it is back the moment you switch it on.
+
 ## Restoring, and the emergency
 
-On the page **Restore** you pick a folder, a container or a VM, pick a version and bring files back: **To another folder** or **To the original place**. Before files go back to the original place, the app shows what is already there and asks what should happen to the files that exist. Files that were not in the version stay where they are.
+The page **Restore** has a tab for folders, one for Docker containers and one for VMs. You pick an entry, pick a version and bring files back: **To another folder** or **To the original place**. Before files go back to the original place, the app shows what is already there and asks what should happen to the files that exist. Files that were not in the version stay where they are.
+
+On the Docker tab you can bring several containers back in one go: select them and choose **Restore selected …**. **Docker with appdata** puts the saved data back and, where it is missing, the Unraid template; what lies there today is renamed and stays next to it as a safety copy. **Docker only** puts back nothing but the Unraid templates that are missing. The app never creates a container itself: afterwards you install the containers again in Unraid under **Apps**, **Previous Apps**, where several can be selected and installed in one go.
 
 If the server is lost, the page **Help** (under **Settings**) and the sheet **In an emergency** list the steps. In short:
 
@@ -97,7 +103,7 @@ Unpack the ZIP and read `Guide.txt` inside. The files are called “Wiederherste
 
 ## Home Assistant
 
-If you run Home Assistant, it can show what the app backs up, where it goes, when it last ran and whether everything is fine: as sensors, and as a ready-made card for your dashboard. Home Assistant only reads; it cannot start, change or delete anything in the app.
+If you run Home Assistant, it can show what the app backs up, where it goes, when it last ran and whether everything is fine: as sensors, and as a ready-made card for your dashboard, with a history of the last runs. Home Assistant only reads; it cannot start, change or delete anything in the app.
 
 Everything starts in the app, under **Settings**, **Home Assistant**:
 

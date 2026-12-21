@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page, type Response } from '@playwright/test';
 import { finishAssistant } from './first-start.ts';
+import { openContainerFiles, openVmTab } from './restore-open.ts';
 
 // Copies in the demo mode (server `copy`, with the second target folder `ziel-2` behind DEMO_SECOND_TARGET): a container
 // and a VM with two targets are stopped once, backed up into the first target („Lokale Platte“, the source) and copied
@@ -119,9 +120,14 @@ async function checkLog(page: Page, name: string, runs: number, stop: RegExp, st
   expect(backedUp, text).toBeLessThan(started);
 }
 
-/** The page „Wiederherstellen“ for `what` from „Zweite Platte“: one state, the one that was copied. */
-async function checkRestore(page: Page, what: string): Promise<void> {
+/**
+ * The page „Wiederherstellen“ for `what` from „Zweite Platte“: one state, the one that was copied. A container is
+ * reached over the tab „Docker“ and „Dateien …“, a VM over the tab „VMs“.
+ */
+async function checkRestore(page: Page, what: string, kind: 'docker' | 'vms'): Promise<void> {
   await page.getByRole('link', { name: 'Wiederherstellen' }).click();
+  if (kind === 'docker') await openContainerFiles(page, what);
+  else await openVmTab(page);
   await page.getByLabel('Was', { exact: true }).selectOption({ label: what });
   await page.getByLabel('Von', { exact: true }).selectOption({ label: 'Zweite Platte' });
   await expect(page.getByLabel('Von', { exact: true }).locator('option:checked')).toHaveText('Zweite Platte');
@@ -163,7 +169,7 @@ test('copy: one stop, one copy', async ({ page, baseURL }) => {
   await page.getByRole('navigation').getByRole('link', { name: 'Übersicht' }).click();
   await openEntry(dockerArea(page), 'Nextcloud');
   await expect(dockerArea(page).getByText(/kopiert aus Lokale Platte/).first()).toBeVisible({ timeout: 30_000 });
-  await checkRestore(page, 'Nextcloud (Container)');
+  await checkRestore(page, 'Nextcloud', 'docker');
 
   // 5. The same with a VM: one shutdown, one start, one copy.
   await page.getByRole('navigation').getByRole('link', { name: 'Übersicht' }).click();
@@ -181,7 +187,7 @@ test('copy: one stop, one copy', async ({ page, baseURL }) => {
   await page.getByRole('navigation').getByRole('link', { name: 'Übersicht' }).click();
   await openEntry(vmArea(page), 'Windows 11');
   await expect(vmArea(page).getByText(/kopiert aus Lokale Platte/).first()).toBeVisible({ timeout: 30_000 });
-  await checkRestore(page, 'Windows 11 (VM)');
+  await checkRestore(page, 'Windows 11', 'vms');
 
   expect(seen.answers).toEqual([]);
   expect(seen.foreign).toEqual([]);

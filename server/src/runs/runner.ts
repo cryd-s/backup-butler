@@ -1592,7 +1592,9 @@ class BackupRun {
           : container.kind === 'vms' ? await this.vmRequest(item, target, container) : await this.containerRequest(item, target, container);
         outcome = await this.deps.restic.backup(
           repo,
-          request,
+          // A first upload names bytes while it runs: restic counts what really goes to the target (the owner's remark
+          // of 21.12.2026: what is read is not what is sent).
+          firstUpload ? { ...request, countAdded: true } : request,
           (p) => this.progressed(p, attemptLive, reading, progress),
           signals.length === 1 ? this.signal : AbortSignal.any(signals),
           this.limits.silenceMs(target),
@@ -1823,6 +1825,7 @@ class BackupRun {
     const upload = progress?.upload ?? null;
     this.announce({
       ...live, percent: p.percent, rereading, doneBytes: p.bytesDone, totalBytes: p.totalBytes,
+      ...(p.addedBytes === undefined ? {} : { addedBytes: p.addedBytes }),
       ...(rereading && progress !== null ? { rereadOf: progress.rereadOf } : {}),
       remainingSeconds: upload === null ? null : remainingSeconds(upload, target.uploadLimitMbit),
     }, false);

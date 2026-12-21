@@ -961,6 +961,20 @@ export const de = {
     off: 'Ausschalten',
     targets: 'Ziele \u2026',
     done: 'Fertig',
+    /** Folders only (21.12.2026): the picked folders are removed after one question, their backups always stay. */
+    removeFolders: {
+      button: 'Entfernen \u2026',
+      title: (n: number, name: string) => (n === 1 ? `\u201e${name}\u201c entfernen?` : `${n} Ordner entfernen?`),
+      text: (n: number): string => (n === 1 ? 'Der Ordner wird nicht mehr gesichert.' : 'Die Ordner werden nicht mehr gesichert.'),
+      /** Quiet, under the sentence where the backups are found (t.overview.removing.keepText). */
+      onlyKeep: 'Backups löschen geht nur für einen Ordner auf einmal: in seinem Eintrag unter \u201eEntfernen\u201c.',
+      submit: (n: number) => (n === 1 ? 'Ordner entfernen' : `${n} Ordner entfernen`),
+      /** Before the refusal when the folders before it were removed. */
+      soFar: (done: number, total: number) => `${done} von ${total} Ordnern sind entfernt.`,
+      /** The folder that was refused: its name before the reason. */
+      failedFor: (name: string, reason: string) => `\u201e${name}\u201c: ${reason}`,
+      done: (n: number) => (n === 1 ? '1 Ordner entfernt.' : `${n} Ordner entfernt.`),
+    },
     /** What the sign behind a name says before its notes, for screen readers: „Hinweis“ the (i), „Wichtig“ the warning. */
     hint: { info: 'Hinweis', warn: 'Wichtig' },
     /** „3 Ordner“, „1 Container“, „2 VMs“, „1 VM“. */
@@ -1020,6 +1034,22 @@ export const de = {
     /** More than 4 names: the first 2 and the rest counted („Dokumente, Fotos und 3 weitere“). */
     andMore: (first: string, n: number) => `${first} und ${n} weitere`,
   },
+  /** Ausgeschaltete Container und VMs ausblenden: nicht in der Liste, nicht mitgezählt. `what` ist „3 Container“, „1 VM“. */
+  hiding: {
+    hideOff: 'Ausgeschaltete ausblenden',
+    hideSelected: 'Ausblenden',
+    done: (what: string) => `${what} ausgeblendet.`,
+    stayed: (n: number) => (n === 1 ? 'Einer ist eingeschaltet und bleibt sichtbar.' : `${n} sind eingeschaltet und bleiben sichtbar.`),
+    onlyOff: 'Ausblenden geht nur bei ausgeschalteten. Die ausgewählten sind eingeschaltet und bleiben sichtbar.',
+    heading: 'Ausgeblendet',
+    line: (n: number) => `${n} ausgeblendet`,
+    unfold: 'anzeigen',
+    fold: 'verbergen',
+    showOne: 'Einblenden',
+    showOneLabel: (name: string) => `${name} einblenden`,
+    showAll: 'Alle einblenden',
+    allHidden: (kind: AreaKind): string => (kind === 'vms' ? 'Alle VMs sind ausgeblendet.' : 'Alle Container sind ausgeblendet.'),
+  },
   /** „Was soll nach <Ziel>?“ (Etappe 9, Design 8.3). */
   targetEntries: {
     title: (target: string) => `Was soll nach ${target}?`,
@@ -1053,6 +1083,16 @@ export const de = {
     protectedOn: (size: string, targets: number) =>
       targets === 0 ? size : targets === 1 ? `${size} auf 1 Ziel` : `${size} auf ${targets} Zielen`,
     backupNow: 'Jetzt sichern',
+    /**
+     * The small button beside „Jetzt sichern" and its menu: one kind alone. `nothingOn` and `noTarget` stand quietly
+     * behind a kind that cannot be backed up alone right now.
+     */
+    backupPart: {
+      menu: 'Nur einen Teil sichern',
+      only: { folders: 'Nur Ordner', docker: 'Nur Docker', vms: 'Nur VMs' },
+      nothingOn: 'nichts eingeschaltet',
+      noTarget: 'kein Ziel gewählt',
+    },
     /** The one line under the headline of a warning or an error: why. */
     reasons: {
       nothingOn: 'Kein Ordner, kein Container und keine VM ist zum Sichern eingeschaltet.',
@@ -1092,7 +1132,7 @@ export const de = {
       copyStalled: (item: string, target: string, days: number, vm: boolean) =>
         `Die erste Kopie von ${item} nach ${target} kommt seit ${days} Tagen nicht voran. Drück bei ${item} „Jetzt sichern“, damit es weitergeht; ${item} wird dafür kurz ${vm ? 'heruntergefahren' : 'angehalten'}.`,
       uploadHint: (item: string, target: string, done: string, total: string, remaining: string, limit: string | null) =>
-        `${item} wird zum ersten Mal zu ${target} hochgeladen, ${done} von ${total}, ${remaining}${limit === null ? '' : ` bei höchstens ${limit}`}.`,
+        `${item} wird zum ersten Mal zu ${target} hochgeladen, ${done} von ${total} durchgesehen, ${remaining}${limit === null ? '' : ` bei höchstens ${limit}`}.`,
       uploadStalled: (item: string, target: string, days: number) =>
         `Das erste Hochladen von ${item} zu ${target} kommt seit ${days} Tagen nicht voran. Drück bei ${item} \u201eJetzt sichern\u201c, damit es weitergeht.`,
       shrunk: (name: string) =>
@@ -1178,9 +1218,16 @@ export const de = {
       toTarget: (item: string, target: string) => `${item} zu ${target}`,
       firstUploadTitle: (item: string, target: string) => `${item} zu ${target}, erstes Hochladen`,
       progressLimit: (limit: string) => `bei höchstens ${limit}`,
-      /** How far a first upload is while it runs; `limit` null: without a limit. */
+      /** How far a first copy from a target in the house is while it runs; `limit` null: without a limit. */
       progress: (done: string, total: string, remaining: string, limit: string | null) =>
         `${done} von ${total}, ${remaining}${limit === null ? '' : ` bei höchstens ${limit}`}.`,
+      /**
+       * How far a first upload by a backup is: what the app has read of the entry, and what of that really went to the
+       * target (`added`; null while none is counted). The two differ: nothing goes up twice, and the rest goes packed
+       * (the owner's remark of 21.12.2026).
+       */
+      progressRead: (done: string, total: string, added: string | null, remaining: string, limit: string | null) =>
+        `${done} von ${total} durchgesehen${added === null ? '' : `, davon bisher ${added} neu hochgeladen`}, ${remaining}${limit === null ? '' : ` bei höchstens ${limit}`}.`,
       yieldNote: (time: string, target: string) => `Um ${time} macht es Platz für das Backup in ${target} und geht danach weiter.`,
       restarting: (item: string, target: string, limit: string) => `${item} zu ${target}: Grenze jetzt ${limit}, geht gleich weiter.`,
       /** The limit was taken away: no number to name. */
@@ -1207,6 +1254,8 @@ export const de = {
     switchLabel: (name: string) => `${name} sichern`,
     subfoldersSome: (selected: number, total: number) => `${selected} von ${total} Unterordnern`,
     subfoldersAll: (total: number) => `alle ${total} Unterordner`,
+    /** Behind the name of a share whose subfolders are entries, not the share itself (21.12.2026): how many are. */
+    onlySubfolders: (n: number) => `nur ${n} Unterordner`,
     notBackedUp: 'nicht gesichert',
     waitingFirst: 'wartet auf das erste Backup',
     /** The last backup of a target line in an opened entry when files could not be read: always in words, never the colour alone. */
@@ -1233,7 +1282,7 @@ export const de = {
     removing: {
       keep: 'Backups behalten',
       keepText:
-        'Die vorhandenen Backups bleiben im Ziel liegen. Du findest sie danach auf der Seite \u201eWiederherstellen\u201c unter \u201eEntfernte Einträge \u2026\u201c und kannst dort Dateien zurückholen oder einzelne Stände löschen.',
+        'Die vorhandenen Backups bleiben im Ziel liegen. Du findest sie danach auf der Seite \u201eWiederherstellen\u201c im Reiter \u201eOrdner\u201c unter \u201eEntfernte Einträge \u2026\u201c und kannst dort Dateien zurückholen oder einzelne Stände löschen.',
       delete: 'Backups löschen',
       deleteTextTargets: (targets: string) =>
         `Alle Stände dieses Ordners in ${targets} werden gelöscht. Das lässt sich nicht rückgängig machen. Den Speicherplatz gibt das Aufräumen frei; sofort geht es mit \u201eJetzt aufräumen\u201c unter \u201eEinstellungen\u201c.`,
@@ -1254,7 +1303,7 @@ export const de = {
     removingContainer: {
       removeText: 'Der Container wird nicht mehr gesichert.',
       keepText:
-        'Die vorhandenen Backups bleiben im Ziel liegen. Du findest sie danach auf der Seite „Wiederherstellen“ unter „Entfernte Einträge …“ und kannst dort Dateien zurückholen oder einzelne Stände löschen.',
+        'Die vorhandenen Backups bleiben im Ziel liegen. Du findest sie danach auf der Seite „Wiederherstellen“ im Reiter „Docker“ unter „Dateien eines entfernten Containers …“ und kannst dort Dateien zurückholen oder einzelne Stände löschen.',
       deleteTextTargets: (targets: string) =>
         `Alle Stände dieses Containers in ${targets} werden gelöscht. Das lässt sich nicht rückgängig machen. Den Speicherplatz gibt das Aufräumen frei; sofort geht es mit „Jetzt aufräumen“ unter „Einstellungen“.`,
       partlyDeleted: (deleted: string, notDeleted: string) =>
@@ -1276,7 +1325,7 @@ export const de = {
     removingVm: {
       removeText: 'Die VM wird nicht mehr gesichert.',
       keepText:
-        'Die vorhandenen Backups bleiben im Ziel liegen. Du findest sie danach auf der Seite „Wiederherstellen“ unter „Entfernte Einträge …“ und kannst sie dort ganz zurückspielen, einzelne Dateien zurückholen oder einzelne Stände löschen.',
+        'Die vorhandenen Backups bleiben im Ziel liegen. Du findest sie danach auf der Seite „Wiederherstellen“ im Reiter „VMs“ unter „Entfernte Einträge …“ und kannst sie dort ganz zurückspielen, einzelne Dateien zurückholen oder einzelne Stände löschen.',
       deleteTextTargets: (targets: string) =>
         `Alle Stände dieser VM in ${targets} werden gelöscht. Das lässt sich nicht rückgängig machen. Den Speicherplatz gibt das Aufräumen frei; sofort geht es mit „Jetzt aufräumen“ unter „Einstellungen“.`,
       partlyDeleted: (deleted: string, notDeleted: string) =>
@@ -1308,27 +1357,25 @@ export const de = {
       choose: 'Ordner wählen',
       subfoldersOf: (name: string) => `Unterordner von \u201e${name}\u201c`,
       hint: 'Was du abwählst, wird nicht gesichert. Neue Unterordner kommen automatisch dazu.',
-      /** Under the picker while no folder is chosen. */
-      noneChosen: 'Hake die Ordner an, die gesichert werden sollen. Ein Klick auf den Namen zeigt, was darin liegt.',
-      /** The heading of the folders chosen, read out when it changes. */
-      chosenCount: (n: number) => (n === 1 ? '1 Ordner ausgewählt' : `${n} Ordner ausgewählt`),
+      /** Under the picker while no folder was added in this opening. */
+      noneChosen:
+        'Hake die Ordner an, die gesichert werden sollen; der Haken fügt sie gleich hinzu. Ein Klick auf den Namen zeigt, was darin liegt.',
+      /** The heading of the folders added in this opening, read out when it changes. */
+      addedCount: (n: number) => (n === 1 ? '1 Ordner hinzugefügt' : `${n} Ordner hinzugefügt`),
       allSubfolders: 'alle Unterordner',
       deselectedCount: (n: number) => (n === 1 ? '1 Unterordner abgewählt' : `${n} Unterordner abgewählt`),
-      /** Opens the subfolders of a chosen folder below its row. */
+      /** Opens the subfolders of a folder added below its row. */
       deselect: 'Unterordner abwählen',
       remove: 'Entfernen',
       removeNamed: (name: string) => `${name} entfernen`,
-      submit: 'Hinzufügen',
-      /** The button with more than one folder chosen. */
-      submitMany: (n: number) => `${n} Ordner hinzufügen`,
+      /** The one button of the dialog: everything is stored already, it only closes. */
+      done: 'Fertig',
       /** Etappe 17: the appdata folder itself is never added. The note in its row, and the sentence inside it. */
       appdataNote: 'wird nie als Ganzes gesichert',
       appdataWhy:
         'Das ganze appdata-Verzeichnis sichert die App nie. Wähle die Ordner darin, die du sichern willst; die Daten eines Containers sichert die App unter \u201eDocker\u201c mit dem Container.',
-      /** Several folders were sent and this one was refused: its name before the reason. */
+      /** A tick was refused: the folder's name before the reason. */
       failedFor: (name: string, reason: string) => `„${name}“: ${reason}`,
-      /** Before the refusal when the folders before it were added. */
-      addedSoFar: (done: number, total: number) => `${done} von ${total} Ordnern sind hinzugefügt.`,
       /** Above the ticks of the targets. */
       saveIn: 'Sichern in',
       onlyTarget: (target: string, rhythm: string) => `Wird in ${target} gesichert, ${rhythm}.`,
@@ -1347,14 +1394,14 @@ export const de = {
     pairManual: 'Nur von Hand',
     pairLast: (ago: string) => `letzter Erfolg ${ago}`,
     firstUpload: (done: string, total: string, remaining: string, limit: string | null) =>
-      `erstes Hochladen: ${done} von ${total}, ${remaining}${limit === null ? '' : ` bei höchstens ${limit}`}.`,
+      `erstes Hochladen: ${done} von ${total} durchgesehen, ${remaining}${limit === null ? '' : ` bei höchstens ${limit}`}.`,
     firstUploadNotSafe: (item: string) => `Bis es fertig ist, ist ${item} dort noch nicht gesichert.`,
     firstUploadPaused: (done: string, total: string) =>
-      `erstes Hochladen angehalten: ${done} von ${total}. Geht nach dem nächsten geplanten Backup weiter.`,
+      `erstes Hochladen angehalten: ${done} von ${total} durchgesehen. Geht nach dem nächsten geplanten Backup weiter.`,
     firstUploadPausedManual: (done: string, total: string) =>
-      `erstes Hochladen angehalten: ${done} von ${total}. Geht mit \u201eJetzt sichern\u201c weiter.`,
+      `erstes Hochladen angehalten: ${done} von ${total} durchgesehen. Geht mit \u201eJetzt sichern\u201c weiter.`,
     firstUploadStalledRow: (done: string, total: string) =>
-      `erstes Hochladen kommt nicht voran: ${done} von ${total}. Drück \u201eJetzt sichern\u201c, damit es weitergeht.`,
+      `erstes Hochladen kommt nicht voran: ${done} von ${total} durchgesehen. Drück \u201eJetzt sichern\u201c, damit es weitergeht.`,
     overdueRow: (target: string, days: number) => `${target} ${sinceDays(days)} nicht`,
     /** A pair never backed up although its first backup was due (Design 4.4). */
     neverRow: (target: string) => `${target} noch nie`,
@@ -1416,9 +1463,9 @@ export const de = {
         `${item} hat Stände in ${target}. Sie bleiben dort, und du kannst sie weiter zurückholen. Die App entfernt dort keine alten Stände mehr.`,
       /** `measured`: the speed is the one last measured at the target, not its limit. */
       confirmUpload: (size: string, target: string, speed: string, duration: string, measured: boolean) =>
-        `Das erste Backup lädt alle ${size} zu ${target} hoch. Bei ${measured ? 'etwa' : 'höchstens'} ${speed} dauert das ${duration} am Stück. Andere Backups laufen in der Zeit trotzdem: Das Hochladen hält für sie an und geht danach weiter.`,
+        `Das erste Backup lädt bis zu ${size} zu ${target} hoch. Bei ${measured ? 'etwa' : 'höchstens'} ${speed} dauert das ${duration} am Stück. Andere Backups laufen in der Zeit trotzdem: Das Hochladen hält für sie an und geht danach weiter.`,
       /** Without a limit or a measurement, or without the size of the folder: no duration. */
-      confirmUploadSize: (size: string, target: string) => `Das erste Backup lädt alle ${size} zu ${target} hoch.`,
+      confirmUploadSize: (size: string, target: string) => `Das erste Backup lädt bis zu ${size} zu ${target} hoch.`,
       /** `picked`: how many of the subfolders are picked, when some are deselected; null for the whole folder. */
       confirmUploadNoSize: (target: string, picked: { selected: number; total: number } | null) =>
         picked === null
@@ -1490,6 +1537,65 @@ export const de = {
     everyDays: (days: number, time: string) => `alle ${days} Tage um ${time}`,
     monthly: (day: number, time: string) => `monatlich am ${day}. um ${time}`,
     manual: 'nur von Hand',
+  },
+  /** The page „Wiederherstellen“ of the app (21.12.2026): its tabs and the tab „Docker“. Not under `restore`: the program for the PC takes those texts over whole (program/host.ts), and these sentences speak of the app. */
+  restorePage: {
+    /** The tabs of the page (21.12.2026): folders, containers and VMs each on their own. */
+    tabs: { label: 'Was du wiederherstellst', folders: 'Ordner', docker: 'Docker', vms: 'VMs' },
+    /** The tab „Docker“: several containers in one go, „nur Docker“ or „Docker mit appdata“. */
+    containers: {
+      lead: 'Hake an, was zurückkommen soll. Danach wählst du, ob nur die Unraid-Vorlage zurückkommt oder auch die Daten.',
+      none: 'Die App sichert noch keinen Container.',
+      selectAll: 'Alle auswählen',
+      selected: (count: number) => `${count} ausgewählt`,
+      fromLabel: (name: string) => `Ziel für ${name}`,
+      lastBackup: (when: string) => `letztes Backup ${when}`,
+      noBackup: 'noch kein Backup',
+      files: 'Dateien \u2026',
+      filesOf: (name: string) => `Einzelne Dateien von ${name} \u2026`,
+      submit: 'Ausgewählte zurückspielen \u2026',
+      formerLink: 'Dateien eines entfernten Containers \u2026',
+      back: 'Zurück zu allen Containern',
+      dialog: {
+        title: (count: number) => (count === 1 ? 'Container zurückspielen' : `${count} Container zurückspielen`),
+        question: 'Was soll zurückkommen?',
+        full: 'Docker mit appdata',
+        fullText:
+          'Die gesicherten Daten kommen an ihren Platz zurück, dazu die Unraid-Vorlage, wo sie fehlt. Was heute dort liegt, benennt die App um; es bleibt als Sicherheitskopie daneben liegen.',
+        template: 'Nur Docker',
+        templateText: 'Nur die Unraid-Vorlage kommt zurück, wo sie fehlt. Die App hält keinen Container an und ändert nichts an den Daten.',
+        next: 'Weiter',
+        back: 'Zurück',
+        checking: (done: number, count: number) => `Die App prüft ${done} von ${count} \u2026`,
+        stateLabel: (name: string) => `Stand von ${name}`,
+        noState: 'In diesem Ziel liegt kein Stand. Wird ausgelassen.',
+        templateLine: 'Die Vorlage aus diesem Stand kommt zurück, wenn sie fehlt.',
+        paths: (count: number, size: string) => (count === 1 ? `1 Pfad, ${size}` : `${count} Pfade, ${size}`),
+        running: 'Läuft: wird angehalten und danach wieder gestartet.',
+        stopped: 'Ist aus und bleibt aus.',
+        gone: 'Gibt es in Docker nicht mehr: Du legst ihn danach in Unraid neu an.',
+        group: (names: string) => `Mit ihm halten an: ${names}.`,
+        noPaths: 'In diesem Stand liegen keine Daten. Nur die Vorlage kommt zurück, wenn sie fehlt.',
+        short: 'Zu wenig Platz, um das Heutige als Sicherheitskopie zu behalten. Wird ausgelassen.',
+        shortHint: 'Ohne Sicherheitskopie geht es nur einzeln: „Dateien \u2026“ beim Container, dann „Ganzen Container zurückspielen \u2026“.',
+        skipped: 'Wird ausgelassen.',
+        confirm: (count: number) =>
+          count === 1
+            ? 'Ich will diesen Container zurückspielen. Was heute an seinen Plätzen liegt, wird umbenannt und nicht gelöscht.'
+            : `Ich will diese ${count} Container zurückspielen. Was heute an ihren Plätzen liegt, wird umbenannt und nicht gelöscht.`,
+        submitFull: (count: number) => (count === 1 ? 'Container zurückspielen' : `${count} Container zurückspielen`),
+        submitTemplate: (count: number) => (count === 1 ? 'Vorlage zurückholen' : `${count} Vorlagen zurückholen`),
+        nothingLeft: 'Keiner der ausgewählten Container lässt sich so zurückspielen.',
+        sending: (done: number, count: number) => `Die App reiht ${done} von ${count} ein \u2026`,
+        queued: 'Eingereiht.',
+        done: (count: number) =>
+          count === 1
+            ? 'Der Lauf ist eingereiht. Unter „Protokoll“ siehst du, wie weit er ist.'
+            : `${count} Läufe sind eingereiht. Die App arbeitet sie nacheinander ab; unter „Protokoll“ siehst du, wie weit sie ist.`,
+        unraidNext:
+          'Einen Container, den es in Docker nicht mehr gibt, legst du danach in Unraid neu an: „Apps“, „Previous Apps“. Dort lassen sich mehrere anhaken und in einem Zug installieren.',
+      },
+    },
   },
   restore: {
     title: 'Wiederherstellen', what: 'Was', from: 'Von', state: 'Stand', former: 'Entfernte Einträge \u2026', formerTarget: 'In welchem Ziel?',
@@ -1774,6 +1880,9 @@ export const de = {
       paused: 'ist pausiert; die App sichert ihn erst, wenn er wieder läuft oder aus ist',
       startFailed: 'ließ sich nach dem Backup nicht starten',
       noPathTicked: 'Kein Pfad angehakt: Gesichert werden nur Vorlage und Beschreibung, ohne Anhalten.',
+      noPathOk: 'Ist in Ordnung',
+      noPathTickedOk: 'Kein Pfad angehakt, von dir bestätigt: Gesichert werden nur Vorlage und Beschreibung, ohne Anhalten.',
+      noPathWarnAgain: 'Wieder warnen',
       gone:
         'Diesen Container gibt es in Docker nicht mehr. Seine Backups bleiben. Heißt er jetzt anders, schalte ihn unter dem neuen Namen ein und entferne diesen Eintrag.',
       goneHeading: 'Nicht mehr vorhanden',
@@ -2237,9 +2346,9 @@ export const de = {
         `${target}: Grenze aufgehoben, vorher ${from} Mbit/s. ${item} lädt ohne Grenze weiter.`,
       /** The subfolders of a folder changed while its backup worked; folder and target stand before it (pairStep). */
       choice_changed: 'Auswahl der Unterordner geändert. Das Backup beginnt mit der neuen Auswahl neu; schon Hochgeladenes muss nicht noch einmal hoch.',
-      upload_paused_yield: (done: string, total: string) => `${done} von ${total} hochgeladen. Macht Platz und geht danach weiter.`,
+      upload_paused_yield: (done: string, total: string) => `${done} von ${total} durchgesehen. Macht Platz und geht danach weiter.`,
       upload_paused_cancelled: (done: string, total: string) =>
-        `${done} von ${total} hochgeladen. Geht nach dem nächsten geplanten Backup weiter oder mit \u201eJetzt sichern\u201c.`,
+        `${done} von ${total} durchgesehen. Geht nach dem nächsten geplanten Backup weiter oder mit \u201eJetzt sichern\u201c.`,
       // Kopieren auf ein zweites Ziel (Teil 5, Design 10): Sätze mit Namen, die Seite setzt nichts davor.
       copy_done: (name: string, stateTime: string, source: string, target: string, duration: string) =>
         `${name}: Stand vom ${stateTime} von ${source} nach ${target} kopiert (${duration}).`,
@@ -2518,6 +2627,15 @@ export const de = {
       whole_restore_container_gone_no_template: wholeGoneNoTemplate,
       template_written: (name: string) => `Unraid-Vorlage von ${name} wieder angelegt.`,
       template_write_failed: (name: string) => `Die Unraid-Vorlage von ${name} ließ sich nicht anlegen. Die Daten sind zurück.`,
+      /** template_write_failed with data alone („nur Docker“): no data came with it. */
+      template_write_failed_alone: (name: string) => `Die Unraid-Vorlage von ${name} ließ sich nicht anlegen.`,
+      template_kept: (name: string) => `Die Unraid-Vorlage von ${name} ist schon da. Die App hat nichts geändert.`,
+      template_install_next: (name: string) =>
+        `${name} gibt es in Docker nicht. Leg ihn in Unraid neu an: „Apps“, „Previous Apps“ (dort lassen sich mehrere anhaken), oder „Docker“, „Container hinzufügen“, bei „Vorlage“ my-${name} wählen, „Anwenden“. Unraid lädt dabei das Image neu.`,
+      template_not_mounted: (name: string) =>
+        `Die Unraid-Vorlage von ${name} wurde nicht angelegt: Die Einbindung „Unraid-Vorlagen“ fehlt. Unter „Docker“ steht, wie du sie hinzufügst.`,
+      template_not_in_state: (name: string) =>
+        `In diesem Stand von ${name} liegt keine Unraid-Vorlage, oder sie ließ sich nicht lesen. Die App hat nichts angelegt.`,
       // VMs (Etappe 5, Design 10): each sentence names the VM itself.
       vm_shut_down: (name: string, seconds: number) => `${name} heruntergefahren (${seconds} s).`,
       vm_forced_off: (name: string, minutes: number) =>
@@ -3470,6 +3588,7 @@ export const de = {
           ...EMERGENCY_STEPS.map((step, index) => `${index + 1}. ${step}`),
           'Ist dein Ziel Google Drive, fragt die App zuerst nach deinem Google-Zugang, wie beim ersten Anlegen.',
           'Liegen in deinem Ziel noch keine gesicherten Einstellungen, weil seine Backups von einer älteren Version der App stammen, wähle „Ohne Einstellungen weiter“: Die App übernimmt nur dieses Ziel, und deine Einträge findest du unter „Wiederherstellen“ bei den entfernten Einträgen. Ordner, Haken und Zeitpläne richtest du dann neu ein.',
+          'Mehrere Container holst du in einem Zug zurück: unter „Wiederherstellen“ im Reiter „Docker“ anhaken, dann „Ausgewählte zurückspielen …“. „Docker mit appdata“ bringt die Daten und die Unraid-Vorlagen zurück, „Nur Docker“ nur die Vorlagen. Die Container selbst legst du danach in Unraid an: „Apps“, „Previous Apps“; dort lassen sich mehrere anhaken und in einem Zug installieren.',
           'Den Verlauf (das Protokoll) bringt der neue Server nicht mit. Er beginnt leer, mit dem Eintrag der Übernahme.',
         ],
       },

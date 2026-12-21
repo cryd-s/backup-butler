@@ -243,7 +243,9 @@ export function registerItemRoutes(app: FastifyInstance, deps: AppDeps, log: (li
     // What the person ticked is what the next folder ticks beforehand.
     if (targetIds.length > 0) deps.areas.setDefaultTargets('folders', targetIds);
     // The folder has just been checked; only its subfolders are read for the answer, unknown when not in time.
-    return reply.code(201).send(folderItemView(item, itemParts(deps, item, new Date()), await subfolderFacts(folder, fileLimit())));
+    return reply.code(201).send(
+      folderItemView(item, itemParts(deps, item, new Date()), await subfolderFacts(folder, fileLimit()), deps.sharesRoot),
+    );
   });
 
   app.get('/api/items/:id/subfolders', NAMED_ERRORS, async (request, reply) => {
@@ -319,7 +321,7 @@ export function registerItemRoutes(app: FastifyInstance, deps: AppDeps, log: (li
       if (deps.pairs.restartUploads(item.id, new Date().toISOString()) > 0) deps.events.emit({ type: 'changed', what: 'overview' });
       deps.queue.choiceChanged(item.id);
     }
-    return folderItemView(changed, itemParts(deps, changed, new Date()), facts);
+    return folderItemView(changed, itemParts(deps, changed, new Date()), facts, deps.sharesRoot);
   });
 
   // The targets a folder ticks and its own numbers, together: the dialog „Wohin und wie lange". Which pairs it has is

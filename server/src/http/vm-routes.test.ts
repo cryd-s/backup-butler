@@ -308,6 +308,63 @@ describe('PATCH /api/vms/:uuid', () => {
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ id: made.id, enabled: false, vm: { state: 'gone' } });
   });
+
+  describe('hidden', () => {
+    it.each([1, 'true', null, {}])('hidden %j is invalid_input hidden', async (value) => {
+      const res = await patchVm(U2, { hidden: value });
+      expect([res.statusCode, res.json()]).toEqual([400, refused('invalid_input', 'hidden')]);
+    });
+
+    it('hides a switched-off VM by its UUID without making a row, and shows it again', async () => {
+      const res = await patchVm(U2, { hidden: true });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ vm: { uuid: U2, hidden: true } });
+      expect(t.settings.get('vms_hidden')).toBe(JSON.stringify([U2]));
+      expect(vms.byUuid(U2)).toBeNull();
+      expect(vms.seenUuids()).toContain(U2);
+      expect((await shown(U2)).vm.hidden).toBe(true);
+      expect((await shown(U1)).vm.hidden).toBe(false);
+      const back = await patchVm(U2.toUpperCase(), { hidden: false });
+      expect(back.statusCode).toBe(200);
+      expect(back.json()).toMatchObject({ vm: { hidden: false } });
+      expect(t.settings.get('vms_hidden')).toBe('[]');
+    });
+
+    it('refuses to hide a switched-on VM, also in the same request', async () => {
+      row(U1, 'Windows 11', [home.id], true);
+      expect([(await patchVm(U1, { hidden: true })).statusCode, (await patchVm(U1, { hidden: true })).json()])
+        .toEqual([400, refused('invalid_input', 'hidden')]);
+      const both = await patchVm(U2, { enabled: true, hidden: true, confirmed: true });
+      expect(both.json()).toEqual(refused('invalid_input', 'hidden'));
+      expect(vms.byUuid(U2)).toBeNull();
+      expect(t.settings.get('vms_hidden')).toBeNull();
+    });
+
+    it('switching a hidden VM on takes it out of the list, so that it shows when it is off again', async () => {
+      await patchVm(U2, { hidden: true });
+      const on = await patchVm(U2, { enabled: true, confirmed: true });
+      expect(on.statusCode).toBe(200);
+      expect(on.json()).toMatchObject({ vm: { hidden: false } });
+      expect(t.settings.get('vms_hidden')).toBe('[]');
+      expect((await patchVm(U2, { enabled: false })).json()).toMatchObject({ vm: { hidden: false } });
+    });
+
+    it('a transient VM, an unknown one and a missing libvirt are refused; nothing is stored', async () => {
+      expect((await patchVm(U3, { hidden: true })).json()).toEqual(refused('invalid_input', 'uuid'));
+      const unknown = await patchVm('0a1b2c3d-0000-4000-8000-000000000009', { hidden: true });
+      expect([unknown.statusCode, unknown.json()]).toEqual([404, refused('not_found')]);
+      fake.setAccess('unreachable');
+      const down = await patchVm(U1, { hidden: true });
+      expect([down.statusCode, down.json()]).toEqual([503, refused('libvirt_unreachable')]);
+      expect(t.settings.get('vms_hidden')).toBeNull();
+    });
+
+    it('writing drops UUIDs libvirt no longer has', async () => {
+      t.settings.set('vms_hidden', JSON.stringify(['0a1b2c3d-0000-4000-8000-000000000009']));
+      expect((await patchVm(U2, { hidden: true })).statusCode).toBe(200);
+      expect(t.settings.get('vms_hidden')).toBe(JSON.stringify([U2]));
+    });
+  });
 });
 
 describe('POST /api/vms/:uuid/restore-done', () => {

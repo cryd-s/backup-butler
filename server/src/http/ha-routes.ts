@@ -2,9 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
-import type { ApiErrorBody, HaKeyCreated, HaKeyView, HaStatus } from '../api-types.ts';
+import type { ApiErrorBody, HaKeyCreated, HaKeyView, HaRun, HaStatus, Lang } from '../api-types.ts';
 import { readIntegrationFolder, writeTarGz, writeZip } from '../ha/archive.ts';
 import { HaKey } from '../ha/key.ts';
+import { composeHaRuns } from '../ha/recent.ts';
+import { HA_RECENT_MAX } from '../limits.ts';
 import { composeHaStatus, haAppId } from '../ha/status.ts';
 import { languageOf } from '../language.ts';
 import { ensureInstallId } from '../store/app-identity.ts';
@@ -37,6 +39,33 @@ export function registerHaRoutes(app: FastifyInstance, deps: AppDeps): void {
 
   const viewOf = (): HaKeyView => ({ ...key.view(), integrationVersion: folder?.version ?? null });
 
+  /**
+   * The last finished runs for the status: two small queries (the runs, then the finished backups of exactly these runs)
+   * and the names of the destinations and folders. A run the store cannot read must not take the whole status down: the
+   * card then simply has no history this minute.
+   */
+  const recentRuns = (language: Lang): HaRun[] => {
+    try {
+      const runs = deps.runs.recentFinished(HA_RECENT_MAX);
+      const names = new Map<string, string | null>();
+      for (const run of runs) {
+        const { scope } = run;
+        let name: string | null = null;
+        if (scope.kind === 'target') name = deps.targets.get(scope.targetId)?.name ?? null;
+        else if (scope.kind === 'item') {
+          // As the log page: a folder the app no longer knows is named by its first step for these kinds.
+          name = deps.items.get(scope.itemId)?.name
+            ?? (run.kind === 'restore' || run.kind === 'download' || run.kind === 'delete_states' ? deps.runs.firstItemName(run.id) : null);
+        }
+        names.set(run.id, name);
+      }
+      const backups = runs.filter((run) => run.kind === 'backup').map((run) => run.id);
+      return composeHaRuns(runs, deps.runs.backupDoneOf(backups), names, language);
+    } catch {
+      return [];
+    }
+  };
+
   // Home Assistant asks with the key, not with a session (the guards let this route through).
   app.get('/api/ha/status', NAMED_ERRORS, async (request, reply): Promise<HaStatus | typeof reply> => {
     const presented = BEARER.exec(request.headers.authorization ?? '')?.[1];
@@ -45,12 +74,14 @@ export function registerHaRoutes(app: FastifyInstance, deps: AppDeps): void {
     }
     const now = new Date();
     const overview = await deps.overview.getOverview(now);
+    const language = languageOf(deps.settings);
     return composeHaStatus(overview, {
       appId: haAppId(ensureInstallId(deps.settings)),
       version: deps.version,
       server: deps.serverName,
-      language: languageOf(deps.settings),
+      language,
       now,
+      recent: recentRuns(language),
     });
   });
 

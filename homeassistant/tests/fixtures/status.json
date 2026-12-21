@@ -51,5 +51,41 @@
     { "id": "dest-storagebox", "name": "Storage Box", "kind": "storagebox", "level": "ok", "usedBytes": 612000000000, "freeBytes": 388000000000, "totalBytes": 1000000000000, "lastSuccessAt": "2026-12-19T02:12:40.000Z", "nextDueAt": "2026-12-20T02:00:00.000Z", "entryCount": 2 },
     { "id": "dest-onedrive", "name": "OneDrive", "kind": "onedrive", "level": "warning", "usedBytes": 210000000000, "freeBytes": 814000000000, "totalBytes": 1024000000000, "lastSuccessAt": "2026-12-18T20:05:10.000Z", "nextDueAt": "2026-12-19T20:00:00.000Z", "entryCount": 2 },
     { "id": "dest-usb", "name": "USB-Platte", "kind": "usb", "level": "ok", "usedBytes": 21500000000, "freeBytes": null, "totalBytes": null, "lastSuccessAt": "2026-12-18T03:30:00.000Z", "nextDueAt": "2026-12-19T03:30:00.000Z", "entryCount": 2 }
+  ],
+  "recent": [
+    {
+      "kind": "backup", "trigger": "schedule", "what": "Storage Box", "areas": ["folders", "docker"],
+      "startedAt": "2026-12-19T02:00:05.000Z", "finishedAt": "2026-12-19T02:12:40.000Z", "result": "ok",
+      "newBytes": 1200000000, "itemCount": 3,
+      "done": [
+        { "entry": "Nextcloud", "destination": "Storage Box", "newBytes": 840000000 },
+        { "entry": "Paperless", "destination": "Storage Box", "newBytes": 360000000 },
+        { "entry": "Dokumente", "destination": "Storage Box", "newBytes": 0 }
+      ],
+      "more": 0
+    },
+    {
+      "kind": "backup", "trigger": "manual", "what": "Fotos", "areas": ["folders"],
+      "startedAt": "2026-12-18T20:03:00.000Z", "finishedAt": "2026-12-18T20:05:10.000Z", "result": "warning",
+      "newBytes": 52000000, "itemCount": 1,
+      "done": [
+        { "entry": "Fotos", "destination": "OneDrive", "newBytes": 52000000 }
+      ],
+      "more": 0
+    },
+    {
+      "kind": "backup", "trigger": "schedule", "what": "alles", "areas": ["folders", "docker", "vms"],
+      "startedAt": "2026-12-18T03:30:00.000Z", "finishedAt": "2026-12-18T03:41:00.000Z", "result": "error",
+      "newBytes": 0, "itemCount": 12,
+      "done": [
+        { "entry": "Plex", "destination": "USB-Platte", "newBytes": 0 }
+      ],
+      "more": 11
+    },
+    {
+      "kind": "check", "trigger": "manual", "what": "Prüfen", "areas": [],
+      "startedAt": "2026-12-17T18:00:00.000Z", "finishedAt": "2026-12-17T18:04:00.000Z", "result": "ok",
+      "newBytes": 0, "itemCount": 0, "done": [], "more": 0
+    }
   ]
 }

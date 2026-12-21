@@ -1,16 +1,24 @@
-import type { Overview } from '@api';
+import type { Overview, RestoreFolder } from '@api';
 import { type QueryClient, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { getOverview } from '../api.ts';
+import { ContainerRestoreList } from '../components/ContainerRestoreList.tsx';
 import { DeleteStatesDialog } from '../components/DeleteStatesDialog.tsx';
 import { OriginalPlaceDialog } from '../components/OriginalPlaceDialog.tsx';
 import { WholeContainerDialog } from '../components/WholeContainerDialog.tsx';
 import { WholeVmDialog } from '../components/WholeVmDialog.tsx';
-import { RestoreView, statesQuery, type PickContext, type StateContext } from '../restore/RestoreView.tsx';
+import { getRestoreFolders } from '../restore/api.ts';
+import { FORMER_ENTRIES, RestoreView, statesQuery, type PickContext, type StateContext } from '../restore/RestoreView.tsx';
 import { PATHS_MAX } from '../restore/selection.ts';
 import { t } from '../strings.ts';
+import '../styles/restore.css';
 import '../styles/setup-backup.css';
 import '../styles/shell.css';
+
+/** The tabs of the page (21.12.2026): what is restored stands apart by its kind. */
+const TABS = ['folders', 'docker', 'vms'] as const;
+type Tab = (typeof TABS)[number];
+const tabOf = (entry: RestoreFolder): Tab => (entry.vm === true ? 'vms' : entry.container === true ? 'docker' : 'folders');
 
 /**
  * „An den alten Platz …" in the bar of what is picked: opens the dialog with what is picked at the moment of the press.
@@ -197,9 +205,24 @@ function containerFacts(overview: Overview | undefined, ctx: PickContext) {
   return overview?.areas.find((area) => area.kind === 'docker')?.items.find((one) => one.id === ctx.itemId)?.container;
 }
 
-/** The page of the app: the shared view, with the place of the old folder, the removed folders and „Stände löschen". */
+/**
+ * The page of the app: the shared view, with the place of the old folder, the removed folders and „Stände löschen".
+ * Since 21.12.2026 on three tabs: „Ordner“ and „VMs“ show the view for the entries of that kind; „Docker“ shows the
+ * containers as a list to tick (several are restored in one go), and from there the view for the files of one container
+ * or of a removed one, with the way back to the list. A tab that is opened again starts afresh. Until the owner
+ * chooses one, the first tab that holds an entry is shown (who backs up containers only lands on „Docker“).
+ */
 export function Restore() {
   const client = useQueryClient();
+  const id = useId();
+  /** The tab the owner chose; null until then. */
+  const [chosenTab, setChosenTab] = useState<Tab | null>(null);
+  // The list the view and the list of containers read too (same key).
+  const folders = useQuery({ queryKey: ['restore', 'folders'], queryFn: getRestoreFolders, retry: false, refetchOnWindowFocus: false });
+  const tab = chosenTab ?? TABS.find((one) => folders.data?.some((entry) => tabOf(entry) === one)) ?? 'folders';
+  /** On „Docker“: null the list of the containers; else the entry whose files are shown (an itemId, or FORMER_ENTRIES). */
+  const [dockerFiles, setDockerFiles] = useState<string | null>(null);
+  const tabRefs = useRef<Partial<Record<Tab, HTMLButtonElement | null>>>({});
   const [opened, setOpened] = useState<Opened | null>(null);
   const [original, setOriginal] = useState<PickContext | null>(null);
   const [whole, setWhole] = useState<WholeOpened | null>(null);
@@ -214,20 +237,79 @@ export function Restore() {
     void client.invalidateQueries({ queryKey: ['restore', 'former'] }, { cancelRefetch: false });
   }
 
+  function show(next: Tab): void {
+    setChosenTab(next);
+    setDockerFiles(null);
+  }
+
+  /** The arrow keys, Home and End move from tab to tab and show it at once (each shows what is loaded already). */
+  function onTabKey(event: React.KeyboardEvent, at: number): void {
+    const to = event.key === 'ArrowRight' ? (at + 1) % TABS.length
+      : event.key === 'ArrowLeft' ? (at + TABS.length - 1) % TABS.length
+        : event.key === 'Home' ? 0 : event.key === 'End' ? TABS.length - 1 : null;
+    if (to === null) return;
+    event.preventDefault();
+    const next = TABS[to]!;
+    show(next);
+    tabRefs.current[next]?.focus();
+  }
+
+  const view = (
+    <RestoreView
+      // Another tab, or another entry asked for from the list of containers: the view starts afresh.
+      key={tab === 'docker' ? `docker:${dockerFiles ?? ''}` : tab}
+      formerFolders
+      only={tab}
+      {...(tab === 'docker' && dockerFiles !== null ? { startWith: dockerFiles } : {})}
+      pickAction={(ctx) => <OriginalPlaceAction ctx={ctx} onOpen={setOriginal} />}
+      stateAction={(ctx) => (
+        <>
+          <DeleteStatesAction ctx={ctx} onOpen={setOpened} />
+          <WholeAction ctx={ctx} onOpen={setWhole} />
+          <WholeVmAction ctx={ctx} onOpen={setWholeVm} />
+        </>
+      )}
+    />
+  );
+
   return (
     <>
       <h1 className="shell-title">{t.restore.title}</h1>
-      <RestoreView
-        formerFolders
-        pickAction={(ctx) => <OriginalPlaceAction ctx={ctx} onOpen={setOriginal} />}
-        stateAction={(ctx) => (
+      <div className="rs-tabs" role="tablist" aria-label={t.restorePage.tabs.label}>
+        {TABS.map((one, at) => (
+          <button
+            key={one}
+            ref={(element) => {
+              tabRefs.current[one] = element;
+            }}
+            type="button"
+            role="tab"
+            id={`${id}-tab-${one}`}
+            className="rs-tab"
+            aria-selected={tab === one}
+            aria-controls={`${id}-panel`}
+            tabIndex={tab === one ? 0 : -1}
+            onClick={() => show(one)}
+            onKeyDown={(event) => onTabKey(event, at)}
+          >
+            {t.restorePage.tabs[one]}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${tab}`}>
+        {tab === 'docker' && dockerFiles === null ? (
+          <ContainerRestoreList onFiles={setDockerFiles} onFormer={() => setDockerFiles(FORMER_ENTRIES)} />
+        ) : (
           <>
-            <DeleteStatesAction ctx={ctx} onOpen={setOpened} />
-            <WholeAction ctx={ctx} onOpen={setWhole} />
-            <WholeVmAction ctx={ctx} onOpen={setWholeVm} />
+            {tab === 'docker' && (
+              <button type="button" className="sb-btn sb-btn-quiet rs-back" onClick={() => setDockerFiles(null)}>
+                {t.restorePage.containers.back}
+              </button>
+            )}
+            {view}
           </>
         )}
-      />
+      </div>
       {opened !== null && <DeleteStates opened={opened} onClose={close} />}
       {original !== null && (
         <OriginalPlaceDialog

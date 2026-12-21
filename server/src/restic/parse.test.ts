@@ -5,6 +5,7 @@ import {
   backupEnd,
   errorKindForExit,
   errorKindOf,
+  isFileLine,
   ItemTally,
   LineReader,
   parseForget,
@@ -798,5 +799,45 @@ describe('the check summary (stage 7)', () => {
     // The line without a summary that counts errors: no finding.
     expect(checkResult(null, 1, CHECK_STDERR_DAMAGED)).toBeNull();
     expect(checkResult(parseCheckSummary(CHECK_STDOUT_HEALTHY), 1, CHECK_STDERR_DAMAGED)).toBeNull();
+  });
+});
+
+// A first upload asks restic for one line per finished file (--verbose=2): what it added to the target, packed, is
+// what really went over the line (the owner's remark of 21.12.2026: the amount shown was the one read, not the one sent).
+describe('the line of a finished file', () => {
+  const fileLine = (over: Record<string, unknown> = {}): string => JSON.stringify({
+    message_type: 'verbose_status', action: 'new', item: '/mnt/user/Fotos/2024/a.jpg', duration: 0.1,
+    data_size: 100, data_size_in_repo: 60, metadata_size: 20, metadata_size_in_repo: 8, total_files: 0, ...over,
+  });
+
+  it('gives what the file added to the target, packed: its data and its metadata', () => {
+    expect(parseLine(fileLine())).toEqual({ type: 'file', addedBytes: 68 });
+  });
+
+  it('counts a changed file and a folder alike, and an unchanged file adds nothing', () => {
+    expect(parseLine(fileLine({ action: 'modified', data_size_in_repo: 5, metadata_size_in_repo: 0 }))).toEqual({ type: 'file', addedBytes: 5 });
+    expect(parseLine(fileLine({ item: '/mnt/user/Fotos/2024/', data_size: 0, data_size_in_repo: 0 }))).toEqual({ type: 'file', addedBytes: 8 });
+    expect(parseLine(fileLine({ action: 'unchanged', data_size: 0, data_size_in_repo: 0, metadata_size: 0, metadata_size_in_repo: 0 })))
+      .toEqual({ type: 'file', addedBytes: 0 });
+  });
+
+  it('takes numbers that are missing or no numbers as zero', () => {
+    expect(parseLine(JSON.stringify({ message_type: 'verbose_status', action: 'new', item: '/a' }))).toEqual({ type: 'file', addedBytes: 0 });
+    expect(parseLine(fileLine({ data_size_in_repo: '60', metadata_size_in_repo: -3 }))).toEqual({ type: 'file', addedBytes: 0 });
+  });
+
+  it('the end of the scan is no file: its sizes are the total of the source', () => {
+    expect(parseLine(fileLine({ action: 'scan_finished', item: '', data_size: 5_000_000, data_size_in_repo: 0 }))).toBeNull();
+  });
+
+  it('never carries the path', () => {
+    expect(JSON.stringify(parseLine(fileLine()))).not.toContain('Fotos');
+  });
+
+  it('isFileLine knows the line by its start, before anything is parsed', () => {
+    expect(isFileLine(fileLine())).toBe(true);
+    expect(isFileLine(JSON.stringify({ message_type: 'status', percent_done: 0.5 }))).toBe(false);
+    expect(isFileLine('rclone: {"message_type":"verbose_status"}')).toBe(false);
+    expect(isFileLine('')).toBe(false);
   });
 });

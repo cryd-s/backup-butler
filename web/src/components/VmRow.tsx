@@ -7,6 +7,7 @@ import { ApiFailure, patchVm, startRun } from '../api.ts';
 import { formatBytes, formatDuration } from '../format.ts';
 import { t } from '../strings.ts';
 import { DurationFact, entryLook } from './ContainerRow.tsx';
+import { ShowAgainButton } from './hiding.tsx';
 import { Item } from './Item.tsx';
 import type { ItemHints, ItemProps } from './Item.tsx';
 import { StateIcon } from './StateIcon.tsx';
@@ -255,6 +256,8 @@ export function VmRow(props: {
   onAsk(patch: VmPatch, failure: ApiFailure): void;
   /** The tick to pick several in front of the name (Etappe 9); absent in an area without anything to pick. */
   pick?: ItemProps['pick'];
+  /** In the group „Ausgeblendet“: „Einblenden“ behind the name puts the VM back in the list. */
+  onShow?: () => void;
 }) {
   const { item, vm } = props;
   const client = useQueryClient();
@@ -376,10 +379,11 @@ export function VmRow(props: {
       id={item.id}
       name={item.name}
       tags={
-        run !== null || vm.isNew ? (
+        run !== null || vm.isNew || props.onShow !== undefined ? (
           <>
             {run !== null && <span className={vm.state === 'running' ? 'dk-run' : 'dk-run dk-run-off'}>{run}</span>}
             {vm.isNew && <span className="dk-tag dk-tag-new">{t.vms.row.isNew}</span>}
+            {props.onShow !== undefined && <ShowAgainButton name={item.name} onClick={props.onShow} />}
           </>
         ) : undefined
       }

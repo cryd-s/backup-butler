@@ -11,6 +11,7 @@ import { ContainerRow, SetAsideLine, attentionOf, showContainer } from './Contai
 import type { OtherFacts } from './ContainerRow.tsx';
 import { FirstUploadConfirm } from './FirstUploadConfirm.tsx';
 import { FolderTargetsDialog } from './FolderTargetsDialog.tsx';
+import { HiddenEntries, hidingOps, isHidden, useShowAgain } from './hiding.tsx';
 import { ItemList } from './Item.tsx';
 import { NeedsDialog } from './NeedsDialog.tsx';
 import { RemoveFolderDialog } from './RemoveFolderDialog.tsx';
@@ -83,10 +84,16 @@ export function DockerArea(props: { area: OverviewArea; now: Date }) {
   const hasRhythm = area.targets.some((target) => target.schedule !== null && target.schedule.kind !== 'manual');
   const access = accessText(docker);
   const listShown = !NO_LIST.has(docker.access);
-  const { present: shown, gone } = sorted(items);
+  // What the owner hid (switched off) stands in a group of its own and is not counted; it is folded until he asks.
+  const [unfolded, setUnfolded] = useState(false);
+  const visible = items.filter((item) => !isHidden(item));
+  const hidden = items.filter(isHidden);
+  const { present: shown, gone } = sorted(visible);
+  const hiddenSorted = sorted(hidden);
   const count = areaCount({ ...area, items });
-  // Not while Docker does not answer and the list is missing (E9-14).
-  const pickable = listShown ? bulkEntriesOf('docker', items) : [];
+  const showAgain = useShowAgain('docker');
+  // Not while Docker does not answer and the list is missing (E9-14); never what is hidden.
+  const pickable = listShown ? bulkEntriesOf('docker', visible) : [];
   const selection = useBulkSelection(pickable);
   // The containers that stand for the whole upload (their first target is over the internet).
   const targets = useTargetsIf(listShown && items.some(maybeStandsForUpload));
@@ -127,13 +134,14 @@ export function DockerArea(props: { area: OverviewArea; now: Date }) {
     }
   }
 
-  function row(item: ContainerItem): ReactNode {
+  function row(item: ContainerItem, isHiddenRow = false): ReactNode {
     // Keyed by the name: a container switched on for the first time gets a row and with it a new id; by the id it would
     // be drawn anew, closed, and the switch just used would vanish from sight.
     return (
       <ContainerRow
         key={item.name}
-        pick={pickOf(selection, bulkEntryOf('docker', item))}
+        pick={pickOf(selection, isHiddenRow ? null : bulkEntryOf('docker', item))}
+        {...(isHiddenRow ? { onShow: () => void showAgain.show([item.name]) } : {})}
         item={item}
         container={item.container}
         now={props.now}
@@ -156,13 +164,23 @@ export function DockerArea(props: { area: OverviewArea; now: Date }) {
   else {
     content = (
       <>
-        {shown.length > 0 && <ItemList label={title}>{shown.map(row)}</ItemList>}
+        {visible.length === 0 && <p className="ov-empty">{t.hiding.allHidden('docker')}</p>}
+        {shown.length > 0 && <ItemList label={title}>{shown.map((item) => row(item))}</ItemList>}
         {gone.length > 0 && (
           <>
             <h3 className="dk-group">{t.docker.row.goneHeading}</h3>
-            <ItemList label={t.docker.row.goneHeading}>{gone.map(row)}</ItemList>
+            <ItemList label={t.docker.row.goneHeading}>{gone.map((item) => row(item))}</ItemList>
           </>
         )}
+        <HiddenEntries
+          count={hidden.length}
+          unfolded={unfolded}
+          onToggle={() => setUnfolded(!unfolded)}
+          onShowAll={() => void showAgain.show(hidden.map((item) => item.name))}
+          error={showAgain.error}
+        >
+          <ItemList label={t.hiding.heading}>{[...hiddenSorted.present, ...hiddenSorted.gone].map((item) => row(item, true))}</ItemList>
+        </HiddenEntries>
       </>
     );
   }
@@ -174,7 +192,7 @@ export function DockerArea(props: { area: OverviewArea; now: Date }) {
         title={title}
         summary={count.text}
         summaryShape={shapeOf(count)}
-        attention={listShown ? attentionOf(items, props.now) : undefined}
+        attention={listShown ? attentionOf(visible, props.now) : undefined}
         aside={headText(area)}
         action={
           <Link className="ov-change" to="/einstellungen#zeitplan-je-art">
@@ -204,7 +222,7 @@ export function DockerArea(props: { area: OverviewArea; now: Date }) {
             )}
           </div>
         )}
-        <BulkBar kind="docker" entries={pickable} selection={selection} />
+        <BulkBar kind="docker" entries={pickable} selection={selection} hiding={hidingOps('docker', visible)} />
         {content}
         {listShown && docker.setAside.length > 0 && (
           <div className="dk-orphans">

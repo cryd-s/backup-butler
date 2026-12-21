@@ -74,6 +74,15 @@
     destinations: [{ ...base.destinations[0], name: 'Storage Box in Falkenstein, Rechenzentrum 14' }],
   };
 
+  const longHistory = {
+    ...base,
+    recent: [{
+      ...base.recent[0], what: 'Dokumente der ganzen Familie mit einem wirklich sehr langen Namen',
+      done: [{ entry: 'Dokumente der ganzen Familie mit einem wirklich sehr langen Namen', destination: 'Storage Box in Falkenstein, Rechenzentrum 14', newBytes: 120000000 }],
+    }],
+  };
+  const { recent: _recent, ...noHistory } = base;
+
   const attrsOf = ({ api, app, ...rest }) => ({ integration: 'backup_butler', ...rest, server: app.server, appVersion: app.version });
   const stateOf = { ok: 'ok', warning: 'warning', error: 'problem', waiting: 'waiting', idle: 'idle' };
   const sensor = (s, state) => ({ state: state ?? stateOf[s.health], attributes: attrsOf(s) });
@@ -87,6 +96,10 @@
     ['Long names, only entries and destinations', sensor(longNames), { show: ['entries', 'destinations'] }],
     ['Only problems, switched-off shown', sensor(base), { entries: 'problems', show_off: true, show: ['entries'] }],
     ['Only status, with title', sensor(base), { show: ['status'], title: 'Sicherung' }],
+    ['History only (a few runs, the first ones unfold)', sensor(base), { show: ['history'] }],
+    ['History, long names, one run only', sensor(longHistory), { show: ['history'], history: 1 }],
+    ['History, no run yet', sensor({ ...base, recent: [] }), { show: ['history'] }],
+    ['Older app without a history: the section stays out', sensor(noHistory), { show: ['entries', 'history'] }],
   ];
 
   const root = document.getElementById('root');

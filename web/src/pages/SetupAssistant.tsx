@@ -478,11 +478,10 @@ export function EntriesStep(props: { draft: AssistantDraft; onDraft(next: Assist
           targetIds={destOf('folders')}
           taken={folders.flatMap((item) => item.path ?? [])}
           onClose={() => setAddingFolder(false)}
-          onAddedOne={() => {
+          onChanged={() => {
             touched();
             reloadOverview(client);
           }}
-          onAdded={() => setAddingFolder(false)}
         />
       )}
       {asking !== null && (

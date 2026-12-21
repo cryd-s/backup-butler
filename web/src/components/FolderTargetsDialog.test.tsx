@@ -231,7 +231,7 @@ describe('FolderTargetsDialog', () => {
       await save();
       // 312 GB at 20 Mbit/s: 124 800 s, about 35 hours.
       expect(within(dialog()).getByRole('alert')).toHaveTextContent(
-        'Das erste Backup lädt alle 312 GB zu Google Drive hoch. Bei höchstens 20 Mbit/s dauert das etwa 35 Stunden am Stück. Andere Backups laufen in der Zeit trotzdem: Das Hochladen hält für sie an und geht danach weiter.',
+        'Das erste Backup lädt bis zu 312 GB zu Google Drive hoch. Bei höchstens 20 Mbit/s dauert das etwa 35 Stunden am Stück. Andere Backups laufen in der Zeit trotzdem: Das Hochladen hält für sie an und geht danach weiter.',
       );
       expect(within(dialog()).getByRole('alert')).toHaveTextContent(
         'Das erste Backup kommt mit dem nächsten Lauf des Ziels oder mit \u201eJetzt sichern\u201c.',
@@ -272,7 +272,7 @@ describe('FolderTargetsDialog', () => {
       await userEvent.click(tick('Google Drive'));
       await save();
       const asked = within(dialog()).getByRole('alert');
-      expect(asked).toHaveTextContent('Das erste Backup lädt alle 312 GB zu Google Drive hoch.');
+      expect(asked).toHaveTextContent('Das erste Backup lädt bis zu 312 GB zu Google Drive hoch.');
       expect(asked).toHaveTextContent('Wie lange es dauert, hängt an deiner Leitung. Die Übersicht zeigt es, sobald es läuft.');
       expect(asked).not.toHaveTextContent('Stunden');
     });
@@ -351,7 +351,7 @@ describe('FolderTargetsDialog', () => {
       await save();
       expect(within(dialog()).getByRole('alert')).toHaveTextContent('Dokumente hat Stände in Storage Box.');
       await userEvent.click(button('Ja, speichern'));
-      expect(within(dialog()).getByRole('alert')).toHaveTextContent('Das erste Backup lädt alle 312 GB zu Google Drive hoch.');
+      expect(within(dialog()).getByRole('alert')).toHaveTextContent('Das erste Backup lädt bis zu 312 GB zu Google Drive hoch.');
       expect(saveItemSettings).not.toHaveBeenCalled();
       // A change of a field takes the questions back: the button says „Speichern" again.
       await userEvent.click(tick('Google Drive'));
@@ -505,7 +505,7 @@ describe('FolderTargetsDialog', () => {
       button('Speichern').focus();
       await userEvent.keyboard('{Enter}');
       // The question about the first upload comes up.
-      expect(within(dialog()).getByRole('alert')).toHaveTextContent('Das erste Backup lädt alle');
+      expect(within(dialog()).getByRole('alert')).toHaveTextContent('Das erste Backup lädt bis zu');
     });
   });
 });

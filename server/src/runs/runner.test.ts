@@ -3804,6 +3804,27 @@ describe('runBackup', () => {
         ]);
       });
 
+      // The owner's remark of 21.12.2026: what is read is not what is sent. A first upload asks restic to count what
+      // really goes to the target, and the run says it beside the bytes read.
+      it('asks restic to count what really goes to the box and says it beside the bytes read; the backup into the house is not asked', async () => {
+        backup.mockImplementation(async (repo, request, onProgress) => {
+          calls.push({ repo, request });
+          if (repo.location !== BOX) return outcome();
+          // A status is announced at most once a second.
+          advance(1000);
+          onProgress?.({ percent: null, filesDone: 0, bytesDone: 20 * GB, totalBytes: 100 * GB, addedBytes: 3 * GB });
+          return outcome();
+        });
+        expect(await start()).toBe('ok');
+        const asked = calls.map((call) => [call.repo.location === BOX, call.request.countAdded === true]);
+        expect(asked).toContainEqual([true, true]);
+        expect(asked).toContainEqual([false, false]);
+        expect(asked).not.toContainEqual([false, true]);
+        expect(runEvents().map((e) => e.run).filter((r) => r?.targetName === 'Storage Box' && r.doneBytes !== undefined)).toEqual([
+          expect.objectContaining({ firstUpload: true, doneBytes: 20 * GB, totalBytes: 100 * GB, addedBytes: 3 * GB }),
+        ]);
+      });
+
       it('begins no further unfinished pair after making room', async () => {
         items.update(dokumente.id, { targetIds: [local.id, box.id] });
         toBox(async (_status, signal) => {

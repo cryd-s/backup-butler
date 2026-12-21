@@ -79,12 +79,12 @@ function pair(at: Target, state: OverviewPair['state'], over: Partial<OverviewPa
 
 const CONTAINER: ContainerFacts = {
   state: 'running', own: false, isNew: false, configured: true, stopWaitSeconds: 30, paths: [], needs: [], group: [],
-  setAside: [], startFailedAt: null, image: 'example/nextcloud:latest', excluded: [],
+  setAside: [], startFailedAt: null, image: 'example/nextcloud:latest', excluded: [], noPathsOk: false, hidden: false,
 };
 const VM: VmFacts = {
   uuid: '3f1a7c52-8d1e-4b6a-9c3d-5e2f7a9b1c01', state: 'running', persistent: true, managedSave: false, isNew: false,
   configured: true, shutdownWaitSeconds: 120, forceOff: false, disks: [], notSaved: [], nvram: false, tpm: false, snapshots: 0,
-  allocatedBytes: null, estimateSeconds: {}, startFailedAt: null, restoreIncompleteAt: null,
+  allocatedBytes: null, estimateSeconds: {}, startFailedAt: null, restoreIncompleteAt: null, hidden: false,
 };
 
 interface EntrySpec {

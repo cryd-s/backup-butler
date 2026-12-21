@@ -38,8 +38,9 @@ function refuse(reply: FastifyReply, code: ApiErrorCode, field?: string): Fastif
 
 /**
  * The scope with only its own fields, as the run records it; null when the value is no scope a run may be started
- * with. The area of the folders is none (Spec 2.4: no new run of that scope arises); the
- * area `docker` is the switched-on containers (Etappe 4), the area `vms` the switched-on VMs (Etappe 5).
+ * with. An area is one kind alone: `folders` the switched-on folders („Nur Ordner" beside „Jetzt sichern", the
+ * owner's wish of 21.12.2026; until then no run of that scope arose), `docker` the switched-on containers (Etappe 4),
+ * `vms` the switched-on VMs (Etappe 5).
  */
 function scopeOf(value: unknown): RunScope | null {
   if (typeof value !== 'object' || value === null) return null;
@@ -50,7 +51,7 @@ function scopeOf(value: unknown): RunScope | null {
     case 'item':
       return typeof itemId === 'string' ? { kind, itemId } : null;
     case 'area':
-      return area === 'docker' || area === 'vms' ? { kind, area } : null;
+      return area === 'folders' || area === 'docker' || area === 'vms' ? { kind, area } : null;
     default:
       return null;
   }

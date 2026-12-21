@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type {
-  HaCopy, HaDestination, HaEntry, HaLevel, HaStatus, Lang, Overview, OverviewPair, StatusReason,
+  HaCopy, HaDestination, HaEntry, HaLevel, HaRun, HaStatus, Lang, Overview, OverviewPair, StatusReason,
 } from '../api-types.ts';
 import { HA_REASONS_MAX } from '../limits.ts';
 import { notifyTextsFor } from '../notify/texts-lang.ts';
@@ -15,6 +15,8 @@ export interface HaFacts {
   server: string;
   language: Lang;
   now: Date;
+  /** The last finished runs (see recent.ts); without, none are told. */
+  recent?: HaRun[];
 }
 
 type Level = Exclude<HaLevel, 'off'>;
@@ -66,6 +68,8 @@ export function composeHaStatus(overview: Overview, facts: HaFacts): HaStatus {
   const entries: HaEntry[] = [];
   for (const area of overview.areas) {
     for (const item of area.items) {
+      // A switched-off container or VM the owner hid is not part of what Home Assistant shows.
+      if (item.container?.hidden === true || item.vm?.hidden === true) continue;
       const copies: HaCopy[] = item.pairs.map((pair) => {
         // A reason naming this entry and this destination decides; without one, the pair's own state.
         const named = reasons.filter((reason) => itemIdOf(reason) === item.id && targetIdOf(reason) === pair.targetId);
@@ -124,5 +128,6 @@ export function composeHaStatus(overview: Overview, facts: HaFacts): HaStatus {
     },
     entries,
     destinations,
+    recent: facts.recent ?? [],
   };
 }

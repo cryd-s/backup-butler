@@ -13,7 +13,7 @@ import { containerItem, dockerArea } from '../test/docker-fixture.ts';
 import { formatBytes, formatDuration } from '../format.ts';
 import { demoFixture, emptyFixture, reasonOf, statusNews, vmArea, vmItem } from '../test/overview-fixture.ts';
 import { t } from '../strings.ts';
-import { RunStrip, StatusBox, canStartAll, reasonText, statusLine } from './StatusBox.tsx';
+import { RunStrip, StatusBox, canStartAll, partsOf, reasonText, statusLine } from './StatusBox.tsx';
 
 const refresh = vi.fn();
 
@@ -67,7 +67,7 @@ function render(props: Partial<Omit<Props, 'cleanUpId'>> = {}) {
   client = new QueryClient();
   const ui = (next: Partial<Omit<Props, 'cleanUpId'>>) => (
     <QueryClientProvider client={client}>
-      <HeadAndStrip status={ok} now={now} live={null} canStart line={null} {...next} />
+      <HeadAndStrip status={ok} now={now} live={null} canStart parts={{ folders: 'ready', docker: 'ready', vms: 'ready' }} line={null} {...next} />
     </QueryClientProvider>
   );
   const result = renderDom(ui(props));
@@ -410,7 +410,7 @@ describe('StatusBox', () => {
     expect(screen.queryByText('Im Demo-Modus wird nichts gesichert.')).not.toBeInTheDocument();
   });
 
-  it('the head keeps ov-state with aria-live, one button Jetzt sichern / Abbrechen, the first reason and the facts Letztes and Nächstes Backup', () => {
+  it('the head keeps ov-state with aria-live, the button Jetzt sichern / Abbrechen with the small one for a part beside it, the first reason and the facts Letztes and Nächstes Backup', () => {
     const view = render({ status: { ...ok, health: 'warning' }, line: 'Ein Ordner wurde nicht gefunden.' });
     const box = view.container.querySelector<HTMLElement>('.ov-status')!;
     const heading = within(box).getByRole('heading', { level: 2, name: 'Achtung' });
@@ -424,8 +424,9 @@ describe('StatusBox', () => {
     expect(within(side).getByText('Nächstes Backup')).toBeInTheDocument();
     const button = within(side).getByRole('button', { name: 'Jetzt sichern' });
     expect(button).toHaveClass('sb-btn-main', 'sb-btn-big');
-    expect(within(box).getAllByRole('button')).toHaveLength(1);
-    // While a run works the same button stops it, and the facts give way.
+    // Beside it only the small button for one kind alone.
+    expect(within(box).getAllByRole('button').map((each) => each.getAttribute('aria-label') ?? each.textContent)).toEqual(['Jetzt sichern', 'Nur einen Teil sichern']);
+    // While a run works the same button stops it, alone, and the facts give way.
     view.update({ status: { ...ok, health: 'warning' }, live: running });
     expect(within(box).getByRole('button', { name: 'Abbrechen' })).toBe(button);
     expect(within(box).getAllByRole('button')).toHaveLength(1);
@@ -443,7 +444,8 @@ describe('StatusBox', () => {
   it('the button stands below the facts, and the column of the headline never shrinks below a readable width', () => {
     const view = render({ status: { ...ok, health: 'waiting' } });
     const side = view.container.querySelector<HTMLElement>('.ov-status-side')!;
-    expect([...side.children].map((child) => child.tagName)).toEqual(['DL', 'BUTTON']);
+    expect([...side.children].map((child) => child.tagName)).toEqual(['DL', 'DIV']);
+    expect(side.lastElementChild).toHaveClass('ov-go-group');
     const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../styles/overview.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     const rule = (selector: string) => css.match(new RegExp(`(?:^|\\})\\s*${selector.replace(/[.]/g, '\\.')}\\s*\\{([^}]*)\\}`))?.[1] ?? '';
     // The mark of the state is a ring of 32 px since the Unraid look (stage 12).
@@ -841,15 +843,29 @@ describe('StatusBox', () => {
       render({ live: upload, status: yielding });
       expect(screen.getByRole('heading', { level: 2, name: 'Backup läuft' })).toBeInTheDocument();
       expect(screen.getByText('Fotos zu Google Drive, erstes Hochladen')).toBeInTheDocument();
-      expect(screen.getByText('120 von 312 GB, noch etwa 21 Stunden bei höchstens 20 Mbit/s.')).toBeInTheDocument();
+      // What restic has read, named as that: not all of it goes over the line (the owner's remark of 21.12.2026).
+      expect(screen.getByText('120 von 312 GB durchgesehen, noch etwa 21 Stunden bei höchstens 20 Mbit/s.')).toBeInTheDocument();
       expect(screen.getByText('Um 03:00 macht es Platz für das Backup in Lokale Platte und geht danach weiter.')).toBeInTheDocument();
       expect(screen.getByText('Letztes Backup heute 03:12')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Abbrechen' })).toBeInTheDocument();
     });
 
+    it('says beside what was read how much of it really went to the target, once restic has counted some', () => {
+      render({ live: { ...upload, addedBytes: 31_000_000_000 }, status: ok });
+      expect(
+        screen.getByText('120 von 312 GB durchgesehen, davon bisher 31 GB neu hochgeladen, noch etwa 21 Stunden bei höchstens 20 Mbit/s.'),
+      ).toBeInTheDocument();
+    });
+
+    it('names no amount sent while none is counted: a file still being read is in none', () => {
+      render({ live: { ...upload, addedBytes: 0 }, status: ok });
+      expect(screen.getByText('120 von 312 GB durchgesehen, noch etwa 21 Stunden bei höchstens 20 Mbit/s.')).toBeInTheDocument();
+      expect(screen.queryByText(/neu hochgeladen/)).not.toBeInTheDocument();
+    });
+
     it('leaves out the limit and the room that are not there, and says when the duration is not known', () => {
       render({ live: { ...upload, uploadLimitMbit: undefined, remainingSeconds: null }, status: ok });
-      expect(screen.getByText('120 von 312 GB, Dauer noch unbekannt.')).toBeInTheDocument();
+      expect(screen.getByText('120 von 312 GB durchgesehen, Dauer noch unbekannt.')).toBeInTheDocument();
       expect(screen.queryByText(/macht es Platz/)).not.toBeInTheDocument();
     });
 
@@ -886,7 +902,7 @@ describe('StatusBox', () => {
       const paused = { ...ok, firstUpload: { itemName: 'Fotos', targetName: 'Google Drive', doneBytes: 120_000_000_000, totalBytes: 312_000_000_000, remainingSeconds: 75_600, uploadLimitMbit: 20 } };
       render({ status: paused });
       expect(
-        screen.getByText('Fotos wird zum ersten Mal zu Google Drive hochgeladen, 120 von 312 GB, noch etwa 21 Stunden bei höchstens 20 Mbit/s.'),
+        screen.getByText('Fotos wird zum ersten Mal zu Google Drive hochgeladen, 120 von 312 GB durchgesehen, noch etwa 21 Stunden bei höchstens 20 Mbit/s.'),
       ).toBeInTheDocument();
       // It is no warning: the box keeps the state it had.
       expect(screen.getByRole('heading', { level: 2, name: 'Alles gesichert' })).toBeInTheDocument();
@@ -1169,5 +1185,156 @@ describe('StatusBox with several reasons', () => {
     update(boxOf('error', [failed, stale, gone]));
     // The state belongs to the box, not to the reasons: the list stays open and grows.
     expect(within(screen.getByRole('list')).getAllByRole('listitem')).toHaveLength(2);
+  });
+});
+
+// The owner's wish of 21.12.2026: „Jetzt sichern" backs up everything; a small button beside it offers one kind alone.
+describe('Jetzt sichern for one kind alone', () => {
+  const MENU = 'Nur einen Teil sichern';
+  const openMenu = async () => {
+    const more = screen.getByRole('button', { name: MENU });
+    await userEvent.click(more);
+    return { more, menu: screen.getByRole('menu', { name: MENU }) };
+  };
+
+  it('partsOf says per kind whether it can be backed up alone: something on and a destination for the kind', () => {
+    const none = partsOf(emptyFixture);
+    expect(none).toEqual({ folders: 'nothing_on', docker: 'nothing_on', vms: 'nothing_on' });
+    const areas = demoFixture.areas.map((area) =>
+      area.kind === 'folders' ? { ...area, targets: [] } : area.kind === 'docker' ? { ...area, items: area.items.map((item) => ({ ...item, enabled: false })) } : area,
+    );
+    const mixed = partsOf({ ...demoFixture, areas });
+    expect(mixed.folders).toBe(demoFixture.areas.find((area) => area.kind === 'folders')!.items.some((item) => item.enabled) ? 'no_target' : 'nothing_on');
+    expect(mixed.docker).toBe('nothing_on');
+  });
+
+  it('beside „Jetzt sichern" stands a second button that opens a menu with the three kinds', async () => {
+    const view = render();
+    const side = view.container.querySelector<HTMLElement>('.ov-status-side')!;
+    const main = within(side).getByRole('button', { name: 'Jetzt sichern' });
+    const more = within(side).getByRole('button', { name: MENU });
+    expect(main.parentElement).toBe(more.parentElement);
+    expect(more).toHaveAttribute('aria-haspopup', 'menu');
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    await userEvent.click(more);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    const menu = screen.getByRole('menu', { name: MENU });
+    expect(more).toHaveAttribute('aria-controls', menu.id);
+    expect(within(menu).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Nur Ordner', 'Nur Docker', 'Nur VMs']);
+    // The first kind that can work has the focus, so the keyboard goes on from there.
+    expect(within(menu).getByRole('menuitem', { name: 'Nur Ordner' })).toHaveFocus();
+    // A second press closes it again.
+    await userEvent.click(more);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it.each([
+    ['Nur Ordner', 'folders'],
+    ['Nur Docker', 'docker'],
+    ['Nur VMs', 'vms'],
+  ] as const)('„%s" starts a run of that kind alone, closes the menu and puts the focus on the main button, which stays when the run begins', async (name, area) => {
+    vi.mocked(startRun).mockResolvedValue({ runId: 'r1' });
+    render();
+    const { menu } = await openMenu();
+    await userEvent.click(within(menu).getByRole('menuitem', { name }));
+    expect(startRun).toHaveBeenCalledTimes(1);
+    expect(startRun).toHaveBeenCalledWith({ kind: 'area', area });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Jetzt sichern' })).toHaveFocus();
+  });
+
+  it('the main button still backs up everything', async () => {
+    vi.mocked(startRun).mockResolvedValue({ runId: 'r1' });
+    render();
+    await userEvent.click(screen.getByRole('button', { name: 'Jetzt sichern' }));
+    expect(startRun).toHaveBeenCalledWith({ kind: 'all' });
+  });
+
+  it('a kind with nothing switched on or without a destination is locked and says why', async () => {
+    render({ parts: { folders: 'ready', docker: 'nothing_on', vms: 'no_target' } });
+    const { menu } = await openMenu();
+    const docker = within(menu).getByRole('menuitem', { name: /^Nur Docker/ });
+    const vms = within(menu).getByRole('menuitem', { name: /^Nur VMs/ });
+    expect(docker).toHaveAttribute('aria-disabled', 'true');
+    expect(docker).toHaveTextContent('nichts eingeschaltet');
+    expect(vms).toHaveAttribute('aria-disabled', 'true');
+    expect(vms).toHaveTextContent('kein Ziel gewählt');
+    expect(within(menu).getByRole('menuitem', { name: 'Nur Ordner' })).not.toHaveAttribute('aria-disabled');
+    await userEvent.click(docker);
+    expect(startRun).not.toHaveBeenCalled();
+    // The menu stays: nothing happened that would explain its going.
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+  });
+
+  it('the arrow keys walk the menu in a circle, Pos1 and Ende jump, and Escape closes it with the focus back on its button', async () => {
+    render();
+    const more = screen.getByRole('button', { name: MENU });
+    more.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    const menu = screen.getByRole('menu');
+    const [folders, docker, vms] = within(menu).getAllByRole('menuitem');
+    expect(folders).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(docker).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}{ArrowDown}');
+    expect(folders).toHaveFocus();
+    await userEvent.keyboard('{ArrowUp}');
+    expect(vms).toHaveFocus();
+    await userEvent.keyboard('{Home}');
+    expect(folders).toHaveFocus();
+    await userEvent.keyboard('{End}');
+    expect(vms).toHaveFocus();
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(more).toHaveFocus();
+    expect(startRun).not.toHaveBeenCalled();
+  });
+
+  it('a press outside the menu closes it, and so does the focus leaving it', async () => {
+    const view = render();
+    await openMenu();
+    await userEvent.click(view.container.querySelector<HTMLElement>('.ov-state')!);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    await openMenu();
+    await userEvent.tab();
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+  });
+
+  it('while a run works there is no menu; the main button is the same element and stops the run', async () => {
+    const view = render();
+    const box = view.container.querySelector<HTMLElement>('.ov-status')!;
+    const main = within(box).getByRole('button', { name: 'Jetzt sichern' });
+    await openMenu();
+    view.update({ live: running });
+    expect(within(box).getByRole('button', { name: 'Abbrechen' })).toBe(main);
+    expect(within(box).queryByRole('button', { name: MENU })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('a failure of one kind is asked again for that kind, not for everything', async () => {
+    vi.mocked(startRun).mockRejectedValueOnce(new ApiFailure(409, 'nothing_to_back_up')).mockResolvedValueOnce({ runId: 'r2' });
+    render();
+    const { menu } = await openMenu();
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Nur VMs' }));
+    const alert = await screen.findByRole('alert');
+    await userEvent.click(within(alert).getByRole('button', { name: 'Erneut versuchen' }));
+    expect(startRun).toHaveBeenCalledTimes(2);
+    expect(startRun).toHaveBeenLastCalledWith({ kind: 'area', area: 'vms' });
+  });
+
+  it('while the order is sent both buttons are locked', async () => {
+    const answer = deferred<{ runId: string }>();
+    vi.mocked(startRun).mockReturnValue(answer.promise);
+    render();
+    const { more, menu } = await openMenu();
+    await userEvent.click(within(menu).getByRole('menuitem', { name: 'Nur Docker' }));
+    expect(more).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'Jetzt sichern' })).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(more);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    answer.resolve({ runId: 'r1' });
+    await waitFor(() => expect(more).not.toHaveAttribute('aria-disabled', 'true'));
   });
 });

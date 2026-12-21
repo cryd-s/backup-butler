@@ -9,7 +9,7 @@ import { programHost } from '../program/host.ts';
 import { errorText, t } from '../strings.ts';
 import { downloadUrl } from './api.ts';
 import { APP_HOST, type RestoreHost, RestoreHostContext } from './host.tsx';
-import { type PickContext, RestoreView } from './RestoreView.tsx';
+import { FORMER_ENTRIES, type PickContext, RestoreView } from './RestoreView.tsx';
 
 // The server as the page meets it: fetch answers by method and path (with its query), as MSW would. Every read goes
 // through the real client of the restore (api.ts), so the URLs are the ones the server serves.
@@ -545,6 +545,74 @@ describe('RestoreView', () => {
     expect(stateCtxs.at(-1)).not.toHaveProperty('area');
     await userEvent.selectOptions(select('Stand'), S2);
     await waitFor(() => expect(stateCtxs.at(-1)).toMatchObject({ whole: { stateId: S2, stateTime: '2026-11-28T03:12:00' } }));
+  });
+
+  describe('with one kind of entry only (the tabs of the app, 21.12.2026)', () => {
+    const container: RestoreFolder = {
+      itemId: 'c1', name: 'Nextcloud', path: '', enabled: true, container: true, targets: [{ id: 't1', name: 'Lokale Platte', kind: 'local', ticked: true }],
+    };
+    const other: RestoreFolder = { ...container, itemId: 'c2', name: 'MariaDB' };
+    const vm: RestoreFolder = {
+      itemId: 'v1', name: 'Windows 11', path: '', enabled: true, vm: true, targets: [{ id: 't1', name: 'Lokale Platte', kind: 'local', ticked: true }],
+    };
+
+    function showOnly(only: 'folders' | 'docker' | 'vms', startWith?: string) {
+      answers.set('GET /api/restore/folders', ok([...folders, container, other, vm]));
+      for (const id of ['c1', 'c2', 'v1']) {
+        answers.set(`GET ${BASE('t1', id)}/states`, ok({ states }));
+        answers.set(`GET /api/restore/folders/${id}/states/${S1}/roots?targetId=t1`, ok({ roots: [] }));
+      }
+      client = new QueryClient();
+      return render(
+        <QueryClientProvider client={client}>
+          <MemoryRouter>
+            <RestoreView formerFolders only={only} startWith={startWith} />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+    }
+    const offered = () => Array.from((select('Was') as HTMLSelectElement).options).map((one) => one.textContent);
+
+    it('folders: only the folders are offered, and the removed entries', async () => {
+      showOnly('folders');
+      await screen.findByText('Mietvertrag.pdf');
+      expect(offered()).toEqual(['Dokumente', 'Fotos', 'Entfernte Einträge …']);
+    });
+
+    it('docker: only the containers, by their plain names, the first one shown', async () => {
+      showOnly('docker');
+      await waitFor(() => expect(selected('Was')).toBe('Nextcloud'));
+      expect(offered()).toEqual(['Nextcloud', 'MariaDB', 'Entfernte Einträge …']);
+      expect(calls.some((call) => call.includes(BASE('t1', 'i1')))).toBe(false);
+    });
+
+    it('docker: opens with the container the page names', async () => {
+      showOnly('docker', 'c2');
+      await waitFor(() => expect(selected('Was')).toBe('MariaDB'));
+      expect(calls.some((call) => call.includes(`${BASE('t1', 'c1')}/states`))).toBe(false);
+    });
+
+    it('vms: only the VMs', async () => {
+      showOnly('vms');
+      await waitFor(() => expect(selected('Was')).toBe('Windows 11'));
+      expect(offered()).toEqual(['Windows 11', 'Entfernte Einträge …']);
+    });
+
+    it('docker: of the removed entries of a target only the containers', async () => {
+      const former: FormerFolder[] = [
+        { itemId: 'old1', name: 'ub-test', path: '/mnt/user/ub-test', states: 2 },
+        { itemId: 'oc1', name: 'Paperless', path: '/mnt/user/appdata/paperless', states: 1, container: true },
+        { itemId: 'ov1', name: 'Debian', path: '', states: 1, vm: true },
+      ];
+      answers.set('GET /api/targets', ok([{ id: 't1', name: 'Lokale Platte', kind: 'local' }]));
+      answers.set('GET /api/restore/targets/t1/former', ok(former));
+      answers.set(`GET ${BASE('t1', 'oc1')}/states?area=docker`, ok({ states: [stateView(S2, '2026-11-28T03:12:00')] }));
+      answers.set(`GET /api/restore/folders/oc1/states/${S2}/roots?targetId=t1&area=docker`, ok({ roots: [] }));
+      showOnly('docker', FORMER_ENTRIES);
+      await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'In welchem Ziel?' }), 't1');
+      const entry = await screen.findByRole('combobox', { name: 'Eintrag' });
+      expect(Array.from((entry as HTMLSelectElement).options).map((one) => one.textContent)).toEqual(['Paperless']);
+    });
   });
 
   it('says when a target holds no removed folder', async () => {

@@ -1878,6 +1878,72 @@ describe('the whole container (4d)', () => {
     expect([locked.statusCode, locked.json()]).toEqual([409, { error: { code: 'backup_password_required' } }]);
     expect(enqueue).toHaveBeenCalledTimes(1);
   });
+
+  describe('only the template („nur Docker“, 21.12.2026)', () => {
+    const TIME = '2026-11-28T03:12:00.000Z';
+    const stateView = { id: STATE, time: TIME, sizeBytes: null, addedBytes: null, files: null, newest: true, leavesSoon: false };
+    let templateUrl: string;
+
+    async function templateStage() {
+      await wholeStage();
+      templateUrl = `${s.base}/states/${STATE}/template`;
+      const states = vi.spyOn(s.t.restore, 'states').mockResolvedValue([stateView]);
+      const whole = vi.spyOn(s.t.restore, 'wholeCheck');
+      const enqueue = vi.spyOn(s.t.queue, 'enqueueRestore').mockReturnValue('lauf-2');
+      return { states, whole, enqueue };
+    }
+
+    it('POST queues a run that only puts the template back: no path, no check of the places', async () => {
+      const { whole, enqueue } = await templateStage();
+      const res = await post(s.app, templateUrl, {}, s.cookie);
+      expect([res.statusCode, res.json()]).toEqual([202, { runId: 'lauf-2' }]);
+      expect(enqueue.mock.calls).toEqual([[{
+        whole: true, only: 'template', targetId: s.targetId, itemId: s.itemId, itemName: 'nextcloud', stateId: STATE, stateTime: TIME,
+        paths: [], expect: [], noCopy: false,
+      }]]);
+      expect(whole).not.toHaveBeenCalled();
+    });
+
+    it('POST reads nothing of the body: no path, no name and no time of the browser reaches the run', async () => {
+      const { enqueue } = await templateStage();
+      const elsewhere = path.join(s.t.dataRoot, 'user', 'Dokumente');
+      const res = await post(s.app, templateUrl, {
+        paths: [{ path: elsewhere, type: 'dir' }], expect: [{ path: elsewhere, now: 'dir' }], noCopy: { confirmedLoss: true },
+        itemName: 'anders', stateTime: '1999-01-01T00:00:00.000Z', only: 'everything',
+      }, s.cookie);
+      expect(res.statusCode).toBe(202);
+      const queued = enqueue.mock.calls[0]![0];
+      expect(queued).toMatchObject({ only: 'template', paths: [], expect: [], noCopy: false, itemName: 'nextcloud', stateTime: TIME });
+      expect(JSON.stringify(queued)).not.toContain('Dokumente');
+    });
+
+    it('POST for a state the target no longer has is state_not_found and queues nothing', async () => {
+      const { states, enqueue } = await templateStage();
+      states.mockResolvedValue([{ ...stateView, id: 'ab'.repeat(32) }]);
+      const res = await post(s.app, templateUrl, {}, s.cookie);
+      expect([res.statusCode, res.json()]).toEqual([404, { error: { code: 'state_not_found' } }]);
+      expect(enqueue).not.toHaveBeenCalled();
+    });
+
+    it('POST for a folder is not_found, and without the backup password nothing is queued', async () => {
+      const { states, enqueue } = await templateStage();
+      vi.spyOn(s.t.secrets, 'hasBackupPassword').mockReturnValue(false);
+      const locked = await post(s.app, templateUrl, {}, s.cookie);
+      expect([locked.statusCode, locked.json()]).toEqual([409, { error: { code: 'backup_password_required' } }]);
+      vi.mocked(s.t.secrets.hasBackupPassword).mockReturnValue(true);
+      (s.t.items as unknown as { db: DatabaseSync }).db.prepare("update items set kind = 'folders' where id = ?").run(s.itemId);
+      const folder = await post(s.app, templateUrl, {}, s.cookie);
+      expect([folder.statusCode, folder.json()]).toEqual([404, { error: { code: 'not_found' } }]);
+      expect(states).not.toHaveBeenCalled();
+      expect(enqueue).not.toHaveBeenCalled();
+    });
+
+    it('POST without a session is refused like every other call', async () => {
+      const { enqueue } = await templateStage();
+      expect((await post(s.app, templateUrl, {})).statusCode).toBe(401);
+      expect(enqueue).not.toHaveBeenCalled();
+    });
+  });
 });
 
 // „Ganze VM zurückspielen" (task 24): the routes with the server's check stubbed; the check itself is service.test.ts's.

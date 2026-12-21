@@ -1003,10 +1003,10 @@ describe('docker sentences (Design 8)', () => {
     expect(t.restore.former).toBe('Entfernte Einträge \u2026');
   });
 
-  it('keepText of a container points to Entfernte Einträge', () => {
-    const expected = 'Die vorhandenen Backups bleiben im Ziel liegen. Du findest sie danach auf der Seite „Wiederherstellen“ unter „Entfernte Einträge …“ und kannst dort Dateien zurückholen oder einzelne Stände löschen.';
+  it('keepText of a container points to its tab and to the files of a removed container', () => {
+    const expected = 'Die vorhandenen Backups bleiben im Ziel liegen. Du findest sie danach auf der Seite „Wiederherstellen“ im Reiter „Docker“ unter „Dateien eines entfernten Containers …“ und kannst dort Dateien zurückholen oder einzelne Stände löschen.';
     expect(t.overview.removingContainer.keepText).toBe(expected);
-    expect(t.overview.removing.keepText).toContain('Entfernte Einträge \u2026');
+    expect(t.overview.removing.keepText).toContain('im Reiter „Ordner“ unter „Entfernte Einträge \u2026“');
     expect(t.overview.removing.keepText).not.toContain('Entfernte Ordner');
   });
 
@@ -1056,7 +1056,7 @@ describe('VM sentences (Etappe 5, Design 10)', () => {
     const removing = t.overview.removingVm;
     expect(removing.removeText).toBe('Die VM wird nicht mehr gesichert.');
     expect(removing.keepText).toBe(
-      'Die vorhandenen Backups bleiben im Ziel liegen. Du findest sie danach auf der Seite „Wiederherstellen“ unter „Entfernte Einträge …“ und kannst sie dort ganz zurückspielen, einzelne Dateien zurückholen oder einzelne Stände löschen.',
+      'Die vorhandenen Backups bleiben im Ziel liegen. Du findest sie danach auf der Seite „Wiederherstellen“ im Reiter „VMs“ unter „Entfernte Einträge …“ und kannst sie dort ganz zurückspielen, einzelne Dateien zurückholen oder einzelne Stände löschen.',
     );
     expect(removing.deleteTextTargets('A, B')).toBe(
       'Alle Stände dieser VM in A, B werden gelöscht. Das lässt sich nicht rückgängig machen. Den Speicherplatz gibt das Aufräumen frei; sofort geht es mit „Jetzt aufräumen“ unter „Einstellungen“.',

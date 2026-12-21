@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { finishAssistant } from './first-start.ts';
+import { openContainerFiles } from './restore-open.ts';
 
 // Docker in the demo mode, from the first look to the way back: the five example containers, Nextcloud switched on, a
 // backup with the stand-in for Docker (stop, back up, start), the log, „Wiederherstellen" with the stop box. The demo
@@ -115,10 +116,13 @@ test('docker: switch on, back up, restore with stop', async ({ page, baseURL }) 
   await expect(runs.first().getByText(/Nextcloud wieder gestartet( \(\d+ s\))?\./)).toBeVisible();
   await expect(runs.first().getByText(/Nextcloud stand .+\./)).toBeVisible();
 
-  // 6. „Wiederherstellen": „Nextcloud (Container)", the state, the path and the description with the template.
+  // 6. „Wiederherstellen": only a container is backed up, so the tab „Docker“ is shown; „Dateien …“ of Nextcloud leads
+  // to its state, the path and the description with the template.
   await page.getByRole('link', { name: 'Wiederherstellen' }).click();
   await expect(page.getByRole('heading', { name: 'Wiederherstellen' })).toBeVisible();
-  await expect(page.getByLabel('Was', { exact: true }).locator('option:checked')).toHaveText('Nextcloud (Container)');
+  await expect(page.getByRole('tab', { name: 'Docker', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await openContainerFiles(page, 'Nextcloud');
+  await expect(page.getByLabel('Was', { exact: true }).locator('option:checked')).toHaveText('Nextcloud');
   await expect(page.getByLabel('Stand', { exact: true }).locator('option')).toHaveCount(1, { timeout: 30_000 });
   const roots = page.locator('main');
   await expect(roots.getByText('Beschreibung und Vorlage', { exact: true })).toBeVisible({ timeout: 30_000 });
@@ -290,7 +294,8 @@ test('docker: whole container back', async ({ page, baseURL }, testInfo) => {
   fs.writeFileSync(path.join(nextcloud, marker), 'Nach dem Backup geschrieben.\n');
 
   await page.getByRole('link', { name: 'Wiederherstellen' }).click();
-  await expect(page.getByLabel('Was', { exact: true }).locator('option:checked')).toHaveText('Nextcloud (Container)');
+  await openContainerFiles(page, 'Nextcloud');
+  await expect(page.getByLabel('Was', { exact: true }).locator('option:checked')).toHaveText('Nextcloud');
   await expect(page.getByLabel('Stand', { exact: true }).locator('option')).toHaveCount(1, { timeout: 30_000 });
   await page.getByRole('button', { name: 'Ganzen Container zurückspielen …' }).click();
   const dialog = page.getByRole('dialog', { name: 'Nextcloud ganz zurückspielen' });
@@ -407,6 +412,155 @@ test('docker: leave out a folder', async ({ page, baseURL }, testInfo) => {
   await openEntry(area, 'Nextcloud');
   await expect(area.getByRole('checkbox', { name: new RegExp(`${nextcloud.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) })).toBeChecked();
   await expect(area.getByText('Ausgelassen:')).toHaveCount(0);
+
+  expect(answers, testInfo.title).toEqual([]);
+  expect(seen.foreign).toEqual([]);
+  expect(seen.consoleErrors).toEqual([]);
+});
+
+// 21.12.2026: several containers in one go from the tab „Docker“ of „Wiederherstellen“: first „Nur Docker“ (only the
+// Unraid template comes back where it is missing; no data is touched), then „Docker mit appdata“ (each container like a
+// single whole restore, one run after another, always with the safety copy). And the note „Kein Pfad angehakt“ of the
+// overview, which the owner can answer. With UB_SHOTS=1 it takes the pictures of the new parts.
+test('docker: several containers back, and the note answered', async ({ page, baseURL }, testInfo) => {
+  test.setTimeout(480_000);
+  const seen = watch(page, baseURL!);
+  const answers: string[] = [];
+  page.on('response', (r) => { if (r.url().includes('/api/') && r.status() >= 400) answers.push(`${r.status()} ${r.request().method()} ${r.url()}`); });
+  const demoDir = path.join(process.env.UB_E2E_CONFIG_DIR!, testInfo.project.name);
+  const appdata = path.join(demoDir, 'mnt', 'user', 'appdata');
+  const template = path.join(demoDir, 'templates-user', 'my-Nextcloud.xml');
+  const shoot = async (name: string): Promise<void> => {
+    if (process.env.UB_SHOTS === '1') await page.screenshot({ path: `shots/${name}-1280.png`, animations: 'disabled' });
+  };
+
+  await signInWithTarget(page);
+  const area = dockerArea(page);
+  await switchOn(area, 'Nextcloud');
+  await switchOn(area, 'MariaDB');
+  // Each opened entry has a „Jetzt sichern“ of its own (it comes with the entry's answer, a moment after the switch), and
+  // „Alles gesichert“ stands there after the first of the two already: so each row is seen with its target backed up.
+  const entries = area.getByRole('list', { name: 'Docker' }).getByRole('listitem');
+  for (const name of ['Nextcloud', 'MariaDB']) {
+    const entry = entries.filter({ has: page.getByRole('button', { name, exact: true }) });
+    await entry.getByRole('button', { name: 'Jetzt sichern' }).click();
+    await expect(entry.locator('.it-targets .si')).toHaveAttribute('data-kind', 'ok', { timeout: 120_000 });
+  }
+  await expect(page.getByRole('heading', { name: 'Alles gesichert' })).toBeVisible({ timeout: 120_000 });
+
+  // The template of Nextcloud is gone (the demo has none for MariaDB), and each folder holds a file its state does not.
+  fs.rmSync(template, { force: true });
+  const marker = 'nach-dem-backup.txt';
+  for (const name of ['Nextcloud', 'MariaDB']) fs.writeFileSync(path.join(appdata, name, marker), 'Nach dem Backup geschrieben.\n');
+
+  // 1. „Wiederherstellen“ opens on „Docker“ (only containers are backed up) with the list of the containers.
+  await page.getByRole('link', { name: 'Wiederherstellen' }).click();
+  await expect(page.getByRole('tab', { name: 'Docker', exact: true })).toHaveAttribute('aria-selected', 'true');
+  const list = page.getByRole('tabpanel', { name: 'Docker' });
+  await expect(list.getByRole('checkbox', { name: 'Nextcloud', exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(list.getByRole('checkbox', { name: 'MariaDB', exact: true })).toBeVisible();
+  const send = list.getByRole('button', { name: 'Ausgewählte zurückspielen …' });
+  await expect(send).toHaveAttribute('aria-disabled', 'true');
+  await list.getByRole('checkbox', { name: 'Alle auswählen' }).check();
+  await expect(list.getByText('2 ausgewählt')).toBeVisible();
+  await shoot('wiederherstellen-docker-liste');
+
+  // 2. „Nur Docker“: nothing is chosen for the owner; each container is read, no box to tick, two runs.
+  await send.click();
+  const dialog = page.getByRole('dialog', { name: '2 Container zurückspielen' });
+  await expect(dialog.getByRole('button', { name: 'Weiter' })).toHaveAttribute('aria-disabled', 'true');
+  await shoot('dialog-mehrere-container-frage');
+  await dialog.getByRole('radio', { name: 'Nur Docker' }).check();
+  await dialog.getByRole('button', { name: 'Weiter' }).click();
+  const fetch = dialog.getByRole('button', { name: '2 Vorlagen zurückholen' });
+  await expect(fetch).toBeVisible({ timeout: 60_000 });
+  await expect(dialog.getByRole('checkbox')).toHaveCount(0);
+  await expect(dialog.getByText('Die Vorlage aus diesem Stand kommt zurück, wenn sie fehlt.')).toHaveCount(2);
+  await shoot('dialog-mehrere-container-nur-docker');
+  await fetch.click();
+  await expect(dialog.getByText(/^2 Läufe sind eingereiht\./)).toBeVisible({ timeout: 30_000 });
+  await dialog.getByRole('button', { name: 'Schließen' }).last().click();
+  await expect(dialog).toHaveCount(0);
+  await expect(list.getByRole('checkbox', { name: 'Nextcloud', exact: true })).not.toBeChecked();
+
+  // Both runs in the log: the template of Nextcloud is back, the state of MariaDB holds none, and no data changed.
+  await page.getByRole('navigation').getByRole('link', { name: 'Protokoll' }).click();
+  const runs = page.getByRole('table', { name: 'Protokoll' }).locator('tbody').filter({ hasText: 'Wiederherstellen' });
+  await expect(runs).toHaveCount(2, { timeout: 60_000 });
+  const runOf = (name: string): Locator => runs.filter({ hasText: name });
+  await expect(runOf('Nextcloud')).toContainText('In Ordnung', { timeout: 90_000 });
+  await expect(runOf('MariaDB')).toContainText('Warnung', { timeout: 90_000 });
+  await runOf('Nextcloud').getByRole('button', { expanded: false }).click();
+  await expect(runOf('Nextcloud').getByText('Unraid-Vorlage von Nextcloud wieder angelegt.')).toBeVisible();
+  await runOf('MariaDB').getByRole('button', { expanded: false }).click();
+  await expect(runOf('MariaDB').getByText(/^In diesem Stand von MariaDB liegt keine Unraid-Vorlage/)).toBeVisible();
+  expect(fs.existsSync(template)).toBe(true);
+  for (const name of ['Nextcloud', 'MariaDB']) expect(fs.existsSync(path.join(appdata, name, marker))).toBe(true);
+  expect(fs.readdirSync(appdata).filter((name) => name.includes('.alt-'))).toEqual([]);
+
+  // 3. „Docker mit appdata“: each line says what happens; locked until the one box is ticked; two runs, one after another.
+  await page.getByRole('navigation').getByRole('link', { name: 'Wiederherstellen' }).click();
+  await list.getByRole('checkbox', { name: 'Nextcloud', exact: true }).check();
+  await list.getByRole('checkbox', { name: 'MariaDB', exact: true }).check();
+  await send.click();
+  await dialog.getByRole('radio', { name: 'Docker mit appdata' }).check();
+  await dialog.getByRole('button', { name: 'Weiter' }).click();
+  const whole = dialog.getByRole('button', { name: '2 Container zurückspielen', exact: true });
+  await expect(whole).toBeVisible({ timeout: 60_000 });
+  await expect(whole).toHaveAttribute('aria-disabled', 'true');
+  await expect(dialog.getByRole('listitem').filter({ hasText: 'Nextcloud' })).toContainText('Läuft: wird angehalten und danach wieder gestartet.');
+  await expect(dialog.getByRole('listitem').filter({ hasText: 'MariaDB' })).toContainText(/1 Pfad, /);
+  await shoot('dialog-mehrere-container-mit-appdata');
+  await dialog.getByRole('checkbox').check();
+  await expect(whole).not.toHaveAttribute('aria-disabled', 'true');
+  await whole.click();
+  await expect(dialog.getByText(/^2 Läufe sind eingereiht\./)).toBeVisible({ timeout: 30_000 });
+  await shoot('dialog-mehrere-container-eingereiht');
+  await dialog.getByRole('button', { name: 'Schließen' }).last().click();
+  await expect(dialog).toHaveCount(0);
+
+  // The list follows the runs; the last of them ends with its sentence.
+  const box = page.locator('.rs-progress');
+  await expect(box.getByText('Nextcloud ganz zurückgespielt.')).toBeVisible({ timeout: 240_000 });
+  await shoot('wiederherstellen-docker-fertig');
+  // Each folder is its state's again; the file written after the backup lies in the one folder laid aside beside it.
+  for (const name of ['Nextcloud', 'MariaDB']) {
+    expect(fs.existsSync(path.join(appdata, name, marker))).toBe(false);
+    const aside = fs.readdirSync(appdata).filter((one) => one.startsWith(`${name}.alt-`));
+    expect(aside).toHaveLength(1);
+    expect(fs.readFileSync(path.join(appdata, aside[0]!, marker), 'utf8')).toBe('Nach dem Backup geschrieben.\n');
+  }
+  await page.getByRole('navigation').getByRole('link', { name: 'Protokoll' }).click();
+  await expect(runs).toHaveCount(4, { timeout: 30_000 });
+  // All but the run that found no template in the state of MariaDB ended well.
+  await expect(runs.filter({ hasText: 'In Ordnung' })).toHaveCount(3, { timeout: 60_000 });
+
+  // 4. The note „Kein Pfad angehakt“: answered with „Ist in Ordnung“ it becomes a quiet „i“, also after a reload;
+  // „Wieder warnen“ brings the warning back.
+  await page.getByRole('navigation').getByRole('link', { name: 'Übersicht' }).click();
+  const docker = dockerArea(page);
+  await switchOn(docker, 'Vaultwarden');
+  // The page shows the path as the server names it: with \ on Windows, with / in CI.
+  await docker.getByRole('checkbox', { name: /appdata[\\/]Vaultwarden$/ }).uncheck();
+  const row = docker.getByRole('listitem').filter({ hasText: 'Vaultwarden' });
+  const warn = row.getByRole('button', { name: /^Wichtig: Kein Pfad angehakt:/ });
+  await expect(warn).toBeVisible({ timeout: 30_000 });
+  await warn.click();
+  const words = page.locator('.hint-words');
+  await expect(words.getByRole('button', { name: 'Ist in Ordnung' })).toBeVisible();
+  await shoot('liste-hinweis-bestaetigen');
+  await words.getByRole('button', { name: 'Ist in Ordnung' }).click();
+  await expect(words).toHaveCount(0);
+  const info = row.getByRole('button', { name: /^Hinweis: Kein Pfad angehakt, von dir bestätigt:/ });
+  await expect(info).toBeVisible({ timeout: 30_000 });
+  await expect(warn).toHaveCount(0);
+  await page.reload();
+  await expect(info).toBeVisible({ timeout: 30_000 });
+  await info.click();
+  await shoot('liste-hinweis-bestaetigt');
+  await words.getByRole('button', { name: 'Wieder warnen' }).click();
+  await expect(warn).toBeVisible({ timeout: 30_000 });
+  await expect(info).toHaveCount(0);
 
   expect(answers, testInfo.title).toEqual([]);
   expect(seen.foreign).toEqual([]);

@@ -10,6 +10,7 @@ import { ContainerStore } from '../store/containers.ts';
 import { ItemStore } from '../store/items.ts';
 import { SettingsStore } from '../store/settings.ts';
 import { DockerCatalog } from './catalog.ts';
+import { NO_PATHS_OK_KEY } from './no-paths-ok.ts';
 import { FakeDocker, type FakeContainerInit } from './fake.ts';
 import { DockerError } from './types.ts';
 import { WHOLE_JOURNAL_KEY } from './whole-restore.ts';
@@ -325,6 +326,21 @@ describe('the group and the set-aside folders of a container', () => {
     const entry = look.entries.find((one) => one.summary.name === name) ?? null;
     return cat.facts(look, entry, containers.byName(name));
   };
+
+  it('noPathsOk: true only for a container whose id the owner confirmed; false without a row or without the settings', async () => {
+    const nextcloud = containers.ensureItem('nextcloud');
+    containers.ensureItem('plex');
+    const docker = () => new FakeDocker({ containers: [web('nextcloud'), web('plex'), web('redis')] });
+    const withSettings = new DockerCatalog({
+      engine: docker(), containers, items, dataRoot: root, templatesDir: templates, marked: () => [], limits: limits(),
+      now: () => clock, pathWaitMs: 5_000, settings: new SettingsStore(db),
+    });
+    new SettingsStore(db).set(NO_PATHS_OK_KEY, JSON.stringify([nextcloud.id]));
+    expect((await facts(withSettings, 'nextcloud')).noPathsOk).toBe(true);
+    expect((await facts(withSettings, 'plex')).noPathsOk).toBe(false);
+    expect((await facts(withSettings, 'redis')).noPathsOk).toBe(false);
+    expect((await facts(catalog(docker()), 'nextcloud')).noPathsOk).toBe(false);
+  });
 
   it('facts.group lists the others in stop order', async () => {
     // Made in this order, so the ranks are mariadb 1, paperless 2, nextcloud 3, redis 4.

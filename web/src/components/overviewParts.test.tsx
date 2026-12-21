@@ -3,9 +3,9 @@ import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { formatProgress } from '../format.ts';
 import { t } from '../strings.ts';
-import { containerItem } from '../test/docker-fixture.ts';
-import { fixtureNow, folderItem } from '../test/overview-fixture.ts';
-import { headText, PairLine, pairKind, pairReason, targetMarks, UploadStrip } from './overviewParts.tsx';
+import { containerItem, dockerArea } from '../test/docker-fixture.ts';
+import { fixtureNow, folderItem, vmArea, vmItem } from '../test/overview-fixture.ts';
+import { areaCount, headText, PairLine, pairKind, pairReason, targetMarks, UploadStrip } from './overviewParts.tsx';
 
 const GB = 1_000_000_000;
 /** The sign that the shapes replace. */
@@ -94,7 +94,7 @@ describe('PairLine', () => {
     expect(line.querySelector('svg')).toHaveAttribute('data-kind', 'run');
     expect(line.querySelector('.ov-pair-target')).toHaveTextContent('Google Drive');
     expect(line).toHaveTextContent(
-      'Google Drive erstes Hochladen: 120 von 312 GB, noch etwa 21 Stunden bei höchstens 20 Mbit/s. Bis es fertig ist, ist Fotos dort noch nicht gesichert.',
+      'Google Drive erstes Hochladen: 120 von 312 GB durchgesehen, noch etwa 21 Stunden bei höchstens 20 Mbit/s. Bis es fertig ist, ist Fotos dort noch nicht gesichert.',
     );
     expect(line.textContent).not.toContain(HALF_CIRCLE);
   });
@@ -123,7 +123,7 @@ describe('UploadStrip', () => {
     const { container } = render(<UploadStrip item={fotos([one])} pair={one} hasRhythm />);
     const text = container.querySelector('p.it-extra-text')!;
     expect(text).toHaveTextContent(
-      /^erstes Hochladen: 120 von 312 GB, noch etwa 21 Stunden bei höchstens 20 Mbit\/s\.$/,
+      /^erstes Hochladen: 120 von 312 GB durchgesehen, noch etwa 21 Stunden bei höchstens 20 Mbit\/s\.$/,
     );
     // Without the hint that it is not safe yet.
     expect(container).not.toHaveTextContent('noch nicht gesichert');
@@ -197,5 +197,28 @@ describe('targetMarks (Etappe 17)', () => {
 
   it('an entry without targets has an empty list', () => {
     expect(targetMarks(fotos([])).list).toEqual([]);
+  });
+});
+
+describe('areaCount and hidden entries', () => {
+  const off = (name: string, container: Parameters<typeof containerItem>[2] = {}) =>
+    containerItem(name, { enabled: false, pairs: [] }, container);
+  const dockerOf = (items: OverviewItem[]): OverviewArea => dockerArea(items);
+
+  it('Docker: a hidden container is no part of the total, a switched-on one that is not hidden still is', () => {
+    const count = areaCount(dockerOf([containerItem('A'), off('B'), off('C', { hidden: true }), off('D', { hidden: true })]));
+    expect([count.backedUp, count.total, count.text]).toEqual([1, 2, t.overview.summary(1, 2)]);
+  });
+
+  it('Docker: with everything hidden there is nothing to count', () => {
+    expect(areaCount(dockerOf([off('C', { hidden: true })]))).toEqual({ backedUp: 0, total: 0, text: '' });
+  });
+
+  it('VMs: a hidden VM is no part of the total', () => {
+    const count = areaCount(vmArea({
+      items: [vmItem({ name: 'A' }), vmItem({ name: 'B', enabled: false, pairs: [], vm: { state: 'off' } }),
+        vmItem({ name: 'C', enabled: false, pairs: [], vm: { state: 'off', hidden: true } })],
+    }));
+    expect([count.backedUp, count.total, count.text]).toEqual([1, 2, t.vms.head(1, 2)]);
   });
 });

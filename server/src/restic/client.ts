@@ -11,6 +11,7 @@ import {
   checkResult,
   errorKindOf,
   GoogleRefusal,
+  isFileLine,
   isResticMessage,
   ItemTally,
   LineReader,
@@ -166,6 +167,12 @@ export interface BackupRequest {
    * numbers are not fixed across a restart; without it restic would read an unchanged disk of a VM in full every time.
    */
   ignoreInode?: boolean;
+  /**
+   * Count what the call really adds to the target (BackupProgress.addedBytes): restic is asked for one line per
+   * finished file (`--verbose=2`). Only a first upload asks for it, where the display names bytes; the lines carry
+   * paths, so none of them is kept, logged or put into the detail of an error.
+   */
+  countAdded?: boolean;
 }
 
 const DETAIL_LINES = 20;
@@ -513,6 +520,11 @@ interface RunOptions {
   pipeStdout?: Writable;
   /** Each line of stdout and stderr as it arrives, also after an abort (a late summary counts). */
   onLine?: (line: string) => void;
+  /**
+   * Lines that never enter the detail (the last lines kept for an error): the lines per file of a backup, which carry
+   * paths and would push out what restic said. They still go to onLine.
+   */
+  quietLine?: (line: string) => boolean;
   signal?: AbortSignal;
   /** Written to restic's stdin, which is closed after it (`backup --stdin`); without it stdin is not open. Never logged. */
   input?: string;
@@ -778,9 +790,11 @@ export class ResticClient {
       throw new TypeError(`restic: silenceMs ${silenceMs} is not a positive whole number`);
     }
     const access = callAccess(repo);
+    const counting = request.countAdded === true;
     const args = [
       'backup',
       '--json',
+      ...(counting ? ['--verbose=2'] : []),
       ...repoArgs(repo),
       `--host=${request.host}`,
       ...request.tags.map((tag) => `--tag=${tag}`),
@@ -793,6 +807,8 @@ export class ResticClient {
     const report = progressReporter(onProgress, this.log);
     let summary = null as BackupSummary | null;
     const unreadable: string[] = [];
+    /** What the finished files added to the target so far; only counted when asked for. */
+    let added = 0;
 
     // The caller's signal and the silence end restic alike; the reason of whichever came first decides the kind.
     const silence = new AbortController();
@@ -822,13 +838,17 @@ export class ResticClient {
       arm();
       result = await this.run('backup', args, access, {
         signal: watched,
+        quietLine: counting ? isFileLine : undefined,
         onLine: (line) => {
           // restic's "<operation> operation successful after <n> retries": the refusal is over (the watchdog is not re-armed).
           if (!isResticMessage(line) && line.includes('operation successful after')) refusal.clear();
           else refusal.push(line);
           const msg = parseLine(line);
-          if (msg?.type === 'status') {
-            report(msg.progress);
+          if (msg?.type === 'file') {
+            // No progress for the watchdog: only a status line that grew is.
+            if (counting) added += msg.addedBytes;
+          } else if (msg?.type === 'status') {
+            report(counting ? { ...msg.progress, addedBytes: added } : msg.progress);
             const now = { ...msg.progress, totalBytes: msg.totalBytes, totalFiles: msg.totalFiles };
             if (outgrows(highest, now)) {
               // restic got past it: the refusal is over.
@@ -858,7 +878,10 @@ export class ResticClient {
       const named = kind === 'target_full' || (kind === 'upload_limit' && refused !== 'target_full') ? kind : (refused ?? kind);
       throw new ResticError('backup', named, result.code, withSignal(result));
     }
-    report({ percent: 1, filesDone: end.summary.files, bytesDone: end.summary.totalBytes, totalBytes: end.summary.totalBytes });
+    report({
+      percent: 1, filesDone: end.summary.files, bytesDone: end.summary.totalBytes, totalBytes: end.summary.totalBytes,
+      ...(counting ? { addedBytes: added } : {}),
+    });
     return { ...end.summary, unreadable, complete: end.complete };
   }
 
@@ -1603,7 +1626,7 @@ export class ResticClient {
       const take = (line: string, fromStdout: boolean): void => {
         if (givenUp) return;
         if (fromStdout && keepStdout) stdout.push(line);
-        if (line.trim() !== '') {
+        if (line.trim() !== '' && opts.quietLine?.(line) !== true) {
           tail.push(line);
           if (tail.length > DETAIL_LINES) tail.shift();
         }

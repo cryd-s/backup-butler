@@ -406,6 +406,12 @@ interface Ctx {
   journal: WholeJournal;
 }
 
+/** What the step of the template needs of a Ctx: a whole restore has it, and so has the template alone („nur Docker“). */
+interface TemplateCtx {
+  deps: Pick<UndoDeps, 'templatesDir' | 'limits' | 'log' | 'record'>;
+  disk: WholeDisk;
+}
+
 /** A step that failed in a way the run tells as whole_restore_failed. */
 class StepFailed extends Error {
   constructor(what: string) {
@@ -420,7 +426,7 @@ function write<T>(work: () => Promise<T>): Promise<T> {
 }
 
 /** A disk call that only reads: under the limit of a file access, never refused (M5 of the review). */
-function read<T>(ctx: Ctx, work: () => Promise<T>): Promise<T> {
+function read<T>(ctx: TemplateCtx, work: () => Promise<T>): Promise<T> {
   return fileCall(work, limitSignal(ctx.deps.limits.fileAccessMs), { refuse: false });
 }
 
@@ -454,7 +460,7 @@ function trySave(ctx: Ctx): void {
   }
 }
 
-function say(ctx: Ctx, line: string): void {
+function say(ctx: TemplateCtx, line: string): void {
   try {
     ctx.deps.log(line);
   } catch {
@@ -462,7 +468,7 @@ function say(ctx: Ctx, line: string): void {
   }
 }
 
-function tell(ctx: Ctx, level: StepLevel, code: StepCode, data: Record<string, string | number | string[]>): void {
+function tell(ctx: TemplateCtx, level: StepLevel, code: StepCode, data: Record<string, string | number | string[]>): void {
   try {
     ctx.deps.record(level, code, data);
   } catch (err) {
@@ -856,7 +862,7 @@ function clearJournal(ctx: Ctx): void {
 }
 
 /** Mode and owner of a template that is there (the first other *.xml file), else 0600 and no owner. */
-async function likeTheOthers(ctx: Ctx, mine: string): Promise<{ mode: number; uid: number | null; gid: number | null }> {
+async function likeTheOthers(ctx: TemplateCtx, mine: string): Promise<{ mode: number; uid: number | null; gid: number | null }> {
   try {
     const names = (await read(ctx, () => ctx.disk.readdir(ctx.deps.templatesDir))).filter((n) => n !== mine && n.endsWith('.xml')).sort();
     for (const name of names) {
@@ -872,25 +878,43 @@ async function likeTheOthers(ctx: Ctx, mine: string): Promise<{ mode: number; ui
 /**
  * Step (4), P55: only with the mount, only when findTemplate says `none` and the state had a template; written as
  * my-<Name>.xml with `wx` (never replaces). A failure is a warning: the data is back. No content anywhere but the file.
+ * Tells template_written and template_write_failed (the latter with `failedData`); `kept`: a template was there, or was
+ * made meanwhile, and stays as it is; `none`: no mount or no template, nothing looked at.
  */
-async function putTemplate(ctx: Ctx, name: string, template: Buffer | null, mounted: boolean): Promise<void> {
-  if (!mounted || template === null) return;
+async function putTemplate(
+  ctx: TemplateCtx, name: string, template: Buffer | null, mounted: boolean, failedData: Record<string, number> = {},
+): Promise<'written' | 'kept' | 'failed' | 'none'> {
+  if (!mounted || template === null) return 'none';
   try {
     if (!CONTAINER_NAME.test(name)) throw new StepFailed('no name of a container');
     const found = await findTemplate(ctx.deps.templatesDir, name, CONTAINER_META_MAX_BYTES, limitSignal(ctx.deps.limits.fileAccessMs));
-    if (found.kind === 'found') return;
+    if (found.kind === 'found') return 'kept';
     if (found.kind !== 'none') throw new StepFailed(found.kind);
     const mine = `my-${name}.xml`;
     const like = await likeTheOthers(ctx, mine);
     await write(() => ctx.disk.writeNew(path.join(ctx.deps.templatesDir, mine), template, like));
   } catch (err) {
     // Made meanwhile: it stays as it is.
-    if (codeOf(err) === 'EEXIST') return;
+    if (codeOf(err) === 'EEXIST') return 'kept';
     say(ctx, `Ganzer Container: Unraid-Vorlage nicht angelegt (${nameOf(err)})`);
-    tell(ctx, 'warning', 'template_write_failed', {});
-    return;
+    tell(ctx, 'warning', 'template_write_failed', failedData);
+    return 'failed';
   }
   tell(ctx, 'info', 'template_written', {});
+  return 'written';
+}
+
+/**
+ * „Nur Docker“ (21.12.2026): the template of a state alone, by the rules of step (4): only where none is there, written
+ * new with `wx`, never over a file. Nothing else is touched (no path, no journal, no container), so nothing needs a way
+ * back. Tells template_written, or template_write_failed with `alone: 1` (no data came back with it); `kept` is told by
+ * the caller. No content of the template anywhere but in the file.
+ */
+export async function putTemplateAlone(
+  deps: Pick<WholeApplyDeps, 'templatesDir' | 'limits' | 'log' | 'record' | 'disk'>, name: string, template: Buffer,
+): Promise<'written' | 'kept' | 'failed'> {
+  const put = await putTemplate({ deps, disk: deps.disk ?? REAL_DISK }, name, template, true, { alone: 1 });
+  return put === 'none' ? 'failed' : put;
 }
 
 /**

@@ -131,6 +131,14 @@ export function startWhole(
   return request('POST', `${statePath(targetId, itemId, stateId)}/whole`, body, { signal });
 }
 
+/**
+ * „Nur Docker“ (21.12.2026): queues a run that puts only the Unraid template of the state back, where the container
+ * has none. The body is empty: the server reads nothing of it. `signal` as for `startWhole`.
+ */
+export function startTemplate(targetId: string, itemId: string, stateId: string, signal?: AbortSignal): Promise<{ runId: string }> {
+  return request('POST', `${statePath(targetId, itemId, stateId)}/template`, {}, { signal });
+}
+
 /** The check of a whole-VM restore (Etappe 5): writes nothing. `signal` ends it at the server's side too. */
 export function getVmWholeCheck(targetId: string, itemId: string, stateId: string, signal?: AbortSignal): Promise<VmWholeCheck> {
   return request('GET', `${statePath(targetId, itemId, stateId)}/whole?area=vms`, undefined, { signal });

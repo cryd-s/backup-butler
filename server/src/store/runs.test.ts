@@ -74,6 +74,36 @@ describe('RunStore', () => {
     expect(older).not.toBe(longer);
   });
 
+  it('recentFinished takes the newest finished runs, newest first, without the waiting and running ones', () => {
+    const a = finished('backup', 1);
+    advance(DAY);
+    const b = finished('prune', 1);
+    advance(DAY);
+    const c = finished('backup', 1);
+    runs.add('manual', { kind: 'all' }); // waiting
+    const running = runs.add('manual', { kind: 'all' });
+    runs.begin(running, { itemCount: 1, areas: ['folders'] }); // running
+    expect(runs.recentFinished(10).map((r) => r.id)).toEqual([c, b, a]);
+    expect(runs.recentFinished(2).map((r) => r.id)).toEqual([c, b]);
+  });
+
+  it('backupDoneOf gives the finished backups per run in step order, and only those', () => {
+    const a = runs.add('manual', { kind: 'all' });
+    runs.begin(a, totals);
+    const data = (name: string, bytes: number) => ({ targetName: name, newBytes: bytes });
+    runs.addStep(a, { itemName: 'Dokumente', level: 'info', code: 'backup_done', data: data('Lokale Platte', 5), detail: 'nicht weitergeben' });
+    runs.addStep(a, { itemName: 'Dokumente', level: 'error', code: 'backup_failed', data: {}, detail: 'secret' });
+    runs.addStep(a, { itemName: 'Fotos', level: 'info', code: 'backup_done', data: data('OneDrive', 7), detail: null });
+    const b = runs.add('manual', { kind: 'all' });
+    runs.begin(b, totals);
+    expect(runs.backupDoneOf([a, b, 'unknown'])).toEqual(new Map([[a, [
+      { entry: 'Dokumente', data: data('Lokale Platte', 5) },
+      { entry: 'Fotos', data: data('OneDrive', 7) },
+    ]]]));
+    expect(runs.backupDoneOf([])).toEqual(new Map());
+    expect(JSON.stringify([...runs.backupDoneOf([a])])).not.toContain('secret');
+  });
+
   it('finishedBetween takes from inclusive, to exclusive, oldest first', () => {
     const a = finished('backup', 10); // finishes 10:10
     const b = finished('backup', 10); // 10:20

@@ -357,22 +357,37 @@ describe('FolderPicker: the levels it has shown', () => {
 });
 
 /** The picker with ticks, its choice kept as the dialog keeps it. */
-function MultiPicker(props: { taken?: string[]; onChange?(path: string): void; startWith?: string[] }) {
+function MultiPicker(props: {
+  taken?: string[];
+  onChange?(path: string): void;
+  startWith?: string[];
+  busy?: string[];
+  lockOn?: { describedBy?: string };
+  onToggle?(path: string, on: boolean): void;
+}) {
   const [chosen, setChosen] = useState<string[]>(props.startWith ?? []);
   return (
-    <FolderPicker
-      root="shares"
-      value={null}
-      onChange={(path) => {
-        props.onChange?.(path);
-        setChosen((before) => [...before, path]);
-      }}
-      multi={{
-        chosen,
-        taken: props.taken ?? [],
-        onToggle: (entry, on) => setChosen((before) => (on ? [...before, entry.path] : before.filter((path) => path !== entry.path))),
-      }}
-    />
+    <>
+      <p id="why-locked">Wähle mindestens ein Ziel.</p>
+      <FolderPicker
+        root="shares"
+        value={null}
+        onChange={(path) => {
+          props.onChange?.(path);
+          setChosen((before) => [...before, path]);
+        }}
+        multi={{
+          chosen,
+          taken: props.taken ?? [],
+          onToggle: (entry, on) => {
+            props.onToggle?.(entry.path, on);
+            setChosen((before) => (on ? [...before, entry.path] : before.filter((path) => path !== entry.path)));
+          },
+          ...(props.busy === undefined ? {} : { busy: props.busy }),
+          ...(props.lockOn === undefined ? {} : { lockOn: props.lockOn }),
+        }}
+      />
+    </>
   );
 }
 
@@ -434,6 +449,43 @@ describe('FolderPicker with ticks', () => {
     expect(box('Steuer')).toBeChecked();
     expect(box('Scans')).not.toBeChecked();
     expect(screen.getByRole('button', { name: 'Diesen Ordner nehmen' })).toBeDisabled();
+  });
+
+  it('locks a tick while it is sent, yet keeps it focusable; a press changes nothing', async () => {
+    const onToggle = vi.fn();
+    render(<MultiPicker startWith={['/mnt/user/Fotos']} busy={['/mnt/user/Fotos']} onToggle={onToggle} />);
+    await screen.findByRole('button', { name: 'Fotos' });
+    expect(box('Fotos')).toBeChecked();
+    expect(box('Fotos')).toHaveAttribute('aria-disabled', 'true');
+    expect(box('Fotos')).toBeEnabled();
+    await userEvent.click(box('Fotos'));
+    expect(onToggle).not.toHaveBeenCalled();
+    expect(box('Fotos')).toBeChecked();
+    expect(box('Fotos')).toHaveFocus();
+    expect(box('Dokumente')).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('locks \u201eDiesen Ordner nehmen\u201c while the folder shown is sent', async () => {
+    render(<MultiPicker busy={['/mnt/user/Dokumente']} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Dokumente' }));
+    await screen.findByRole('button', { name: 'Steuer' });
+    expect(screen.getByRole('button', { name: 'Diesen Ordner nehmen' })).toBeDisabled();
+  });
+
+  it('locks every tick that is off and \u201eDiesen Ordner nehmen\u201c while nothing can be ticked on; a ticked one stays free', async () => {
+    const onToggle = vi.fn();
+    render(<MultiPicker startWith={['/mnt/user/Fotos']} lockOn={{ describedBy: 'why-locked' }} onToggle={onToggle} />);
+    await screen.findByRole('button', { name: 'Dokumente' });
+    expect(box('Dokumente')).toBeDisabled();
+    expect(box('Dokumente')).toHaveAccessibleDescription('Wähle mindestens ein Ziel.');
+    expect(box('Fotos')).toBeEnabled();
+    await userEvent.click(box('Fotos'));
+    expect(onToggle).toHaveBeenCalledWith('/mnt/user/Fotos', false);
+    await userEvent.click(screen.getByRole('button', { name: 'Dokumente' }));
+    await screen.findByRole('button', { name: 'Steuer' });
+    const take = screen.getByRole('button', { name: 'Diesen Ordner nehmen' });
+    expect(take).toBeDisabled();
+    expect(take).toHaveAccessibleDescription('Wähle mindestens ein Ziel.');
   });
 
   it('locks \u201eDiesen Ordner nehmen\u201c for a folder stored already', async () => {

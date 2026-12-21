@@ -30,6 +30,14 @@ describe('which entries can be picked (E9-14)', () => {
     expect(bulkEntryOf('vms', vm)?.ref).toEqual({ kind: 'vms', uuid: vm.vm!.uuid });
   });
 
+  it('a folder inside a share is named with its share: a question about several says which „2024“ is meant', () => {
+    const inside = folderItem({ id: 'f2', name: '2024', parent: { name: 'Fotos', path: '/mnt/user/Fotos', rest: 'Reisen/2024' } });
+    expect(bulkEntryOf('folders', inside)?.name).toBe('Fotos/Reisen/2024');
+    // A share as a whole, a container and a VM keep their own name.
+    expect(bulkEntryOf('folders', folderItem({ id: 'f1', name: 'Dokumente' }))?.name).toBe('Dokumente');
+    expect(bulkEntryOf('docker', containerItem('Nextcloud'))?.name).toBe('Nextcloud');
+  });
+
   it('a container without a row is held by its name and counts with the targets the server preselected', () => {
     const entry = bulkEntryOf('docker', containerItem('Plex', { targetIds: ['t1', 't2'] }, { configured: false }));
     expect(entry).toMatchObject({ key: 'Plex', enabled: false, targetIds: ['t1', 't2'] });

@@ -189,8 +189,8 @@ test('sprache, part 1: a fresh server and an English browser: English, two butto
   const adding = page.getByRole('dialog', { name: en.overview.addFolder.title });
   await adding.getByRole('button', { name: 'Dokumente', exact: true }).click();
   await adding.getByRole('button', { name: en.folderPicker.take }).click();
-  await expect(adding.getByRole('heading', { name: en.overview.addFolder.chosenCount(1) })).toBeVisible();
-  await adding.getByRole('button', { name: en.overview.addFolder.submit, exact: true }).click();
+  await expect(adding.getByRole('heading', { name: en.overview.addFolder.addedCount(1) })).toBeVisible({ timeout: 30_000 });
+  await adding.getByRole('button', { name: en.overview.addFolder.done, exact: true }).click();
   await expect(adding).toHaveCount(0);
   ran.before = new Date();
   await page.getByRole('button', { name: en.overview.backupNow }).click();

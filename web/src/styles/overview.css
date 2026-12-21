@@ -344,10 +344,6 @@
   justify-content: flex-end;
 }
 
-.ov-status-side > .sb-btn-big {
-  width: auto;
-}
-
 /* The first line of the headline stands beside the circle, also when the facts and the button on the right are taller
    than headline and sentence: the row starts at the top, lowered by half of what the circle is taller than that line. */
 .ov-status-row {
@@ -1134,10 +1130,6 @@
     flex-direction: column;
   }
 
-  .ov-status-side > .sb-btn-big {
-    width: 100%;
-  }
-
   /* The box of what to do takes the whole width here. */
   .ov-status-failure {
     grid-column: 1 / -1;
@@ -1229,6 +1221,51 @@
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--r-l);
+}
+
+/* The row of a share whose subfolders are entries (21.12.2026): opened, its entries are rows of their own in the
+   columns of the list around (subgrids all the way down; the inner list is no container, as containment would end the
+   subgrid), on the ground of the list, each indented one step. */
+.it > .it-more:has(> .ov-sub-list) {
+  display: grid;
+  grid-template-columns: subgrid;
+  padding: 0;
+}
+
+.it-more > .it-list.ov-sub-list {
+  container: none;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  background: var(--panel);
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+}
+
+.ov-sub-list > .it {
+  border-radius: 0;
+}
+
+.ov-sub-list > .it > .it-head > .it-title {
+  margin-left: var(--s24);
+}
+
+.ov-sub-list > .it-led > .it-extra,
+.ov-sub-list > .it-led > .it-more:not(:has(> .ov-sub-list)) {
+  padding-left: calc(86px + var(--s24));
+}
+
+@container it-list (max-width: 639.98px) {
+  .ov-sub-list > .it-led .it-say,
+  .ov-sub-list > .it-led .it-targets,
+  .ov-sub-list > .it-led .it-meta {
+    margin-left: calc(74px + var(--s24));
+  }
+
+  .ov-sub-list > .it-led > .it-extra,
+  .ov-sub-list > .it-led > .it-more:not(:has(> .ov-sub-list)) {
+    padding-left: calc(var(--s16) + var(--s24));
+  }
 }
 
 .ov-folders-foot {
@@ -1395,6 +1432,14 @@
   font-size: 15px;
 }
 
+/* „Mehrere auswählen" and „Ausgeschaltete ausblenden" side by side, quiet; on a narrow page the second goes below. */
+.bulk-idle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8);
+}
+
 /* While several are picked: one strip above the list, set off as a panel, so it is seen that the list is in another
    state. „Alle auswählen" stands over the ticks of the entries (slot of 40 px, see items.css), the buttons to its right. */
 .bulk-controls {
@@ -1451,6 +1496,24 @@
   margin-left: auto;
 }
 
+/* „Entfernen …" of the folders picked: their names, one per line, scrolling when there are many. */
+.bulk-remove-names {
+  max-height: 180px;
+  margin: 0 0 var(--s12);
+  padding: var(--s6) var(--s12);
+  overflow-y: auto;
+  list-style: none;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-m);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.bulk-remove-names > li + li {
+  margin-top: 2px;
+}
+
 /* „Was soll nach <Ziel>?": the groups, each with its entries one level in. */
 .te-group + .te-group {
   margin-top: var(--s12);
@@ -1471,4 +1534,88 @@
   margin: var(--s6) 0 0;
   padding: 0 0 0 var(--s28);
   list-style: none;
+}
+
+/* ---- „Jetzt sichern" and, joined to it, the small button for one kind alone (StatusBox, PartMenu) ---- */
+/* The two buttons are one block with a hairline of the ground between them; the menu hangs under them, at their right
+   edge. While a run works the group holds the one button that stops it, alone, with its own corners. */
+.ov-go-group {
+  position: relative;
+  display: flex;
+  gap: 1px;
+  min-width: 0;
+}
+
+.ov-go-group > .sb-btn-big {
+  width: auto;
+}
+
+.ov-go-group > .ov-go,
+.ov-go-group > .ov-stop {
+  flex: 1 1 auto;
+}
+
+.ov-go-group > .ov-go:not(:only-child) {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.ov-go-group > .ov-go-more {
+  flex: 0 0 auto;
+  padding: var(--s6) var(--s10);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+
+/* The arrow points down; opened it points up. */
+.ov-go-more[aria-expanded='true'] > .ic {
+  transform: rotate(180deg);
+}
+
+.ov-go-menu {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + var(--s4));
+  right: 0;
+  box-sizing: border-box;
+  min-width: 100%;
+  margin: 0;
+  padding: var(--s4);
+  list-style: none;
+  background: var(--panel-2);
+  border: 1px solid var(--field-line);
+  border-radius: var(--r-l);
+}
+
+.ov-go-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  min-height: 32px;
+  padding: var(--s6) var(--s10);
+  background: none;
+  color: var(--text);
+  border: 0;
+  border-radius: var(--r-s);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.ov-go-item:hover:not([aria-disabled='true']),
+.ov-go-item:focus-visible:not([aria-disabled='true']) {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.ov-go-item[aria-disabled='true'] {
+  color: var(--muted);
+  cursor: default;
+}
+
+.ov-go-item-why {
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
 }

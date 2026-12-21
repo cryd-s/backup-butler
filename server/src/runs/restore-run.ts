@@ -7,8 +7,8 @@ import { membersOf, planGroups, type NeedsSource } from '../docker/groups.ts';
 import { TEMPLATE_FILE } from '../docker/meta.ts';
 import { containersAtPlaces, wasLive } from '../docker/place-users.ts';
 import {
-  applyWhole, closeJournal, measureSetAside, placesOfWhole, readJournal, spaceOf, WHOLE_JOURNAL_KEY, WholeRefused, type WholeDisk,
-  type WholeOutcome, type WholePlace,
+  applyWhole, closeJournal, measureSetAside, placesOfWhole, putTemplateAlone, readJournal, spaceOf, WHOLE_JOURNAL_KEY, WholeRefused,
+  type WholeDisk, type WholeOutcome, type WholePlace,
 } from '../docker/whole-restore.ts';
 import { fileCall } from '../fs/bounded.ts';
 import {
@@ -64,6 +64,11 @@ export type AppRestoreRequest = RestoreRequest & { area?: AreaKind; hold?: { ite
 export type WholeRunRequest = {
   whole: true; targetId: string; itemId: string; itemName: string; stateId: string; stateTime: string;
   paths: { path: string; type: 'dir' | 'file' }[]; expect: WholeRestoreRequest['expect']; noCopy: boolean;
+  /**
+   * „Nur Docker“ (21.12.2026): only the Unraid template of the state is put back where none is there. Nothing is
+   * stopped, renamed, deleted or restored; `paths` and `expect` are empty and `noCopy` is false.
+   */
+  only?: 'template';
 };
 
 /**
@@ -413,7 +418,8 @@ class WholeRun {
   private async inside(): Promise<RunResult> {
     const { request, deps } = this;
     const { whole, docker, restic } = deps;
-    if (whole === undefined || docker === undefined || restic === undefined || request.paths.length === 0) {
+    const onlyTemplate = request.only === 'template';
+    if (whole === undefined || docker === undefined || restic === undefined || (!onlyTemplate && request.paths.length === 0)) {
       this.log(`Ganzer Container ${this.runId}: nicht eingerichtet`);
       return this.notStarted();
     }
@@ -427,6 +433,8 @@ class WholeRun {
     this.targetName = target.name;
     this.announce({ percent: null, doneBytes: 0, totalBytes: 0 }, true);
     await this.checkTarget(target);
+    // „Nur Docker“: no path is touched, so neither a journal nor a place nor the group matters.
+    if (onlyTemplate) return this.templateOnly(whole, docker, target);
     // Another whole restore not finished (its journal is open): the core would touch nothing; nothing is stopped. A
     // `lost` journal whose kept-off containers have left the crash list is only a close that failed before: closed here.
     if (!this.journalClear(whole, docker)) {
@@ -476,6 +484,49 @@ class WholeRun {
     await this.measure(whole, docker, before);
     // (6) The end.
     return this.resultOf(outcome, end);
+  }
+
+  /**
+   * „Nur Docker“ (21.12.2026): the template of the state where the container has none; a template that is there stays
+   * as it is, byte for byte. Docker is only asked whether it still has the container (then nothing more is to do), and
+   * when it has not, the last step says to install it again in Unraid; Docker not answering changes nothing. The state
+   * is read only with the templates mounted. Ends `warning` when nothing could be written.
+   */
+  private async templateOnly(whole: WholeRunDeps, docker: DockerRunDeps, target: Target): Promise<RunResult> {
+    const item = whole.items.get(this.request.itemId);
+    if (item === null) {
+      // The entry was removed since the order (P45: only a container with an entry).
+      this.step('error', 'whole_restore_changed', {});
+      return 'error';
+    }
+    const repo = this.deps.targetService.access(target);
+    const { template, mounted } = await this.template(whole, docker, repo, target.kind);
+    this.stopIfAborted();
+    if (!mounted) {
+      this.step('warning', 'template_not_mounted', {});
+      return 'warning';
+    }
+    if (template === null) {
+      this.step('warning', 'template_not_in_state', {});
+      return 'warning';
+    }
+    const put = await putTemplateAlone({
+      templatesDir: whole.templatesDir, limits: this.limits, log: this.log,
+      record: (level, code, data) => this.step(level, code, flat(data)),
+      ...(whole.disk === undefined ? {} : { disk: whole.disk }),
+    }, this.request.itemName, template);
+    if (put === 'failed') return 'warning';
+    if (put === 'kept') this.step('info', 'template_kept', {});
+    let gone = false;
+    try {
+      const listing = await docker.engine.list(this.signal);
+      gone = !listing.some((one) => one.name === item.ref && one.state !== 'removing');
+    } catch {
+      // Docker does not say: the template is back, and the step about Unraid is left out.
+    }
+    this.stopIfAborted();
+    if (gone) this.step('info', 'template_install_next', {});
+    return 'ok';
   }
 
   /** Steps of the abort, and the result of an outcome and the group's end. */

@@ -89,14 +89,16 @@ const foldersOf = (page: Page): Locator =>
 async function addDocuments(page: Page, targets: { ticked: string[]; unticked: string[] }, shot?: string): Promise<void> {
   await foldersOf(page).getByRole('button', { name: 'Ordner hinzufügen' }).click();
   const adding = page.getByRole('dialog', { name: 'Ordner hinzufügen' });
-  await adding.getByRole('button', { name: 'Dokumente', exact: true }).click();
-  await adding.getByRole('button', { name: 'Diesen Ordner nehmen' }).click();
-  await expect(adding.getByRole('heading', { name: '1 Ordner ausgew\u00e4hlt' })).toBeVisible();
+  // „Sichern in" stands above the picker and holds for every folder ticked from then on: set it first.
   const saveIn = adding.getByRole('group', { name: 'Sichern in' });
   for (const name of targets.ticked) await saveIn.getByRole('checkbox', { name, exact: true }).check();
   for (const name of targets.unticked) await saveIn.getByRole('checkbox', { name, exact: true }).uncheck();
+  await adding.getByRole('button', { name: 'Dokumente', exact: true }).click();
+  // „Diesen Ordner nehmen" adds it at once, in the targets ticked; „Fertig" only closes.
+  await adding.getByRole('button', { name: 'Diesen Ordner nehmen' }).click();
+  await expect(adding.getByRole('heading', { name: '1 Ordner hinzugef\u00fcgt' })).toBeVisible({ timeout: 30_000 });
   if (shot !== undefined) await shots(page, shot);
-  await adding.getByRole('button', { name: 'Hinzufügen' }).click();
+  await adding.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(adding).toHaveCount(0);
 }
 

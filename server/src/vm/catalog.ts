@@ -253,6 +253,8 @@ export class VmCatalog {
       estimateSeconds,
       startFailedAt: settings?.startFailedAt ?? null,
       restoreIncompleteAt: settings?.restoreIncompleteAt ?? null,
+      // A switched-on VM is never hidden, whatever the list says.
+      hidden: item?.enabled !== true && uuid !== '' && this.vms.hiddenUuids().includes(uuid),
     };
   }
 

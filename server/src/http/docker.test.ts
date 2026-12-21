@@ -321,6 +321,120 @@ describe('PATCH /api/docker/containers/:name', () => {
     expect(t.containers!.settings(t.containers!.byName('nextcloud')!.id)!.stopWaitSeconds).toBe(value);
   });
 
+  it.each([1, 'true', null, {}])('noPathsOk %j is invalid_input noPathsOk', async (value) => {
+    await open();
+    const res = await sendPatch('nextcloud', { noPathsOk: value });
+    expect(res.statusCode).toBe(400);
+    expect(res.json()).toEqual({ error: { code: 'invalid_input', field: 'noPathsOk' } });
+    expect(t.containers!.byName('nextcloud')).toBeNull();
+  });
+
+  it('noPathsOk is stored per container in the settings, shown in the answer, and taken back; the schema stays', async () => {
+    await open();
+    const on = await sendPatch('nextcloud', { noPathsOk: true });
+    expect(on.statusCode).toBe(200);
+    expect(on.json().container.noPathsOk).toBe(true);
+    const row = t.containers!.byName('nextcloud')!;
+    expect(t.settings.get('docker_no_paths_ok')).toBe(JSON.stringify([row.id]));
+    expect((await dockerItems()).find((entry) => entry.name === 'nextcloud')!.container!.noPathsOk).toBe(true);
+    const off = await sendPatch('nextcloud', { noPathsOk: false });
+    expect(off.statusCode).toBe(200);
+    expect(off.json().container.noPathsOk).toBe(false);
+    expect(t.settings.get('docker_no_paths_ok')).toBe('[]');
+  });
+
+  it('writing noPathsOk drops ids that are no Docker item any more', async () => {
+    await open();
+    t.settings.set('docker_no_paths_ok', JSON.stringify(['weg-1']));
+    expect((await sendPatch('nextcloud', { noPathsOk: true })).statusCode).toBe(200);
+    expect(t.settings.get('docker_no_paths_ok')).toBe(JSON.stringify([t.containers!.byName('nextcloud')!.id]));
+  });
+
+  describe('hidden', () => {
+    it.each([1, 'true', null, {}])('hidden %j is invalid_input hidden', async (value) => {
+      await open();
+      const res = await sendPatch('nextcloud', { hidden: value });
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: { code: 'invalid_input', field: 'hidden' } });
+    });
+
+    it('hides a switched-off container by its name, without making a row, and shows it again', async () => {
+      await open();
+      const res = await sendPatch('nextcloud', { hidden: true });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().container.hidden).toBe(true);
+      expect(t.settings.get('docker_hidden')).toBe('["nextcloud"]');
+      expect(t.containers!.byName('nextcloud')).toBeNull();
+      // He has seen it: it is no „neu" any more.
+      expect(t.containers!.seenNames()).toContain('nextcloud');
+      const items = await dockerItems();
+      expect(items.find((entry) => entry.name === 'nextcloud')!.container!.hidden).toBe(true);
+      expect(items.find((entry) => entry.name === 'mariadb')!.container!.hidden).toBe(false);
+      const back = await sendPatch('nextcloud', { hidden: false });
+      expect(back.statusCode).toBe(200);
+      expect(back.json().container.hidden).toBe(false);
+      expect(t.settings.get('docker_hidden')).toBe('[]');
+    });
+
+    it('refuses to hide a switched-on container, also in the same request', async () => {
+      await open();
+      expect((await sendPatch('nextcloud', { enabled: true })).statusCode).toBe(200);
+      const res = await sendPatch('nextcloud', { hidden: true });
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ error: { code: 'invalid_input', field: 'hidden' } });
+      const both = await sendPatch('mariadb', { enabled: true, hidden: true });
+      expect(both.json()).toEqual({ error: { code: 'invalid_input', field: 'hidden' } });
+      expect(t.containers!.byName('mariadb')).toBeNull();
+      expect(t.settings.get('docker_hidden')).toBeNull();
+    });
+
+    it('switching off and hiding in one request is allowed', async () => {
+      await open();
+      expect((await sendPatch('nextcloud', { enabled: true })).statusCode).toBe(200);
+      const res = await sendPatch('nextcloud', { enabled: false, hidden: true });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({ enabled: false, container: { hidden: true } });
+    });
+
+    it('switching a hidden container on takes it out of the list, so that it is visible when it is off again', async () => {
+      await open();
+      await sendPatch('nextcloud', { hidden: true });
+      const on = await sendPatch('nextcloud', { enabled: true });
+      expect(on.statusCode).toBe(200);
+      expect(on.json().container.hidden).toBe(false);
+      expect(t.settings.get('docker_hidden')).toBe('[]');
+      const off = await sendPatch('nextcloud', { enabled: false });
+      expect(off.json().container.hidden).toBe(false);
+    });
+
+    it('„diese App" can be hidden and shown, and still cannot be switched on', async () => {
+      await open();
+      const res = await sendPatch('unraid-backup', { hidden: true });
+      expect(res.statusCode).toBe(200);
+      expect(res.json().container).toMatchObject({ own: true, hidden: true });
+      expect(t.settings.get('docker_hidden')).toBe('["unraid-backup"]');
+      expect(t.containers!.byName('unraid-backup')).toBeNull();
+      const on = await sendPatch('unraid-backup', { enabled: true, hidden: false });
+      expect(on.json()).toEqual({ error: { code: 'invalid_input', field: 'name' } });
+      expect((await sendPatch('unraid-backup', { hidden: false })).statusCode).toBe(200);
+    });
+
+    it('an unknown name is not_found and nothing is stored', async () => {
+      await open();
+      const res = await sendPatch('gibtsnicht', { hidden: true });
+      expect(res.statusCode).toBe(404);
+      expect(res.json()).toEqual({ error: { code: 'not_found' } });
+      expect(t.settings.get('docker_hidden')).toBeNull();
+    });
+
+    it('writing drops names Docker no longer has', async () => {
+      await open();
+      t.settings.set('docker_hidden', JSON.stringify(['weg-1']));
+      expect((await sendPatch('nextcloud', { hidden: true })).statusCode).toBe(200);
+      expect(t.settings.get('docker_hidden')).toBe('["nextcloud"]');
+    });
+  });
+
   it('stores targets and retention', async () => {
     await open();
     const one = localTarget('Eins');

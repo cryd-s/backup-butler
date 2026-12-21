@@ -16,7 +16,7 @@ const refresh = vi.fn();
 vi.mock('../session.tsx', () => ({ useSession: () => ({ refresh }) }));
 
 const KEEP_TEXT =
-  'Die vorhandenen Backups bleiben im Ziel liegen. Du findest sie danach auf der Seite \u201eWiederherstellen\u201c unter \u201eEntfernte Einträge \u2026\u201c und kannst dort Dateien zurückholen oder einzelne Stände löschen.';
+  'Die vorhandenen Backups bleiben im Ziel liegen. Du findest sie danach auf der Seite \u201eWiederherstellen\u201c im Reiter \u201eOrdner\u201c unter \u201eEntfernte Einträge \u2026\u201c und kannst dort Dateien zurückholen oder einzelne Stände löschen.';
 const DELETE_TEXT =
   'Alle Stände dieses Ordners in Lokale Platte werden gelöscht. Das lässt sich nicht rückgängig machen. Den Speicherplatz gibt das Aufräumen frei; sofort geht es mit \u201eJetzt aufräumen\u201c unter \u201eEinstellungen\u201c.';
 const NO_STATES = 'Von diesem Ordner liegen noch keine Stände in einem Ziel. Es gibt nichts zu löschen.';
@@ -59,7 +59,7 @@ describe('RemoveFolderDialog for a container', () => {
   it('names a container, not a folder, and does not promise the page of removed folders', async () => {
     renderDialog(folderItem({ id: 'c1', name: 'Dokumente', targetIds: ['Lokale Platte'], pairs: [pairIn('Lokale Platte')] }), true);
     expect(dialog().getByText('Der Container wird nicht mehr gesichert.')).toBeInTheDocument();
-    expect(dialog().getByText('Die vorhandenen Backups bleiben im Ziel liegen. Du findest sie danach auf der Seite „Wiederherstellen“ unter „Entfernte Einträge …“ und kannst dort Dateien zurückholen oder einzelne Stände löschen.')).toBeInTheDocument();
+    expect(dialog().getByText('Die vorhandenen Backups bleiben im Ziel liegen. Du findest sie danach auf der Seite „Wiederherstellen“ im Reiter „Docker“ unter „Dateien eines entfernten Containers …“ und kannst dort Dateien zurückholen oder einzelne Stände löschen.')).toBeInTheDocument();
     await chooseDelete();
     expect(dialog().getByText(DELETE_TEXT.replace('dieses Ordners', 'dieses Containers'))).toBeInTheDocument();
     expect(dialog().getByText('Gib zur Bestätigung den Namen des Containers ein: Dokumente')).toBeInTheDocument();

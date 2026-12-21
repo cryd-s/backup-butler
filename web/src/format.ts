@@ -357,7 +357,11 @@ function containerStepText(step: RunStep, kind: RunKind): string | null {
     case 'whole_restore_container_gone':
       return data.template === 1 ? texts.whole_restore_container_gone(name) : texts.whole_restore_container_gone_no_template(name);
     case 'template_written': return texts.template_written(name);
-    case 'template_write_failed': return texts.template_write_failed(name);
+    case 'template_write_failed': return data.alone === 1 ? texts.template_write_failed_alone(name) : texts.template_write_failed(name);
+    case 'template_kept': return texts.template_kept(name);
+    case 'template_install_next': return texts.template_install_next(name);
+    case 'template_not_mounted': return texts.template_not_mounted(name);
+    case 'template_not_in_state': return texts.template_not_in_state(name);
     default: return null;
   }
 }

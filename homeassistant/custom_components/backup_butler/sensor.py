@@ -101,7 +101,7 @@ class AppStatusSensor(AppEntity, SensorEntity):
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_options = list(HEALTH_STATES)
     # Large and changing: the database must not store them every minute.
-    _unrecorded_attributes = frozenset({"entries", "destinations", "reasons", "running"})
+    _unrecorded_attributes = frozenset({"entries", "destinations", "reasons", "running", "recent"})
 
     def __init__(self, coordinator: BackupButlerCoordinator) -> None:
         super().__init__(coordinator, "status")
@@ -115,6 +115,9 @@ class AppStatusSensor(AppEntity, SensorEntity):
         status = self.status
         attrs: dict[str, Any] = {ATTR_INTEGRATION: DOMAIN}
         attrs.update({key: status.raw.get(key) for key in CARD_KEYS})
+        # The runs as the model read them (a malformed one is left out). An older app sends none: the attribute stays
+        # null then, and the card leaves its history out; a list, even an empty one, is a history.
+        attrs["recent"] = [run.to_card() for run in status.recent] if isinstance(status.raw.get("recent"), list) else None
         attrs["server"] = status.app.server
         attrs["appVersion"] = status.app.version
         return attrs

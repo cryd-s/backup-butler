@@ -5,6 +5,7 @@ import type { DockerListing } from '../docker/catalog.ts';
 import { componentOf } from '../docker/groups.ts';
 import { CONTAINER_NAME } from '../docker/types.ts';
 import { BULK_MAX } from '../limits.ts';
+import { unhide } from '../store/hidden-entries.ts';
 import { sizeStillFits } from '../store/size-outdated.ts';
 import type { VmLook } from '../vm/catalog.ts';
 import { UUID_PATTERN } from '../vm/types.ts';
@@ -200,6 +201,10 @@ export function registerBulkRoutes(
         if (write.enabled === undefined && write.targetIds === undefined) return;
         deps.items.update(ids[index]!, { enabled: write.enabled, targetIds: write.targetIds });
       });
+      // Switched on, an entry leaves the hidden list (so it shows when it is off again later).
+      const on = writes.filter((write) => write.enabled === true);
+      unhide(deps.settings, 'docker', on.flatMap((write) => (write.entry.kind === 'docker' ? [write.entry.name] : [])));
+      unhide(deps.settings, 'vms', on.flatMap((write) => (write.entry.kind === 'vms' ? [write.entry.uuid] : [])));
     });
     log(`Sammelauftrag: ${plan.changed} geändert, ${plan.skipped.length} nicht`);
     if (writes.some((write) => write.entry.kind === 'docker')) docker?.catalog.dropCache();

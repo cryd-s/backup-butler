@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import type { JSX, ReactNode } from 'react';
 import { t } from '../strings.ts';
-import { Hint } from './Hint.tsx';
+import { Hint, type HintLine } from './Hint.tsx';
 import { StateIcon, type StateKind } from './StateIcon.tsx';
 import { Switch } from './Switch.tsx';
 
@@ -11,7 +11,7 @@ export type ItemState = { icon: StateKind; say: ReactNode; sayClass: string };
 export type ItemTarget = { id: string; name: string; kind: StateKind; say: string };
 
 /** The notes of an entry for the signs behind its name: what matters, and what explains. */
-export type ItemHints = { warn: readonly string[]; info: readonly string[] };
+export type ItemHints = { warn: readonly HintLine[]; info: readonly HintLine[] };
 
 export type ItemProps = {
   /** data-item-id; the ids of the entry are made from it. */
@@ -41,7 +41,15 @@ export type ItemProps = {
    * entry that cannot be picked: it leaves the room of the tick empty, so the names stay in line. It takes the place of
    * the switch for as long as the selection is on.
    */
-  pick?: { name: string; checked: boolean; onChange(next: boolean): void } | 'gap';
+  pick?:
+    | {
+        name: string;
+        checked: boolean;
+        /** Only some of what the row stands for are picked (the row of a share, 21.12.2026): the tick shows mixed. */
+        mixed?: boolean;
+        onChange(next: boolean): void;
+      }
+    | 'gap';
   /**
    * The switch before the name (beta, 20.12.2026): whether the entry is backed up, changed without opening it. `'gap'`
    * is an entry without a switch („diese App“, a VM made only for a while): it keeps the room, so the names stay in line.
@@ -102,6 +110,9 @@ export function Item(props: ItemProps): JSX.Element {
             type="checkbox"
             className="it-pick bulk-box"
             aria-label={t.bulk.pick(pick.name)}
+            ref={(box) => {
+              if (box !== null) box.indeterminate = pick.mixed === true;
+            }}
             checked={pick.checked}
             onChange={(event) => pick.onChange(event.currentTarget.checked)}
           />

@@ -17,6 +17,12 @@ export interface BackupProgress {
   bytesDone: number;
   /** total_bytes of the status line: what restic has found so far. */
   totalBytes: number;
+  /**
+   * Only when the call counts it (BackupRequest.countAdded): the bytes this call has added to the target so far, as
+   * they lie there (packed), summed over the files and folders restic has finished. What is read (bytesDone) is not
+   * what is sent: restic sends nothing the target holds already, and packs the rest. A file still being read is not in it.
+   */
+  addedBytes?: number;
 }
 
 export interface BackupOutcome {
@@ -58,6 +64,8 @@ export type ResticMessage =
   /** totalBytes, totalFiles: what restic has found so far; they grow while it scans. */
   | { type: 'status'; progress: BackupProgress; totalBytes: number; totalFiles: number }
   | { type: 'summary'; summary: BackupSummary }
+  /** A file or folder restic finished (`backup --verbose=2`): what it added to the target, packed. Never its path. */
+  | { type: 'file'; addedBytes: number }
   | { type: 'error'; item: string; message: string }
   | { type: 'exit_error'; code: number; message: string }
   | { type: 'initialized'; id: string };
@@ -127,6 +135,11 @@ export function parseLine(line: string): ResticMessage | null {
           durationSeconds: Math.max(1, Math.round(count(o.total_duration))),
         },
       };
+    case 'verbose_status':
+      // Only what restic says of a file or folder it finished. The end of the scan (scan_finished) carries the total
+      // of the source in the same fields: no file.
+      if (o.action !== 'new' && o.action !== 'modified' && o.action !== 'unchanged') return null;
+      return { type: 'file', addedBytes: count(o.data_size_in_repo) + count(o.metadata_size_in_repo) };
     case 'error':
       return { type: 'error', item: text(o.item), message: isObject(o.error) ? text(o.error.message) : '' };
     case 'exit_error':
@@ -169,6 +182,16 @@ const UPLOAD_LIMIT = 'received upload limit error: googleapi:';
 const GOOGLE_FULL = /googleapi: error 403: .*, (?:storagequotaexceeded|quotaexceeded)\b/;
 
 /** One of restic's JSON messages: they carry paths (the files of a status line, the item of an error), never rclone's words. */
+const FILE_LINE = '{"message_type":"verbose_status"';
+
+/**
+ * Whether the line is one restic prints per finished file (`backup --verbose=2`), told by its start alone: such lines
+ * come by the million and carry paths, so they are kept out of what is kept of the output before anything is parsed.
+ */
+export function isFileLine(line: string): boolean {
+  return line.startsWith(FILE_LINE);
+}
+
 export function isResticMessage(line: string): boolean {
   return line.trimStart().startsWith('{');
 }

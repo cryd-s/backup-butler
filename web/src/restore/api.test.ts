@@ -14,6 +14,7 @@ import {
   previewRestore,
   searchState,
   startRestore,
+  startTemplate,
   startVmWhole,
   startWhole,
 } from './api.ts';
@@ -240,6 +241,15 @@ describe('restore api', () => {
     const made = sent();
     expect(made).toMatchObject({ url: `${BASE}/states/${S}/whole`, method: 'POST', body: request });
     expect(made.headers['x-ub-request']).toBe('1');
+  });
+
+  it('startTemplate posts an empty body to the state, with the signal it was given („nur Docker“)', async () => {
+    const controller = new AbortController();
+    await startTemplate(T, I, S, controller.signal);
+    const made = sent();
+    expect(made).toMatchObject({ url: `${BASE}/states/${S}/template`, method: 'POST', body: {} });
+    expect(made.headers['x-ub-request']).toBe('1');
+    expect(fetchMock.mock.calls[0]![1].signal).toBe(controller.signal);
   });
 
   it('the check and the order of a whole restore carry the signal they were given (I2, M4)', async () => {

@@ -286,3 +286,40 @@ p.dk-alert > .si {
 .dk-facts + .vm-confirm-target {
   margin-top: var(--s12);
 }
+
+/* Ausgeblendet: the group of the entries the owner hid. Its heading is the small label of „Nicht mehr vorhanden“ with
+   „Alle einblenden“ at the right end; „N ausgeblendet · anzeigen“ closes the list, quiet. */
+.hd-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--s12);
+}
+
+.hd-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--s4);
+  margin: var(--s8) 0 0;
+  color: var(--muted);
+  font-size: var(--fs-small);
+  line-height: var(--lh-small);
+}
+
+/* „Einblenden“ behind the name of a hidden entry: a text button as high as the line, not a tall one. */
+.it-tags .hd-show {
+  min-height: 0;
+  margin-left: var(--s6);
+  padding: 0 var(--s4);
+}
+
+.hd-line .hd-toggle,
+.hd-head .hd-all {
+  min-height: 28px;
+}
+
+.hd-error {
+  margin: var(--s8) 0 0;
+}

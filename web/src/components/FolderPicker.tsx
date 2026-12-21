@@ -230,7 +230,8 @@ function NewFolderForm(props: {
  * can take long to load. It is asked for anew after „Erneut versuchen" there, and after „Neuer Ordner" made a folder
  * in it or failed in it.
  *
- * With `multi` each row has a tick in front of the folder's name, for choosing several folders; the caller keeps them.
+ * With `multi` each row has a tick in front of the folder's name, for choosing several folders; the caller keeps them
+ * (and may store each at its tick: `busy` locks a tick while it is sent, `lockOn` every tick that is off).
  * „Diesen Ordner nehmen" then also goes up one level, so the person sees the folder ticked and can go on.
  */
 export function FolderPicker(props: {
@@ -272,6 +273,16 @@ export function FolderPicker(props: {
     /** Paths that cannot be chosen because they are stored already: ticked and locked, with a note. */
     taken: readonly string[];
     onToggle(entry: { name: string; path: string }, on: boolean): void;
+    /**
+     * Paths whose tick the caller is sending: the tick shows what was asked for and is locked, yet stays focusable
+     * (aria-disabled); a press changes nothing. „Diesen Ordner nehmen" is locked inside such a folder.
+     */
+    busy?: readonly string[];
+    /**
+     * Nothing can be ticked on now (no target ticked, the targets not known): every tick that is off is locked, and so is
+     * „Diesen Ordner nehmen"; a ticked one can still be unticked. `describedBy`: the sentence that says why.
+     */
+    lockOn?: { describedBy?: string };
   };
 }): React.JSX.Element {
   const { source, multi } = props;
@@ -433,7 +444,14 @@ export function FolderPicker(props: {
   }
 
   /** With ticks: the folder shown is stored already or chosen, so „Diesen Ordner nehmen" has nothing to take. */
-  const shownTaken = multi !== undefined && shown !== undefined && (multi.taken.includes(shown) || multi.chosen.includes(shown));
+  const shownHeld =
+    multi !== undefined &&
+    shown !== undefined &&
+    (multi.taken.includes(shown) || multi.chosen.includes(shown) || multi.busy?.includes(shown) === true);
+  /** With ticks, the folder shown could be taken but nothing can be ticked on now: the sentence why describes the button. */
+  const shownLockedOn = multi?.lockOn !== undefined && shown !== undefined && !shownHeld;
+  const shownTaken = shownHeld || shownLockedOn;
+  const lockOnWhy = shownLockedOn ? multi?.lockOn?.describedBy : undefined;
   /** The folder shown is one the caller never takes: „Diesen Ordner nehmen" is locked and the sentence above it says why. */
   const shownLock = trail.at(-1)?.locked;
   const lockId = `${takenId}-lock`;
@@ -481,7 +499,12 @@ export function FolderPicker(props: {
               const taken = multi?.taken.includes(entry.path) === true;
               const lock = props.locked?.(entry);
               const noted = taken || lock !== undefined;
+              const ticked = lock === undefined && (taken || multi?.chosen.includes(entry.path) === true);
+              const sending = multi?.busy?.includes(entry.path) === true;
+              /** Off, and nothing can be ticked on now. */
+              const lockedOn = multi?.lockOn !== undefined && !ticked && !noted;
               const noteId = `${takenId}-${index}`;
+              const tickDescribedBy = noted ? noteId : lockedOn ? multi?.lockOn?.describedBy : undefined;
               const detail = props.detail?.(entry);
               const detailId = `${takenId}-d${index}`;
               return (
@@ -493,10 +516,15 @@ export function FolderPicker(props: {
                         type="checkbox"
                         className="fp-pick-box"
                         aria-label={t.folderPicker.pick(entry.name)}
-                        aria-describedby={noted ? noteId : undefined}
-                        checked={lock === undefined && (taken || multi.chosen.includes(entry.path))}
-                        disabled={noted}
-                        onChange={(event) => multi.onToggle({ name: entry.name, path: entry.path }, event.currentTarget.checked)}
+                        aria-describedby={tickDescribedBy}
+                        checked={ticked}
+                        disabled={noted || lockedOn}
+                        // While it is sent: locked, yet the focus stays on it.
+                        aria-disabled={sending ? true : undefined}
+                        onChange={(event) => {
+                          if (sending) return;
+                          multi.onToggle({ name: entry.name, path: entry.path }, event.currentTarget.checked);
+                        }}
                       />
                     </label>
                   )}
@@ -575,7 +603,7 @@ export function FolderPicker(props: {
           type="button"
           className="sb-btn sb-btn-main fp-take"
           disabled={shown === undefined || shownTaken || shownLock !== undefined}
-          aria-describedby={shownLock === undefined ? undefined : lockId}
+          aria-describedby={shownLock !== undefined ? lockId : lockOnWhy}
           onClick={() => {
             if (shown === undefined || shownTaken || shownLock !== undefined) return;
             props.onChange(shown);

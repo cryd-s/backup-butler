@@ -636,3 +636,7 @@ export function limitStruck(signal: AbortSignal | undefined): number | null {
 export const HA_REASONS_MAX = 20;
 /** The key's "last used" is written at most once per this time, so a question per minute does not write every minute. */
 export const HA_KEY_USED_STEP_MS = 15 * 60_000;
+/** Home Assistant: how many finished runs the status tells (the card shows up to this many). */
+export const HA_RECENT_MAX = 10;
+/** Home Assistant: at most this many finished backups are listed per run; the rest is only counted. */
+export const HA_RUN_DONE_MAX = 30;

@@ -91,6 +91,49 @@ class Destination:
 
 
 @dataclass(frozen=True)
+class Done:
+    """One backup of an entry to a destination that a run finished."""
+
+    entry: str
+    destination: str | None
+    new_bytes: int | None
+
+
+@dataclass(frozen=True)
+class Run:
+    """A finished run of the app. Only harmless facts: the app never sends a path or an error text."""
+
+    kind: str
+    trigger: str
+    what: str
+    areas: tuple[str, ...]
+    # The times stay as the app wrote them (ISO texts); one that is not a time is None.
+    started_at: str | None
+    finished_at: str | None
+    result: str | None
+    new_bytes: int
+    item_count: int
+    done: tuple[Done, ...]
+    more: int
+
+    def to_card(self) -> dict[str, Any]:
+        """The run as the card reads it: the names of the app's answer."""
+        return {
+            "kind": self.kind,
+            "trigger": self.trigger,
+            "what": self.what,
+            "areas": list(self.areas),
+            "startedAt": self.started_at,
+            "finishedAt": self.finished_at,
+            "result": self.result,
+            "newBytes": self.new_bytes,
+            "itemCount": self.item_count,
+            "done": [{"entry": d.entry, "destination": d.destination, "newBytes": d.new_bytes} for d in self.done],
+            "more": self.more,
+        }
+
+
+@dataclass(frozen=True)
 class Status:
     app: App
     health: str
@@ -102,6 +145,8 @@ class Status:
     running: Running | None
     entries: tuple[Entry, ...]
     destinations: tuple[Destination, ...]
+    # Added later within api 1: an older app sends none, and a malformed list is no reason to drop the whole status.
+    recent: tuple[Run, ...]
     # The answer as the app sent it: the card's sensor shows these fields unchanged.
     raw: dict[str, Any]
 
@@ -234,6 +279,60 @@ def _running(raw: Any) -> Running | None:
     )
 
 
+def _soft_str(value: Any) -> str | None:
+    return value if isinstance(value, str) else None
+
+
+def _soft_count(value: Any) -> int | None:
+    return int(value) if _number(value) and value >= 0 else None
+
+
+def _soft_time(value: Any) -> str | None:
+    """The text of a time with a zone, or None: the history is a nicety, a bad time only leaves a gap."""
+    if not isinstance(value, str):
+        return None
+    try:
+        return value if datetime.fromisoformat(value).tzinfo is not None else None
+    except ValueError:
+        return None
+
+
+def _done(raw: Any) -> Done | None:
+    if not isinstance(raw, dict) or not isinstance(raw.get("entry"), str):
+        return None
+    return Done(entry=raw["entry"], destination=_soft_str(raw.get("destination")), new_bytes=_soft_count(raw.get("newBytes")))
+
+
+def _run(raw: Any) -> Run | None:
+    """One run, read tolerantly; None when it is no run (no kind or no text of what it was)."""
+    if not isinstance(raw, dict):
+        return None
+    kind, what = raw.get("kind"), raw.get("what")
+    if not isinstance(kind, str) or not isinstance(what, str):
+        return None
+    done_raw = raw.get("done")
+    areas = raw.get("areas")
+    return Run(
+        kind=kind,
+        trigger=_soft_str(raw.get("trigger")) or "",
+        what=what,
+        areas=tuple(a for a in areas if isinstance(a, str)) if isinstance(areas, list) else (),
+        started_at=_soft_time(raw.get("startedAt")),
+        finished_at=_soft_time(raw.get("finishedAt")),
+        result=_soft_str(raw.get("result")),
+        new_bytes=_soft_count(raw.get("newBytes")) or 0,
+        item_count=_soft_count(raw.get("itemCount")) or 0,
+        done=tuple(d for d in map(_done, done_raw) if d is not None) if isinstance(done_raw, list) else (),
+        more=_soft_count(raw.get("more")) or 0,
+    )
+
+
+def _recent(raw: Any) -> tuple[Run, ...]:
+    if not isinstance(raw, list):
+        return ()
+    return tuple(r for r in map(_run, raw) if r is not None)
+
+
 def parse_status(payload: Any) -> Status:
     """Check one answer of `GET /api/ha/status` and turn it into dataclasses."""
     obj = _obj(payload, "status")
@@ -265,6 +364,7 @@ def parse_status(payload: Any) -> Status:
         destinations=tuple(
             _destination(d, f"destinations[{i}]") for i, d in enumerate(_list(obj.get("destinations"), "destinations"))
         ),
+        recent=_recent(obj.get("recent")),
         raw=obj,
     )
 

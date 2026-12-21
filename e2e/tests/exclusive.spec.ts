@@ -87,8 +87,10 @@ test('exclusive: the share is offered, backed up and restored to its old place',
     await expect(adding.getByRole('button', { name: share, exact: true })).toBeVisible();
   }
   await adding.getByRole('button', { name: SHARE, exact: true }).click();
+  // „Diesen Ordner nehmen" adds it at once; „Fertig" only closes.
   await adding.getByRole('button', { name: 'Diesen Ordner nehmen' }).click();
-  await adding.getByRole('button', { name: 'Hinzufügen' }).click();
+  await expect(adding.getByRole('heading', { name: '1 Ordner hinzugefügt' })).toBeVisible({ timeout: 30_000 });
+  await adding.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(adding).toHaveCount(0, { timeout: 30_000 });
   await expect(folders.getByRole('listitem').filter({ hasText: SHARE })).toContainText('wartet auf das erste Backup');
 

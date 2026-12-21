@@ -95,8 +95,9 @@ test('restore: two states, a file into a new folder, the older state to the old 
   const adding = page.getByRole('dialog', { name: 'Ordner hinzuf\u00fcgen' });
   await adding.getByRole('button', { name: 'Dokumente', exact: true }).click();
   await adding.getByRole('button', { name: 'Diesen Ordner nehmen' }).click();
-  await expect(adding.getByRole('heading', { name: '1 Ordner ausgew\u00e4hlt' })).toBeVisible();
-  await adding.getByRole('button', { name: 'Hinzuf\u00fcgen' }).click();
+  // „Diesen Ordner nehmen" adds it at once; „Fertig" only closes.
+  await expect(adding.getByRole('heading', { name: '1 Ordner hinzugef\u00fcgt' })).toBeVisible({ timeout: 30_000 });
+  await adding.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(adding).toHaveCount(0);
   await expect(folders.getByRole('listitem').filter({ hasText: 'Dokumente' })).toContainText('wartet auf das erste Backup');
 

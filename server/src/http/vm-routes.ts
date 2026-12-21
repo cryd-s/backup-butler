@@ -3,6 +3,7 @@ import type { ApiErrorBody, ApiErrorCode, OverviewItem, VmEstimate } from '../ap
 import { SHUTDOWN_WAIT_MAX_S, SHUTDOWN_WAIT_MIN_S } from '../limits.ts';
 import { copySource } from '../runs/copy-plan.ts';
 import { retentionOf } from '../store/retention.ts';
+import type { VmLook } from '../vm/catalog.ts';
 import { UUID_PATTERN } from '../vm/types.ts';
 import type { AppDeps } from './app.ts';
 import { fieldOf } from './auth-routes.ts';
@@ -54,6 +55,11 @@ export function registerVmRoutes(
     return ids.length > 0 || deps.targets.list().length === 0;
   }
 
+  /** The UUIDs the app still has: what libvirt lists (or the stored rows while it does not answer) and the rows. */
+  function knownUuids(look: VmLook): string[] {
+    return [...look.vms.map((one) => one.info.uuid), ...look.gone.map((one) => one.ref), ...deps.items.list('vms').map((one) => one.ref)];
+  }
+
   app.patch<{ Params: { uuid: string } }>('/api/vms/:uuid', NAMED_ERRORS, async (request, reply) => {
     const uuid = uuidOf(request.params);
     if (uuid === null) return refuse(reply, 'invalid_input', 'uuid');
@@ -75,13 +81,38 @@ export function registerVmRoutes(
     if (retention === null && sentRetention !== null) return refuse(reply, 'invalid_input', 'retention');
     const confirmed = fieldOf(body, 'confirmed');
     if (confirmed !== undefined && confirmed !== true) return refuse(reply, 'invalid_input', 'confirmed');
-    if (enabled === undefined && wait === undefined && forceOff === undefined && targetIds === undefined && sentRetention === undefined) {
+    const hidden = fieldOf(body, 'hidden');
+    if (hidden !== undefined && typeof hidden !== 'boolean') return refuse(reply, 'invalid_input', 'hidden');
+    // A VM that is switched on (or is being) cannot be hidden.
+    if (hidden === true && enabled === true) return refuse(reply, 'invalid_input', 'hidden');
+    const hiddenOnly = hidden !== undefined && enabled === undefined && wait === undefined && forceOff === undefined
+      && targetIds === undefined && sentRetention === undefined;
+    if (hidden === undefined && enabled === undefined && wait === undefined && forceOff === undefined && targetIds === undefined && sentRetention === undefined) {
       return refuse(reply, 'invalid_input');
     }
 
     const vm = deps.vm;
     if (vm === undefined) return refuse(reply, 'libvirt_unreachable');
     const { catalog, vms } = vm;
+
+    // Hiding or showing alone: remembered by the UUID, no row is made.
+    if (hiddenOnly) {
+      const row = vms.byUuid(uuid);
+      const look = await catalog.look();
+      const listed = look.access === 'ok';
+      const entry = listed ? (look.vms.find((one) => one.info.uuid === uuid) ?? null) : null;
+      if (row === null && entry === null) return refuse(reply, listed ? 'not_found' : 'libvirt_unreachable');
+      if (hidden === true) {
+        if (entry !== null && !entry.info.persistent) return refuse(reply, 'invalid_input', 'uuid');
+        if (row?.enabled === true) return refuse(reply, 'invalid_input', 'hidden');
+      }
+      vms.setHidden(uuid, hidden === true, knownUuids(look));
+      // Hidden by the owner: he has seen it, so it is no „neu" any more.
+      if (hidden === true && entry !== null) vms.addSeen([uuid]);
+      deps.events.emit({ type: 'changed', what: 'overview' });
+      return await itemOf(uuid);
+    }
+    if (hidden === true && (enabled ?? vms.byUuid(uuid)?.enabled ?? false)) return refuse(reply, 'invalid_input', 'hidden');
 
     // What libvirt says (the catalog's look also reads the description the estimate needs). Without a row the app must
     // be able to check that the VM is there (access `ok`, a fresh list); a row of a VM that is gone can still be set.
@@ -127,6 +158,9 @@ export function registerVmRoutes(
         enabled: enabled as boolean | undefined, targetIds: targetIds as string[] | undefined, retention,
       });
     }
+    // Switched on, it leaves the hidden list (so it shows when it is off again later); hidden is a state of an off one.
+    if (enabled === true) vms.unhide([uuid]);
+    else if (hidden !== undefined) vms.setHidden(uuid, hidden, knownUuids(look));
     deps.events.emit({ type: 'changed', what: 'overview' });
     return await itemOf(uuid);
   });

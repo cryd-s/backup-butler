@@ -4,6 +4,8 @@ import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { EmailSettings, HaSettings, RunResult, StatusReason } from '../api-types.ts';
+import { AreaStore } from '../store/areas.ts';
+import { ContainerStore } from '../store/containers.ts';
 import { openDatabase } from '../store/db.ts';
 import { ItemStore } from '../store/items.ts';
 import { NotifyStore } from '../store/notify.ts';
@@ -11,6 +13,7 @@ import { PairStore } from '../store/pairs.ts';
 import { RunStore } from '../store/runs.ts';
 import { SettingsStore } from '../store/settings.ts';
 import { TargetStore } from '../store/targets.ts';
+import { VmStore } from '../store/vms.ts';
 import type { StatusView } from '../status/view.ts';
 import type { WeeklyInput } from './compose.ts';
 import { sendWeeklyIfDue, WEEKLY_SETTING, weeklySlot, type WeeklyDeps } from './weekly.ts';
@@ -213,6 +216,22 @@ describe('weekly overview', () => {
     settings.delete(WEEKLY_SETTING);
     await sendWeeklyIfDue(deps, MONDAY);
     expect(store.outbox()[0]!.body).toContain('– Platte: noch nie gesichert, geprüft am 14. Dezember.');
+  });
+
+  it('leaves the hidden containers and VMs out of „x of y", and keeps the others', async () => {
+    const containers = new ContainerStore(db);
+    items.update(containers.ensureItem('Nextcloud').id, { enabled: true });
+    containers.ensureItem('MariaDB');
+    containers.ensureItem('Redis');
+    const uuid = '3f1a7c52-8d1e-4b6a-9c3d-5e2f7a9b1c01';
+    const vms = new VmStore(db, items, new AreaStore(db), settings);
+    vms.ensureItem(uuid, 'Windows 11');
+    items.addFolder(path.join(dir, 'Musik'), []);
+    settings.set('docker_hidden', JSON.stringify(['MariaDB']));
+    settings.set('vms_hidden', JSON.stringify([uuid]));
+    expect(await sendWeeklyIfDue(deps, MONDAY)).toBe(1);
+    // Five rows, two of them hidden and off.
+    expect(composed[0]).toMatchObject({ enabled: 2, items: 3 });
   });
 
   it('a week without a run says so', async () => {

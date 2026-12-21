@@ -78,7 +78,7 @@ async def test_status_sensor_carries_the_fixture(hass, mock_status, config_entry
     assert attrs["integration"] == "backup_butler"
     for key in (
         "health", "reasons", "lastBackupAt", "nextBackupAt", "nextBackupDestination",
-        "protectedBytes", "running", "entries", "destinations",
+        "protectedBytes", "running", "entries", "destinations", "recent",
     ):  # fmt: skip
         assert attrs[key] == FIXTURE[key], key
     assert attrs["server"] == "Tower"
@@ -101,7 +101,21 @@ async def test_error_health_is_problem(hass, mock_status, config_entry, status_j
 async def test_status_sensor_keeps_big_attributes_out_of_the_database(hass, mock_status, config_entry) -> None:
     await setup(hass, config_entry)
     entity = hass.data["sensor"].get_entity("sensor.backup_butler_status")
-    assert {"entries", "destinations", "reasons", "running"} <= entity._Entity__combined_unrecorded_attributes
+    assert {"entries", "destinations", "reasons", "running", "recent"} <= entity._Entity__combined_unrecorded_attributes
+
+
+async def test_status_sensor_leaves_recent_out_for_an_older_app(hass, mock_status, config_entry, status_json) -> None:
+    del status_json["recent"]
+    mock_status.return_value = parse_status(status_json)
+    await setup(hass, config_entry)
+    assert hass.states.get("sensor.backup_butler_status").attributes.get("recent") is None
+
+
+async def test_status_sensor_tells_an_empty_history_as_a_list(hass, mock_status, config_entry, status_json) -> None:
+    status_json["recent"] = []
+    mock_status.return_value = parse_status(status_json)
+    await setup(hass, config_entry)
+    assert hass.states.get("sensor.backup_butler_status").attributes["recent"] == []
 
 
 @pytest.mark.parametrize(("health", "problem"), [("ok", "off"), ("idle", "off"), ("waiting", "off"),

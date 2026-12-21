@@ -74,6 +74,19 @@ function renderPage() {
   );
 }
 
+/** A tab of the page (21.12.2026): „Ordner“, „Docker“ or „VMs“. */
+const openTab = async (name: string): Promise<void> => userEvent.click(screen.getByRole('tab', { name }));
+/** On the tab „Docker“: „Dateien …“ of a container of the list, which shows its states and files. */
+async function openContainerFiles(name: string): Promise<void> {
+  await openTab('Docker');
+  await userEvent.click(await screen.findByRole('button', { name: t.restorePage.containers.filesOf(name) }));
+}
+/** On the tab „Docker“: the files of a removed container. */
+async function openFormerContainers(): Promise<void> {
+  await openTab('Docker');
+  await userEvent.click(await screen.findByRole('button', { name: t.restorePage.containers.formerLink }));
+}
+
 const DIALOG = 'Stände löschen: \u201eDokumente\u201c in Lokale Platte';
 const dialog = (name = DIALOG) => within(screen.getByRole('dialog', { name }));
 
@@ -259,8 +272,12 @@ describe('Restore', () => {
     // A removed folder: as before.
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Mietvertrag.pdf' }));
     expect(screen.getByRole('button', { name: 'An den alten Platz …' })).toBeInTheDocument();
-    // A removed container: another folder and the download only (P45).
-    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Eintrag' }), 'oc1');
+    // Among the removed entries of „Ordner“ stands no container.
+    expect(within(screen.getByRole('combobox', { name: 'Eintrag' })).getAllByRole('option').map((one) => (one as HTMLOptionElement).value)).toEqual(['old1']);
+    // A removed container, on the tab „Docker“: another folder and the download only (P45).
+    await openFormerContainers();
+    await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'In welchem Ziel?' }), 'Lokale Platte');
+    expect(await screen.findByRole('combobox', { name: 'Eintrag' })).toHaveDisplayValue('Gitea');
     await userEvent.click(await screen.findByRole('button', { name: '/mnt/user/appdata/gitea' }));
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Mietvertrag.pdf' }));
     expect(screen.getByRole('button', { name: 'In einen anderen Ordner …' })).toBeInTheDocument();
@@ -298,17 +315,144 @@ describe('Restore', () => {
     expect(deleteStates).toHaveBeenCalledExactlyOnceWith('t1', 'old1', { stateIds: [S], name: 'Alte Fotos', password: PASSWORD, emptyConfirmed: true });
   });
 
-  it('lists containers after folders as „Nextcloud (Container)"', async () => {
-    vi.mocked(getRestoreFolders).mockResolvedValue([
-      { itemId: 'c1', name: 'Nextcloud', path: '', enabled: true, container: true, targets: [{ id: 't1', name: 'Lokale Platte', kind: 'local', ticked: true }] },
-      ...folders,
-    ]);
-    vi.mocked(getStates).mockResolvedValue({ states: [NEWER] });
-    renderPage();
-    const what = await screen.findByRole('combobox', { name: 'Was' });
-    await waitFor(() => expect([...(what as HTMLSelectElement).options].map((one) => one.textContent)).toEqual([
-      'Dokumente', 'Nextcloud (Container)', t.restore.former,
-    ]));
+  // 21.12.2026: folders, containers and VMs stand on a tab each.
+  describe('the tabs', () => {
+    const LOCAL = [{ id: 't1', name: 'Lokale Platte', kind: 'local' as const, ticked: true }];
+    const nextcloud: RestoreFolder = { itemId: 'c1', name: 'Nextcloud', path: '', enabled: true, container: true, targets: LOCAL };
+    const mariadb: RestoreFolder = { itemId: 'c2', name: 'MariaDB', path: '', enabled: true, container: true, targets: LOCAL };
+    const vm: RestoreFolder = { itemId: 'v1', name: 'Windows 11', path: '', enabled: true, vm: true, targets: LOCAL };
+    const options = (select: HTMLElement) => [...(select as HTMLSelectElement).options].map((one) => one.textContent);
+
+    beforeEach(() => {
+      vi.mocked(getRestoreFolders).mockResolvedValue([vm, nextcloud, mariadb, ...folders]);
+    });
+
+    it('„Ordner“, „Docker“, „VMs“: „Ordner“ is shown first and offers the folders only', async () => {
+      renderPage();
+      const tabs = within(screen.getByRole('tablist', { name: t.restorePage.tabs.label })).getAllByRole('tab');
+      expect(tabs.map((one) => one.textContent)).toEqual(['Ordner', 'Docker', 'VMs']);
+      expect(tabs.map((one) => one.getAttribute('aria-selected'))).toEqual(['true', 'false', 'false']);
+      expect(screen.getByRole('tabpanel', { name: 'Ordner' })).toBeInTheDocument();
+      const what = await screen.findByRole('combobox', { name: 'Was' });
+      await waitFor(() => expect(options(what)).toEqual(['Dokumente', t.restore.former]));
+    });
+
+    it('the arrow keys move from tab to tab and show it; only the shown tab stands in the tab order', async () => {
+      renderPage();
+      await screen.findByRole('combobox', { name: 'Was' });
+      const tab = (name: string) => screen.getByRole('tab', { name });
+      tab('Ordner').focus();
+      await userEvent.keyboard('{ArrowRight}');
+      expect(tab('Docker')).toHaveFocus();
+      expect(tab('Docker')).toHaveAttribute('aria-selected', 'true');
+      expect(screen.getByRole('tabpanel', { name: 'Docker' })).toBeInTheDocument();
+      expect(['Ordner', 'Docker', 'VMs'].map((name) => tab(name).tabIndex)).toEqual([-1, 0, -1]);
+      await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+      expect(tab('Ordner')).toHaveFocus();
+      await userEvent.keyboard('{ArrowLeft}');
+      expect(tab('VMs')).toHaveFocus();
+      await userEvent.keyboard('{Home}');
+      expect(tab('Ordner')).toHaveAttribute('aria-selected', 'true');
+      await userEvent.keyboard('{End}');
+      expect(tab('VMs')).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('„Docker“ lists the containers to tick and reads no target for it', async () => {
+      renderPage();
+      await screen.findByRole('button', { name: 'Stände löschen …' });
+      const before = vi.mocked(getStates).mock.calls.length;
+      await openTab('Docker');
+      expect(await screen.findByRole('checkbox', { name: 'Nextcloud' })).toBeInTheDocument();
+      expect(screen.getByRole('checkbox', { name: 'MariaDB' })).toBeInTheDocument();
+      expect(screen.queryByRole('combobox', { name: 'Was' })).not.toBeInTheDocument();
+      // The list comes from the app itself; no state of any container is read from a target for it.
+      expect(vi.mocked(getStates).mock.calls.length).toBe(before);
+    });
+
+    it('several ticked containers open the window that asks what shall come back', async () => {
+      renderPage();
+      await openTab('Docker');
+      await userEvent.click(await screen.findByRole('checkbox', { name: 'Nextcloud' }));
+      await userEvent.click(screen.getByRole('checkbox', { name: 'MariaDB' }));
+      await userEvent.click(screen.getByRole('button', { name: t.restorePage.containers.submit }));
+      const open = within(await screen.findByRole('dialog', { name: t.restorePage.containers.dialog.title(2) }));
+      expect(open.getByRole('radio', { name: t.restorePage.containers.dialog.full })).not.toBeChecked();
+      expect(open.getByRole('radio', { name: t.restorePage.containers.dialog.template })).not.toBeChecked();
+      expect(startWhole).not.toHaveBeenCalled();
+    });
+
+    it('„Dateien …“ shows the states and files of that container, by its plain name, and leads back to the list', async () => {
+      vi.mocked(getStateRoots).mockResolvedValue({ roots: [{ path: '/mnt/user/appdata/mariadb', kind: 'path', type: 'dir' }] });
+      renderPage();
+      await openContainerFiles('MariaDB');
+      const what = await screen.findByRole('combobox', { name: 'Was' });
+      // The containers only, in the order of the server, and the one asked for is chosen.
+      await waitFor(() => expect(options(what)).toEqual(['Nextcloud', 'MariaDB', t.restore.former]));
+      expect(what).toHaveValue('c2');
+      await waitFor(() => expect(getStates).toHaveBeenCalledWith('t1', 'c2'));
+      await userEvent.click(screen.getByRole('button', { name: t.restorePage.containers.back }));
+      expect(await screen.findByRole('checkbox', { name: 'MariaDB' })).toBeInTheDocument();
+      expect(screen.queryByRole('combobox', { name: 'Was' })).not.toBeInTheDocument();
+    });
+
+    it('„VMs“ offers the VMs only, by their plain name', async () => {
+      vi.mocked(getStateRoots).mockResolvedValue({ roots: [] });
+      renderPage();
+      await openTab('VMs');
+      const what = await screen.findByRole('combobox', { name: 'Was' });
+      await waitFor(() => expect(options(what)).toEqual(['Windows 11', t.restore.former]));
+      await waitFor(() => expect(getStates).toHaveBeenCalledWith('t1', 'v1'));
+      expect(screen.queryByRole('button', { name: t.restorePage.containers.back })).not.toBeInTheDocument();
+    });
+
+    // Who backs up containers only shall not land on an empty tab „Ordner“.
+    it('without a folder the first tab that holds something is shown: „Docker“, or „VMs“', async () => {
+      vi.mocked(getRestoreFolders).mockResolvedValue([vm, nextcloud]);
+      const first = renderPage();
+      expect(await screen.findByRole('checkbox', { name: 'Nextcloud' })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: 'Docker' })).toHaveAttribute('aria-selected', 'true');
+      first.unmount();
+      client.clear();
+      vi.mocked(getRestoreFolders).mockResolvedValue([vm]);
+      vi.mocked(getStateRoots).mockResolvedValue({ roots: [] });
+      renderPage();
+      await waitFor(() => expect(screen.getByRole('tab', { name: 'VMs' })).toHaveAttribute('aria-selected', 'true'));
+      await waitFor(() => expect(getStates).toHaveBeenCalledWith('t1', 'v1'));
+    });
+
+    it('nothing at all: „Ordner“ stays', async () => {
+      vi.mocked(getRestoreFolders).mockResolvedValue([]);
+      vi.mocked(getTargets).mockResolvedValue([]);
+      renderPage();
+      await screen.findByRole('combobox', { name: 'Was' });
+      expect(screen.getByRole('tab', { name: 'Ordner' })).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('a tab the owner chose stays, whatever the list holds', async () => {
+      const list = (() => {
+        let resolve!: (value: RestoreFolder[]) => void;
+        const promise = new Promise<RestoreFolder[]>((res) => {
+          resolve = res;
+        });
+        return { promise, resolve };
+      })();
+      vi.mocked(getRestoreFolders).mockReturnValue(list.promise);
+      vi.mocked(getStateRoots).mockResolvedValue({ roots: [] });
+      renderPage();
+      await openTab('VMs');
+      await act(async () => list.resolve([nextcloud, vm]));
+      await waitFor(() => expect(getStates).toHaveBeenCalledWith('t1', 'v1'));
+      expect(screen.getByRole('tab', { name: 'VMs' })).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('coming back to a tab starts it afresh', async () => {
+      renderPage();
+      await openTab('Docker');
+      await userEvent.click(await screen.findByRole('checkbox', { name: 'Nextcloud' }));
+      await openTab('Ordner');
+      await openTab('Docker');
+      expect(await screen.findByRole('checkbox', { name: 'Nextcloud' })).not.toBeChecked();
+    });
   });
 
   describe('the box „… dafür kurz anhalten"', () => {
@@ -326,6 +470,7 @@ describe('Restore', () => {
       });
       vi.mocked(getStateRoots).mockResolvedValue({ roots: [{ path: '/mnt/user/appdata/nextcloud', kind: 'path', type: 'dir' }] });
       renderPage();
+      await openContainerFiles('Nextcloud');
       await userEvent.click(await screen.findByRole('button', { name: '/mnt/user/appdata/nextcloud' }));
       await userEvent.click(await screen.findByRole('checkbox', { name: 'Mietvertrag.pdf' }));
       await userEvent.click(screen.getByRole('button', { name: 'An den alten Platz …' }));
@@ -392,7 +537,7 @@ describe('Restore', () => {
       await screen.findByRole('button', { name: 'Stände löschen …' });
       expect(wholeButton()).not.toBeInTheDocument();
       // A container with its row: beside „Stände löschen …“, for the state shown.
-      await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Was' }), 'c1');
+      await openContainerFiles('Nextcloud');
       await userEvent.click(await screen.findByRole('button', { name: t.docker.whole.button }));
       expect(await screen.findByRole('dialog', { name: 'Nextcloud ganz zurückspielen' })).toBeInTheDocument();
       expect(getWholeCheck).toHaveBeenCalledExactlyOnceWith('t1', 'c1', S, expect.any(AbortSignal));
@@ -408,7 +553,7 @@ describe('Restore', () => {
       vi.mocked(getFormerFolders).mockResolvedValue([{ itemId: 'oc1', name: 'Gitea', path: '/mnt/user/appdata/gitea', states: 1, container: true }]);
       await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Was' }), 'Entfernte Einträge …');
       await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'In welchem Ziel?' }), 'Lokale Platte');
-      expect(await screen.findByRole('combobox', { name: 'Eintrag' })).toHaveDisplayValue('Gitea (Container)');
+      expect(await screen.findByRole('combobox', { name: 'Eintrag' })).toHaveDisplayValue('Gitea');
       await screen.findByRole('button', { name: 'Stände löschen …' });
       expect(getStates).toHaveBeenCalledWith('t1', 'oc1', 'docker');
       expect(getStateRoots).toHaveBeenCalledWith('oc1', 't1', S, 'docker');
@@ -424,7 +569,7 @@ describe('Restore', () => {
       });
       vi.mocked(deleteStates).mockResolvedValueOnce({ deleted: 1, remaining: 0, spaceFreedBy: 'next_run' });
       renderPage();
-      await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Was' }), 'Entfernte Einträge …');
+      await openFormerContainers();
       await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'In welchem Ziel?' }), 'Lokale Platte');
       const title = 'Stände löschen: „Gitea“ in Lokale Platte';
       await openDeleteStates(title);
@@ -449,21 +594,16 @@ describe('Restore', () => {
     const DISK = '/mnt/user/domains/Windows 11/vdisk1.img';
     const vmButton = () => screen.queryByRole('button', { name: t.restore.vm.wholeButton });
 
-    it('VMs listed after containers with (VM)', async () => {
-      // Sent in any order: the page puts the folders first, then the containers, then the VMs.
+    it('a VM with its row offers the whole restore on the tab „VMs“, a folder none', async () => {
       vi.mocked(getRestoreFolders).mockResolvedValue([vm, container, ...folders]);
       vi.mocked(getStateRoots).mockResolvedValue({ roots: [{ path: DISK, kind: 'vm_disk', type: 'file' }] });
       vi.mocked(getVmWholeCheck).mockReturnValue(new Promise(() => undefined));
       renderPage();
-      const what = await screen.findByRole('combobox', { name: 'Was' });
-      await waitFor(() => expect([...(what as HTMLSelectElement).options].map((one) => one.textContent)).toEqual([
-        'Dokumente', 'Nextcloud (Container)', 'Windows 11 (VM)', t.restore.former,
-      ]));
       // A folder: no whole VM restore.
       await screen.findByRole('button', { name: 'Stände löschen …' });
       expect(vmButton()).not.toBeInTheDocument();
       // A VM with its row: the button beside „Stände löschen …“, and no container's.
-      await userEvent.selectOptions(what, 'v1');
+      await openTab('VMs');
       await userEvent.click(await screen.findByRole('button', { name: t.restore.vm.wholeButton }));
       expect(screen.queryByRole('button', { name: t.docker.whole.button })).not.toBeInTheDocument();
       expect(await screen.findByRole('dialog', { name: 'Windows 11 ganz zurückspielen' })).toBeInTheDocument();
@@ -487,9 +627,9 @@ describe('Restore', () => {
       });
       vi.mocked(startVmWhole).mockResolvedValue({ runId: 'r1' });
       renderPage();
-      await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Was' }), 'Entfernte Einträge …');
+      await openTab('VMs');
       await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'In welchem Ziel?' }), 'Lokale Platte');
-      expect(await screen.findByRole('combobox', { name: 'Eintrag' })).toHaveDisplayValue('Ubuntu Server (VM)');
+      expect(await screen.findByRole('combobox', { name: 'Eintrag' })).toHaveDisplayValue('Ubuntu Server');
       await userEvent.click(await screen.findByRole('button', { name: t.restore.vm.wholeButton }));
       expect(getStates).toHaveBeenCalledWith('t1', 'ov1', 'vms');
       expect(getStateRoots).toHaveBeenCalledWith('ov1', 't1', S, 'vms');
@@ -514,7 +654,7 @@ describe('Restore', () => {
         remaining: 0, emptiesTarget: true, uploadWillYield: false, others: [], noneLeftAnywhere: true, times: [NEWER.time],
       });
       renderPage();
-      await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'Was' }), 'Entfernte Einträge …');
+      await openTab('VMs');
       await userEvent.selectOptions(await screen.findByRole('combobox', { name: 'In welchem Ziel?' }), 'Lokale Platte');
       const title = 'Stände löschen: „Ubuntu Server“ in Lokale Platte';
       await openDeleteStates(title);

@@ -492,3 +492,146 @@ describe('DockerArea: containers that stand for the whole upload', () => {
     expect(getTargets).not.toHaveBeenCalled();
   });
 });
+
+describe('hidden containers', () => {
+  const off = (name: string, container: Partial<import('@api').ContainerFacts> = {}) =>
+    containerItem(name, { enabled: false, pairs: [], lastBackupAt: null, sizeBytes: null }, container);
+
+  it('leaves what is hidden out of the list and the count, and says how many there are', () => {
+    renderArea(dockerArea([containerItem('Alpha'), off('Bravo'), off('Charlie', { hidden: true }), off('Delta', { hidden: true })]));
+    // Backed up 1 of 2 (Alpha, Bravo); the two hidden ones are no part of it.
+    expect(screen.getByText(t.overview.summary(1, 2))).toBeInTheDocument();
+    expect(entries().map((item) => item.getAttribute('data-item-id'))).toEqual(['c-Alpha', 'c-Bravo']);
+    expect(screen.getByText('2 ausgeblendet')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 3, name: 'Ausgeblendet' })).not.toBeInTheDocument();
+  });
+
+  it('shows nothing about hiding while no container is hidden', () => {
+    renderArea(dockerArea([containerItem('Alpha')]));
+    expect(screen.queryByText(/ausgeblendet/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ausgeschaltete ausblenden' })).not.toBeInTheDocument();
+  });
+
+  it('„anzeigen“ unfolds the group „Ausgeblendet“ with a switch and „Einblenden“ in each row, „verbergen“ folds it', async () => {
+    renderArea(dockerArea([containerItem('Alpha'), off('Charlie', { hidden: true }), off('Delta', { hidden: true })]));
+    await userEvent.click(screen.getByRole('button', { name: 'anzeigen' }));
+    expect(screen.getByRole('heading', { level: 3, name: 'Ausgeblendet' })).toBeInTheDocument();
+    const group = screen.getByRole('list', { name: 'Ausgeblendet' });
+    expect(within(group).getAllByRole('listitem').filter((item) => item.classList.contains('it'))).toHaveLength(2);
+    expect(within(group).getAllByRole('switch')).toHaveLength(2);
+    expect(within(group).getByRole('button', { name: 'Charlie einblenden' })).toBeInTheDocument();
+    // Still not counted, and the count stays out of the list above.
+    expect(screen.getByText(t.overview.summary(1, 1))).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'verbergen' }));
+    expect(screen.queryByRole('heading', { level: 3, name: 'Ausgeblendet' })).not.toBeInTheDocument();
+    expect(screen.getByText('2 ausgeblendet')).toBeInTheDocument();
+  });
+
+  it('„Einblenden“ shows one container again, „Alle einblenden“ all of them', async () => {
+    vi.mocked(patchContainer).mockResolvedValue(containerItem('Charlie'));
+    renderArea(dockerArea([off('Charlie', { hidden: true }), off('Delta', { hidden: true })]));
+    await userEvent.click(screen.getByRole('button', { name: 'anzeigen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Charlie einblenden' }));
+    await waitFor(() => expect(patchContainer).toHaveBeenCalledWith('Charlie', { hidden: false }));
+    expect(patchContainer).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Alle einblenden' }));
+    await waitFor(() => expect(patchContainer).toHaveBeenCalledTimes(3));
+    expect(vi.mocked(patchContainer).mock.calls.slice(1)).toEqual([['Charlie', { hidden: false }], ['Delta', { hidden: false }]]);
+  });
+
+  it('says so when a container cannot be shown again', async () => {
+    vi.mocked(patchContainer).mockRejectedValue(new ApiFailure(404, 'not_found'));
+    renderArea(dockerArea([off('Charlie', { hidden: true })]));
+    await userEvent.click(screen.getByRole('button', { name: 'anzeigen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Alle einblenden' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/\S/);
+  });
+
+  it('with every container hidden the list is a sentence and the line, not an empty box', () => {
+    renderArea(dockerArea([off('Charlie', { hidden: true }), off('Delta', { hidden: true })]));
+    expect(screen.getByText('Alle Container sind ausgeblendet.')).toBeInTheDocument();
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0);
+    expect(screen.getByText('2 ausgeblendet')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'anzeigen' })).toBeInTheDocument();
+  });
+
+  it('a container hidden and switched on again is back in the list (the server says hidden false)', () => {
+    renderArea(dockerArea([containerItem('Alpha', {}, { hidden: false }), off('Delta', { hidden: true })]));
+    expect(entries().map((item) => item.getAttribute('data-item-id'))).toEqual(['c-Alpha']);
+  });
+
+  it('the head does not ask to look at a hidden container', () => {
+    renderArea(dockerArea([containerItem('Alpha'), off('Delta', { hidden: true, startFailedAt: '2026-12-01T03:00:00.000Z' })]));
+    expect(within(screen.getByRole('heading', { level: 2, name: /^Docker/ })).queryByText('Bitte ansehen')).not.toBeInTheDocument();
+  });
+
+  describe('„Ausgeschaltete ausblenden“', () => {
+    it('hides every switched-off container that is there, one after another, and no other', async () => {
+      vi.mocked(patchContainer).mockResolvedValue(containerItem('x'));
+      renderArea(
+        dockerArea([
+          containerItem('Alpha'),
+          off('Bravo'),
+          off('Echo'),
+          off('Gone', { state: 'gone' }),
+          containerItem('unraid-backup', { enabled: false }, { own: true }),
+          off('Hidden', { hidden: true }),
+        ]),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Ausgeschaltete ausblenden' }));
+      await waitFor(() => expect(patchContainer).toHaveBeenCalledTimes(3));
+      expect(vi.mocked(patchContainer).mock.calls.map(([name]) => name).sort()).toEqual(['Bravo', 'Echo', 'unraid-backup']);
+      for (const [, patch] of vi.mocked(patchContainer).mock.calls) expect(patch).toEqual({ hidden: true });
+      expect(await screen.findByText('3 Container ausgeblendet.')).toBeInTheDocument();
+    });
+
+    it('is not offered when nothing visible is switched off', () => {
+      renderArea(dockerArea([containerItem('Alpha'), off('Hidden', { hidden: true }), off('Gone', { state: 'gone' })]));
+      expect(screen.queryByRole('button', { name: 'Ausgeschaltete ausblenden' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: t.bulk.select })).toBeInTheDocument();
+    });
+
+    it('stops at the first failure and says what went wrong, keeping what was done', async () => {
+      vi.mocked(patchContainer).mockResolvedValueOnce(containerItem('x')).mockRejectedValueOnce(new ApiFailure(404, 'not_found'));
+      renderArea(dockerArea([off('Bravo'), off('Echo'), off('Zulu')]));
+      await userEvent.click(screen.getByRole('button', { name: 'Ausgeschaltete ausblenden' }));
+      expect(await screen.findByText('1 Container ausgeblendet.')).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent(/\S/);
+      expect(patchContainer).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe('in „Mehrere auswählen“', () => {
+    it('„Ausblenden“ hides the switched-off ones of the selection and says that the switched-on ones stay', async () => {
+      vi.mocked(patchContainer).mockResolvedValue(containerItem('x'));
+      renderArea(dockerArea([containerItem('Alpha'), off('Bravo'), off('Echo')]));
+      await userEvent.click(screen.getByRole('button', { name: t.bulk.select }));
+      await userEvent.click(screen.getByRole('checkbox', { name: t.bulk.pick('Alpha') }));
+      await userEvent.click(screen.getByRole('checkbox', { name: t.bulk.pick('Bravo') }));
+      await userEvent.click(screen.getByRole('button', { name: 'Ausblenden' }));
+      await waitFor(() => expect(patchContainer).toHaveBeenCalledTimes(1));
+      expect(patchContainer).toHaveBeenCalledWith('Bravo', { hidden: true });
+      expect(await screen.findByText('1 Container ausgeblendet. Einer ist eingeschaltet und bleibt sichtbar.')).toBeInTheDocument();
+    });
+
+    it('only switched-on ones selected: nothing is sent, and the sentence says they stay', async () => {
+      renderArea(dockerArea([containerItem('Alpha'), off('Bravo')]));
+      await userEvent.click(screen.getByRole('button', { name: t.bulk.select }));
+      await userEvent.click(screen.getByRole('checkbox', { name: t.bulk.pick('Alpha') }));
+      await userEvent.click(screen.getByRole('button', { name: 'Ausblenden' }));
+      expect(await screen.findByText(t.hiding.onlyOff)).toBeInTheDocument();
+      expect(patchContainer).not.toHaveBeenCalled();
+    });
+
+    it('„Alle auswählen“ takes only what is in the list, not the folded group', async () => {
+      renderArea(dockerArea([containerItem('Alpha'), off('Bravo'), off('Charlie', { hidden: true })]));
+      await userEvent.click(screen.getByRole('button', { name: t.bulk.select }));
+      await userEvent.click(screen.getByRole('checkbox', { name: t.bulk.selectAll }));
+      expect(screen.getByText(t.bulk.selected(2))).toBeInTheDocument();
+      // Unfolded, the hidden row has no tick either: it cannot be picked.
+      await userEvent.click(screen.getByRole('button', { name: 'anzeigen' }));
+      expect(screen.queryByRole('checkbox', { name: t.bulk.pick('Charlie') })).not.toBeInTheDocument();
+      expect(screen.getByText(t.bulk.selected(2))).toBeInTheDocument();
+    });
+  });
+});

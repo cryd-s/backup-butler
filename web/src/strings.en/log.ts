@@ -150,9 +150,9 @@ export const logPart: Pick<Texts, 'log'> = {
       limit_removed: (target: string, from: number, item: string) =>
         `${target}: limit removed, before that ${from} Mbit/s. ${item} keeps uploading without a limit.`,
       choice_changed: 'Choice of subfolders changed. The backup starts again with the new choice; what is already uploaded does not need to go up again.',
-      upload_paused_yield: (done: string, total: string) => `${done} of ${total} uploaded. Makes room and then carries on.`,
+      upload_paused_yield: (done: string, total: string) => `${done} of ${total} read. Makes room and then carries on.`,
       upload_paused_cancelled: (done: string, total: string) =>
-        `${done} of ${total} uploaded. Carries on after the next scheduled backup or with “Back up now”.`,
+        `${done} of ${total} read. Carries on after the next scheduled backup or with “Back up now”.`,
       // Copying to a second destination (part 5, design 10): sentences with names, the page puts nothing before them.
       copy_done: (name: string, stateTime: string, source: string, target: string, duration: string) =>
         `${name}: version from ${stateTime} copied from ${source} to ${target} (${duration}).`,
@@ -431,6 +431,14 @@ export const logPart: Pick<Texts, 'log'> = {
       whole_restore_container_gone_no_template: wholeGoneNoTemplate,
       template_written: (name: string) => `Unraid template of ${name} created again.`,
       template_write_failed: (name: string) => `The Unraid template of ${name} couldn’t be created. The data is back.`,
+      template_write_failed_alone: (name: string) => `The Unraid template of ${name} couldn’t be created.`,
+      template_kept: (name: string) => `The Unraid template of ${name} is already there. The app changed nothing.`,
+      template_install_next: (name: string) =>
+        `${name} doesn’t exist in Docker. Add it again in Unraid: “Apps”, “Previous Apps” (you can select several there), or “Docker”, “Add Container”, choose my-${name} under “Template”, “Apply”. Unraid downloads the image again.`,
+      template_not_mounted: (name: string) =>
+        `The Unraid template of ${name} wasn’t created: the mount “Unraid templates” is missing. Under “Docker” you can see how to add it.`,
+      template_not_in_state: (name: string) =>
+        `This version of ${name} holds no Unraid template, or it couldn’t be read. The app created nothing.`,
       // VMs (stage 5, design 10): each sentence names the VM itself.
       vm_shut_down: (name: string, seconds: number) => `${name} shut down (${seconds} s).`,
       vm_forced_off: (name: string, minutes: number) =>

@@ -256,6 +256,24 @@ describe('Log', () => {
     expect(screen.getByText('Zeitplan')).toBeInTheDocument();
   });
 
+  // „Nur Ordner", „Nur Docker", „Nur VMs" beside „Jetzt sichern" (21.12.2026): the title names the kind.
+  it('titles a run of one kind alone with that kind', async () => {
+    vi.mocked(getRuns).mockResolvedValue([
+      run({ id: 'r5', trigger: 'manual', scope: { kind: 'area', area: 'folders' }, startedAt: '2026-12-01T05:00:00' }),
+      run({ id: 'r4', trigger: 'manual', scope: { kind: 'area', area: 'docker' }, startedAt: '2026-12-01T04:00:00' }),
+      run({ id: 'r3', trigger: 'manual', scope: { kind: 'area', area: 'vms' }, startedAt: '2026-12-01T03:00:00' }),
+      run({ id: 'r2', trigger: 'schedule', scope: { kind: 'area', area: 'folders' }, startedAt: '2026-12-01T02:00:00' }),
+      // A kind only a newer server knows: only who started it.
+      run({ id: 'r1', trigger: 'manual', scope: { kind: 'area', area: 'neu' } as never, startedAt: '2026-12-01T01:00:00' }),
+    ]);
+    render(<Log />);
+    await screen.findByText('Von Hand · Ordner');
+    expect(screen.getByText('Von Hand · Docker')).toBeInTheDocument();
+    expect(screen.getByText('Von Hand · VMs')).toBeInTheDocument();
+    expect(screen.getByText('Zeitplan · Ordner')).toBeInTheDocument();
+    expect(screen.getByText('Von Hand')).toBeInTheDocument();
+  });
+
   it('shows a running backup as running', async () => {
     vi.mocked(getRuns).mockResolvedValue([run({ result: null, finishedAt: null, areas: [] })]);
     render(<Log />);

@@ -1,11 +1,27 @@
-import type { NotifyFailureCode } from '@api';
+import type { AreaKind, NotifyFailureCode } from '@api';
 import type { Texts } from '../strings.de.ts';
 import { dueDayEn, joinNames, lastBackups, lastWeekdays, noTargetText, sinceDayEn, sinceDays, whereAndHowLongText } from './base.ts';
 
 export const overviewPart: Pick<
   Texts,
-  'overview' | 'scheduleFields' | 'retentionFields' | 'rhythm' | 'copy' | 'notifyFailureShort' | 'excludeFolders'
+  'overview' | 'scheduleFields' | 'retentionFields' | 'rhythm' | 'copy' | 'notifyFailureShort' | 'excludeFolders' | 'hiding'
 > = {
+  /** Hiding switched-off containers and VMs: not in the list, not counted. `what` is "3 containers", "1 VM". */
+  hiding: {
+    hideOff: 'Hide switched-off ones',
+    hideSelected: 'Hide',
+    done: (what: string) => `${what} hidden.`,
+    stayed: (n: number) => (n === 1 ? 'One is switched on and stays visible.' : `${n} are switched on and stay visible.`),
+    onlyOff: 'Only switched-off ones can be hidden. The ones selected are switched on and stay visible.',
+    heading: 'Hidden',
+    line: (n: number) => `${n} hidden`,
+    unfold: 'show',
+    fold: 'hide',
+    showOne: 'Show again',
+    showOneLabel: (name: string) => `Show ${name} again`,
+    showAll: 'Show all again',
+    allHidden: (kind: AreaKind) => (kind === 'vms' ? 'All VMs are hidden.' : 'All containers are hidden.'),
+  },
   overview: {
     title: 'Overview',
     areas: { folders: 'Folders', docker: 'Docker', vms: 'VMs' },
@@ -29,6 +45,12 @@ export const overviewPart: Pick<
     protectedOn: (size: string, targets: number) =>
       targets === 0 ? size : targets === 1 ? `${size} on 1 destination` : `${size} on ${targets} destinations`,
     backupNow: 'Back up now',
+    backupPart: {
+      menu: 'Back up one part only',
+      only: { folders: 'Folders only', docker: 'Docker only', vms: 'VMs only' },
+      nothingOn: 'nothing switched on',
+      noTarget: 'no destination chosen',
+    },
     /** The one line under the headline of a warning or an error: why. */
     reasons: {
       nothingOn: 'No folder, container or VM is turned on for backup.',
@@ -68,7 +90,7 @@ export const overviewPart: Pick<
       copyStalled: (item: string, target: string, days: number, vm: boolean) =>
         `The first copy of ${item} to ${target} has made no progress ${sinceDays(days)}. Press “Back up now” for ${item} to keep it going; ${item} will be briefly ${vm ? 'shut down' : 'stopped'} for this.`,
       uploadHint: (item: string, target: string, done: string, total: string, remaining: string, limit: string | null) =>
-        `${item} is being uploaded to ${target} for the first time, ${done} of ${total}, ${remaining}${limit === null ? '' : ` at no more than ${limit}`}.`,
+        `${item} is being uploaded to ${target} for the first time, ${done} of ${total} read, ${remaining}${limit === null ? '' : ` at no more than ${limit}`}.`,
       uploadStalled: (item: string, target: string, days: number) =>
         `The first upload of ${item} to ${target} has made no progress ${sinceDays(days)}. Press “Back up now” for ${item} to keep it going.`,
       shrunk: (name: string) =>
@@ -157,6 +179,8 @@ export const overviewPart: Pick<
       /** How far a first upload is while it runs; `limit` null: without a limit. */
       progress: (done: string, total: string, remaining: string, limit: string | null) =>
         `${done} of ${total}, ${remaining}${limit === null ? '' : ` at no more than ${limit}`}.`,
+      progressRead: (done: string, total: string, added: string | null, remaining: string, limit: string | null) =>
+        `${done} of ${total} read${added === null ? '' : `, ${added} of it newly uploaded so far`}, ${remaining}${limit === null ? '' : ` at no more than ${limit}`}.`,
       yieldNote: (time: string, target: string) => `At ${time} it makes room for the backup to ${target} and then continues.`,
       restarting: (item: string, target: string, limit: string) => `${item} to ${target}: the limit is now ${limit}, continuing shortly.`,
       /** The limit was taken away: no number to name. */
@@ -183,6 +207,8 @@ export const overviewPart: Pick<
     switchLabel: (name: string) => `Back up ${name}`,
     subfoldersSome: (selected: number, total: number) => `${selected} of ${total} subfolder${total === 1 ? '' : 's'}`,
     subfoldersAll: (total: number) => (total === 1 ? 'the 1 subfolder' : `all ${total} subfolders`),
+    /** Behind the name of a share whose subfolders are entries, not the share itself: how many are. */
+    onlySubfolders: (n: number) => (n === 1 ? 'only 1 subfolder' : `only ${n} subfolders`),
     notBackedUp: 'not backed up',
     waitingFirst: 'waiting for the first backup',
     /** The last backup of a target line in an opened entry when files could not be read: always in words, never the colour alone. */
@@ -209,7 +235,7 @@ export const overviewPart: Pick<
     removing: {
       keep: 'Keep backups',
       keepText:
-        'The existing backups stay in the destination. You will find them afterwards on the “Restore” page under “Removed items …” and can restore files or delete individual versions there.',
+        'The existing backups stay in the destination. You will find them afterwards on the “Restore” page, on the “Folders” tab under “Removed items …”, and can restore files or delete individual versions there.',
       delete: 'Delete backups',
       deleteTextTargets: (targets: string) =>
         `All versions of this folder in ${targets} will be deleted. This can’t be undone. Cleaning up frees the space; to do it right away, use “Clean up now” under “Settings”.`,
@@ -230,7 +256,7 @@ export const overviewPart: Pick<
     removingContainer: {
       removeText: 'The container will no longer be backed up.',
       keepText:
-        'The existing backups stay in the destination. You will find them afterwards on the “Restore” page under “Removed items …” and can restore files or delete individual versions there.',
+        'The existing backups stay in the destination. You will find them afterwards on the “Restore” page, on the “Docker” tab under “Files of a removed container …”, and can restore files or delete individual versions there.',
       deleteTextTargets: (targets: string) =>
         `All versions of this container in ${targets} will be deleted. This can’t be undone. Cleaning up frees the space; to do it right away, use “Clean up now” under “Settings”.`,
       partlyDeleted: (deleted: string, notDeleted: string) =>
@@ -252,7 +278,7 @@ export const overviewPart: Pick<
     removingVm: {
       removeText: 'The VM will no longer be backed up.',
       keepText:
-        'The existing backups stay in the destination. You will find them afterwards on the “Restore” page under “Removed items …” and can restore the whole VM or individual files there, or delete individual versions.',
+        'The existing backups stay in the destination. You will find them afterwards on the “Restore” page, on the “VMs” tab under “Removed items …”, and can restore the whole VM or individual files there, or delete individual versions.',
       deleteTextTargets: (targets: string) =>
         `All versions of this VM in ${targets} will be deleted. This can’t be undone. Cleaning up frees the space; to do it right away, use “Clean up now” under “Settings”.`,
       partlyDeleted: (deleted: string, notDeleted: string) =>
@@ -283,27 +309,24 @@ export const overviewPart: Pick<
       choose: 'Choose folder',
       subfoldersOf: (name: string) => `Subfolders of “${name}”`,
       hint: 'What you deselect isn’t backed up. New subfolders are added automatically.',
-      /** Under the picker while no folder is chosen. */
-      noneChosen: 'Tick the folders you want to back up. Click a name to see what is inside.',
-      /** The heading of the folders chosen, read out when it changes. */
-      chosenCount: (n: number) => (n === 1 ? '1 folder selected' : `${n} folders selected`),
+      /** Under the picker while no folder was added in this opening. */
+      noneChosen: 'Tick the folders you want to back up; the tick adds them right away. Click a name to see what is inside.',
+      /** The heading of the folders added in this opening, read out when it changes. */
+      addedCount: (n: number) => (n === 1 ? '1 folder added' : `${n} folders added`),
       allSubfolders: 'all subfolders',
       deselectedCount: (n: number) => (n === 1 ? '1 subfolder deselected' : `${n} subfolders deselected`),
-      /** Opens the subfolders of a chosen folder below its row. */
+      /** Opens the subfolders of a folder added below its row. */
       deselect: 'Deselect subfolders',
       remove: 'Remove',
       removeNamed: (name: string) => `Remove ${name}`,
-      submit: 'Add',
-      /** The button with more than one folder chosen. */
-      submitMany: (n: number) => `Add ${n} folders`,
+      /** The one button of the dialog: everything is stored already, it only closes. */
+      done: 'Done',
       /** Etappe 17: the appdata folder itself is never added. The note in its row, and the sentence inside it. */
       appdataNote: 'never backed up as a whole',
       appdataWhy:
         'The app never backs up the whole appdata folder. Choose the folders inside it that you want to back up; the app backs up a container’s data together with the container under “Docker”.',
-      /** Several folders were sent and this one was refused: its name before the reason. */
+      /** A tick was refused: the folder's name before the reason. */
       failedFor: (name: string, reason: string) => `“${name}”: ${reason}`,
-      /** Before the refusal when the folders before it were added. */
-      addedSoFar: (done: number, total: number) => `${done} of ${total} folders have been added.`,
       /** Above the ticks of the targets. */
       saveIn: 'Back up to',
       onlyTarget: (target: string, rhythm: string) => `Backed up to ${target}, ${rhythm}.`,
@@ -322,14 +345,14 @@ export const overviewPart: Pick<
     pairManual: 'Manually only',
     pairLast: (ago: string) => `last success ${ago}`,
     firstUpload: (done: string, total: string, remaining: string, limit: string | null) =>
-      `first upload: ${done} of ${total}, ${remaining}${limit === null ? '' : ` at no more than ${limit}`}.`,
+      `first upload: ${done} of ${total} read, ${remaining}${limit === null ? '' : ` at no more than ${limit}`}.`,
     firstUploadNotSafe: (item: string) => `Until it is done, ${item} isn’t yet backed up there.`,
     firstUploadPaused: (done: string, total: string) =>
-      `first upload paused: ${done} of ${total}. It continues after the next scheduled backup.`,
+      `first upload paused: ${done} of ${total} read. It continues after the next scheduled backup.`,
     firstUploadPausedManual: (done: string, total: string) =>
-      `first upload paused: ${done} of ${total}. It continues with “Back up now”.`,
+      `first upload paused: ${done} of ${total} read. It continues with “Back up now”.`,
     firstUploadStalledRow: (done: string, total: string) =>
-      `first upload isn’t making progress: ${done} of ${total}. Press “Back up now” to keep it going.`,
+      `first upload isn’t making progress: ${done} of ${total} read. Press “Back up now” to keep it going.`,
     overdueRow: (target: string, days: number) => `${target} not backed up ${sinceDays(days)}`,
     /** A pair never backed up although its first backup was due (Design 4.4). */
     neverRow: (target: string) => `${target} never`,
@@ -392,9 +415,9 @@ export const overviewPart: Pick<
         `${item} has versions in ${target}. They stay there, and you can still restore them. The app no longer removes old versions there.`,
       /** `measured`: the speed is the one last measured at the target, not its limit. */
       confirmUpload: (size: string, target: string, speed: string, duration: string, measured: boolean) =>
-        `The first backup uploads all ${size} to ${target}. At ${measured ? 'about' : 'no more than'} ${speed}, that takes ${duration} in one go. Other backups still run in the meantime: the upload pauses for them and continues afterwards.`,
+        `The first backup uploads up to ${size} to ${target}. At ${measured ? 'about' : 'no more than'} ${speed}, that takes ${duration} in one go. Other backups still run in the meantime: the upload pauses for them and continues afterwards.`,
       /** Without a limit or a measurement, or without the size of the folder: no duration. */
-      confirmUploadSize: (size: string, target: string) => `The first backup uploads all ${size} to ${target}.`,
+      confirmUploadSize: (size: string, target: string) => `The first backup uploads up to ${size} to ${target}.`,
       /** `picked`: how many of the subfolders are picked, when some are deselected; null for the whole folder. */
       confirmUploadNoSize: (target: string, picked: { selected: number; total: number } | null) =>
         picked === null

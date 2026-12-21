@@ -41,6 +41,54 @@ def test_fixture_parses() -> None:
     assert status.raw == FIXTURE
 
 
+def test_recent_runs_of_the_fixture() -> None:
+    status = parse_status(FIXTURE)
+    assert [r.what for r in status.recent] == ["Storage Box", "Fotos", "alles", "Prüfen"]
+    first = status.recent[0]
+    assert (first.kind, first.trigger, first.result, first.new_bytes, first.item_count) == ("backup", "schedule", "ok", 1_200_000_000, 3)
+    assert [(d.entry, d.destination, d.new_bytes) for d in first.done] == [
+        ("Nextcloud", "Storage Box", 840_000_000),
+        ("Paperless", "Storage Box", 360_000_000),
+        ("Dokumente", "Storage Box", 0),
+    ]
+    assert status.recent[2].more == 11
+    assert [r.to_card() for r in status.recent] == FIXTURE["recent"]
+
+
+def test_recent_missing_or_malformed_is_an_empty_list() -> None:
+    for value in ("missing", None, "x", 5, {"a": 1}):
+        data = copy.deepcopy(FIXTURE)
+        if value == "missing":
+            del data["recent"]
+        else:
+            data["recent"] = value
+        assert parse_status(data).recent == ()
+
+
+def test_recent_skips_a_malformed_run_and_keeps_the_rest() -> None:
+    data = copy.deepcopy(FIXTURE)
+    data["recent"] = ["kaputt", {"kind": 5}, FIXTURE["recent"][1]]
+    status = parse_status(data)
+    assert [r.what for r in status.recent] == ["Fotos"]
+
+
+def test_recent_is_tolerant_inside_a_run() -> None:
+    data = copy.deepcopy(FIXTURE)
+    run = copy.deepcopy(FIXTURE["recent"][0])
+    run["startedAt"] = "gestern"
+    run["newBytes"] = "viel"
+    run["areas"] = "folders"
+    run["more"] = None
+    run["done"] = [{"entry": "A", "destination": 5, "newBytes": "x"}, {"destination": "T"}, "kaputt"]
+    data["recent"] = [run]
+    parsed = parse_status(data).recent[0]
+    assert parsed.started_at is None
+    assert parsed.new_bytes == 0
+    assert parsed.areas == ()
+    assert parsed.more == 0
+    assert [(d.entry, d.destination, d.new_bytes) for d in parsed.done] == [("A", None, None)]
+
+
 def test_running_may_be_null() -> None:
     data = copy.deepcopy(FIXTURE)
     data["running"] = None

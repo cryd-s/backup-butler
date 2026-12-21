@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { AreaKind, Overview, OverviewPair, StatusReason } from '../api-types.ts';
+import type { AreaKind, HaRun, Overview, OverviewPair, StatusReason } from '../api-types.ts';
 import { HA_REASONS_MAX } from '../limits.ts';
 import { composeHaStatus, haAppId, type HaFacts } from './status.ts';
 
@@ -14,7 +14,7 @@ function pair(targetId: string, over: Partial<OverviewPair> = {}): OverviewPair 
   };
 }
 
-interface ItemInit { id: string; enabled?: boolean; pairs?: OverviewPair[] }
+interface ItemInit { id: string; enabled?: boolean; pairs?: OverviewPair[]; hidden?: boolean }
 
 /** An overview with the three areas; items go to the area named, the destinations are listed as given. */
 function overviewOf(
@@ -27,6 +27,7 @@ function overviewOf(
     items: (items[kind] ?? []).map((item) => ({
       id: item.id, name: item.id, enabled: item.enabled ?? true, sizeBytes: null, lastBackupAt: null,
       path: '/mnt/user/geheim', pairs: item.pairs ?? [],
+      ...(item.hidden === undefined ? {} : kind === 'vms' ? { vm: { hidden: item.hidden } } : { container: { hidden: item.hidden } }),
     })),
   });
   return {
@@ -54,11 +55,31 @@ describe('haAppId', () => {
   });
 });
 
+describe('recent', () => {
+  it('is empty without runs given, and tells the runs given as they are', () => {
+    expect(composeHaStatus(overviewOf({}, []), FACTS).recent).toEqual([]);
+    const run: HaRun = {
+      kind: 'backup', trigger: 'manual', what: 'alles', areas: ['folders'], startedAt: null, finishedAt: null, result: 'ok',
+      newBytes: 1, itemCount: 1, done: [], more: 0,
+    };
+    expect(composeHaStatus(overviewOf({}, []), { ...FACTS, recent: [run] }).recent).toEqual([run]);
+  });
+});
+
 describe('entries', () => {
   it('lists folders, docker, vms in order and never the path', () => {
     const status = composeHaStatus(overviewOf({ vms: [{ id: 'v' }], folders: [{ id: 'f' }], docker: [{ id: 'd' }] }, []), FACTS);
     expect(status.entries.map((e) => [e.id, e.kind])).toEqual([['f', 'folders'], ['d', 'docker'], ['v', 'vms']]);
     expect(JSON.stringify(status)).not.toContain('geheim');
+  });
+
+  it('leaves out the containers and VMs the owner hid, and keeps those not hidden', () => {
+    const status = composeHaStatus(overviewOf({
+      folders: [{ id: 'f' }],
+      docker: [{ id: 'd1', hidden: true, enabled: false }, { id: 'd2', hidden: false, enabled: false }, { id: 'd3' }],
+      vms: [{ id: 'v1', hidden: true, enabled: false }, { id: 'v2', hidden: false }],
+    }, []), FACTS);
+    expect(status.entries.map((e) => e.id)).toEqual(['f', 'd2', 'd3', 'v2']);
   });
 
   it('maps the pair states to the level of a copy', () => {
@@ -209,6 +230,8 @@ describe('the example answer', () => {
   it('composes exactly the example of the lead, except the sentence of the one reason', () => {
     const status = composeHaStatus(overview, {
       appId: fixture.app.id, version: '0.1.0+abc1234', server: 'Tower', language: 'de', now: NOW,
+      // The runs come from the store (recent.test.ts, ha-routes.test.ts); the fixture's own are passed through.
+      recent: fixture.recent,
     });
     expect(status).toEqual(fixture);
   });

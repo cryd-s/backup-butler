@@ -2,7 +2,64 @@ import type { SuggestionView } from '@api';
 import type { Texts } from '../strings.de.ts';
 import { minutesOf, pathStatusTexts, suggestionReason, wholeGoneAfter } from './base.ts';
 
-export const restorePart: Pick<Texts, 'restore' | 'deleteStates' | 'docker'> = {
+export const restorePart: Pick<Texts, 'restorePage' | 'restore' | 'deleteStates' | 'docker'> = {
+  /** The page of the app: its tabs and the tab „Docker“. Outside `restore`, which the program for the PC takes over whole. */
+  restorePage: {
+    tabs: { label: 'What you restore', folders: 'Folders', docker: 'Docker', vms: 'VMs' },
+    containers: {
+      lead: 'Select what should come back. Then you choose whether only the Unraid template comes back, or the data as well.',
+      none: 'The app doesn’t back up any container yet.',
+      selectAll: 'Select all',
+      selected: (count: number) => `${count} selected`,
+      fromLabel: (name: string) => `Destination for ${name}`,
+      lastBackup: (when: string) => `last backup ${when}`,
+      noBackup: 'no backup yet',
+      files: 'Files …',
+      filesOf: (name: string) => `Single files of ${name} …`,
+      submit: 'Restore selected …',
+      formerLink: 'Files of a removed container …',
+      back: 'Back to all containers',
+      dialog: {
+        title: (count: number) => (count === 1 ? 'Restore container' : `Restore ${count} containers`),
+        question: 'What should come back?',
+        full: 'Docker with appdata',
+        fullText:
+          'The backed-up data returns to its place, and the Unraid template where it’s missing. The app renames what’s there today; it stays beside it as a safety copy.',
+        template: 'Docker only',
+        templateText: 'Only the Unraid template comes back, where it’s missing. The app stops no container and changes nothing about the data.',
+        next: 'Continue',
+        back: 'Back',
+        checking: (done: number, count: number) => `The app is checking ${done} of ${count} …`,
+        stateLabel: (name: string) => `Version of ${name}`,
+        noState: 'This destination holds no version. Skipped.',
+        templateLine: 'The template from this version comes back if it’s missing.',
+        paths: (count: number, size: string) => (count === 1 ? `1 path, ${size}` : `${count} paths, ${size}`),
+        running: 'Running: it’s stopped and started again afterwards.',
+        stopped: 'It’s off and stays off.',
+        gone: 'No longer exists in Docker: you add it again in Unraid afterwards.',
+        group: (names: string) => `Stopped along with it: ${names}.`,
+        noPaths: 'This version holds no data. Only the template comes back, if it’s missing.',
+        short: 'Too little space to keep today’s data as a safety copy. Skipped.',
+        shortHint: 'Without a safety copy it only works one at a time: “Files …” next to the container, then “Restore whole container …”.',
+        skipped: 'Skipped.',
+        confirm: (count: number) =>
+          count === 1
+            ? 'I want to restore this container. What’s in its places today is renamed, not deleted.'
+            : `I want to restore these ${count} containers. What’s in their places today is renamed, not deleted.`,
+        submitFull: (count: number) => (count === 1 ? 'Restore container' : `Restore ${count} containers`),
+        submitTemplate: (count: number) => (count === 1 ? 'Bring template back' : `Bring ${count} templates back`),
+        nothingLeft: 'None of the selected containers can be restored this way.',
+        sending: (done: number, count: number) => `The app is queuing ${done} of ${count} …`,
+        queued: 'Queued.',
+        done: (count: number) =>
+          count === 1
+            ? 'The run is queued. Under “Log” you see how far it is.'
+            : `${count} runs are queued. The app works through them one after another; under “Log” you see how far it is.`,
+        unraidNext:
+          'A container that no longer exists in Docker you add again in Unraid afterwards: “Apps”, “Previous Apps”. You can select several there and install them in one go.',
+      },
+    },
+  },
   restore: {
     title: 'Restore', what: 'What', from: 'From', state: 'Version', former: 'Removed items …', formerTarget: 'In which destination?',
     /** An option among the removed folders: the name as in the state, and where the folder was. */
@@ -282,6 +339,9 @@ export const restorePart: Pick<Texts, 'restore' | 'deleteStates' | 'docker'> = {
       paused: 'is paused; the app backs it up only when it runs again or is off',
       startFailed: 'couldn’t be started after the backup',
       noPathTicked: 'No path selected: only the template and description are backed up, without stopping.',
+      noPathOk: 'That’s fine',
+      noPathTickedOk: 'No path selected, confirmed by you: only the template and description are backed up, without stopping.',
+      noPathWarnAgain: 'Warn me again',
       gone:
         'This container no longer exists in Docker. Its backups stay. If it has a new name, turn it on under the new name and remove this item.',
       goneHeading: 'No longer present',

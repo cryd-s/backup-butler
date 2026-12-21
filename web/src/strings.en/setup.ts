@@ -556,6 +556,20 @@ export const setupPart: Pick<
     off: 'Turn off',
     targets: 'Destinations …',
     done: 'Done',
+    /** Folders only: the picked folders are removed after one question, their backups always stay. */
+    removeFolders: {
+      button: 'Remove …',
+      title: (n: number, name: string) => (n === 1 ? `Remove “${name}”?` : `Remove ${n} folders?`),
+      text: (n: number) => (n === 1 ? 'The folder will no longer be backed up.' : 'The folders will no longer be backed up.'),
+      /** Quiet, under the sentence where the backups are found (t.overview.removing.keepText). */
+      onlyKeep: 'Deleting backups is only possible one folder at a time: in its entry under “Remove”.',
+      submit: (n: number) => (n === 1 ? 'Remove folder' : `Remove ${n} folders`),
+      /** Before the refusal when the folders before it were removed. */
+      soFar: (done: number, total: number) => `${done} of ${total} folders have been removed.`,
+      /** The folder that was refused: its name before the reason. */
+      failedFor: (name: string, reason: string) => `“${name}”: ${reason}`,
+      done: (n: number) => (n === 1 ? '1 folder removed.' : `${n} folders removed.`),
+    },
     /** What the sign behind a name says before its notes, for screen readers: "Note" the (i), "Important" the warning. */
     hint: { info: 'Note', warn: 'Important' },
     /** "3 folders", "1 container", "2 VMs", "1 VM". */

@@ -69,26 +69,29 @@ async function addFolder(page: Page, name: string): Promise<void> {
   await foldersOf(page).getByRole('button', { name: 'Ordner hinzufügen' }).click();
   const adding = page.getByRole('dialog', { name: 'Ordner hinzufügen' });
   await adding.getByRole('button', { name, exact: true }).click();
+  // „Diesen Ordner nehmen" adds it at once, like a tick; „Fertig" only closes.
   await adding.getByRole('button', { name: 'Diesen Ordner nehmen' }).click();
-  await expect(adding.getByRole('heading', { name: '1 Ordner ausgewählt' })).toBeVisible();
-  await adding.getByRole('button', { name: 'Hinzufügen' }).click();
+  await expect(adding.getByRole('heading', { name: '1 Ordner hinzugefügt' })).toBeVisible();
+  await adding.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(adding).toHaveCount(0);
   await expect(foldersOf(page).getByRole('button', { name, exact: true })).toBeVisible();
 }
 
 /**
- * „Ordner hinzufügen“ with several shares at once (Etappe 15): each ticked in the list of the picker, none opened, then
- * ONE press adds them all, with all their subfolders, in „Lokale Platte“.
+ * „Ordner hinzufügen“ with several shares at once (Etappe 15): each ticked in the list of the picker, none opened; each
+ * tick adds its share at once, with all its subfolders, in „Lokale Platte“; „Fertig" only closes.
  */
 async function addFolders(page: Page, names: string[]): Promise<void> {
   await foldersOf(page).getByRole('button', { name: 'Ordner hinzufügen' }).click();
   const adding = page.getByRole('dialog', { name: 'Ordner hinzufügen' });
-  for (const name of names) await adding.getByRole('checkbox', { name: `${name} auswählen`, exact: true }).check();
-  await expect(adding.getByRole('heading', { name: `${names.length} Ordner ausgewählt` })).toBeVisible();
+  for (const [index, name] of names.entries()) {
+    await adding.getByRole('checkbox', { name: `${name} auswählen`, exact: true }).check();
+    await expect(adding.getByRole('heading', { name: `${index + 1} Ordner hinzugefügt` })).toBeVisible();
+  }
   // Ticking opened nothing: the picker still shows the shares.
   await expect(adding.getByText('Freigaben', { exact: true })).toHaveAttribute('aria-current', 'location');
   for (const name of names) await expect(adding.getByRole('button', { name: `${name} entfernen`, exact: true })).toBeVisible();
-  await adding.getByRole('button', { name: `${names.length} Ordner hinzufügen`, exact: true }).click();
+  await adding.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(adding).toHaveCount(0);
   for (const name of names) await expect(foldersOf(page).getByRole('button', { name, exact: true })).toBeVisible();
 }

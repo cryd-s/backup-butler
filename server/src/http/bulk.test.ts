@@ -346,6 +346,19 @@ describe('POST /api/entries/bulk', () => {
     expect(w.containers.settings(w.containers.byName('Plex')!.id)).not.toBeNull();
   });
 
+  it('switching on takes a hidden container and a hidden VM out of the lists, and leaves the others in', async () => {
+    await open();
+    w.settings.set('docker_hidden', JSON.stringify(['Plex', 'Redis']));
+    w.settings.set('vms_hidden', JSON.stringify([U1, U2]));
+    const request = { changes: [{ entry: { kind: 'docker', name: 'Plex' }, enabled: true }, { entry: { kind: 'vms', uuid: U2 }, enabled: true }] };
+    // No target is ticked anywhere, so nothing needs a yes.
+    const res = await bulk(request);
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toMatchObject({ changed: 2 });
+    expect(w.settings.get('docker_hidden')).toBe('["Redis"]');
+    expect(w.settings.get('vms_hidden')).toBe(JSON.stringify([U1]));
+  });
+
   it('a write that throws in the middle leaves every entry and every row as before and answers internal_error', async () => {
     await open();
     const { home } = w;

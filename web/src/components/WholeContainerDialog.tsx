@@ -18,7 +18,7 @@ type Check =
   | { state: 'failed'; text: string };
 
 /** The sentence of a refusal of the check (P56 and the rules of the place); no way on from there. */
-function refusalText(refusal: WholeRefusal, name: string): string {
+export function refusalText(refusal: WholeRefusal, name: string): string {
   const texts = t.docker.whole.refused;
   if (refusal.reason === 'place') return texts.place(refusal.path);
   if (refusal.reason === 'paused') return texts.paused(name, refusal.by);
@@ -29,7 +29,7 @@ function refusalText(refusal: WholeRefusal, name: string): string {
  * A refusal of the order that means: the place, the space or Docker changed since the check (I7 of the whole-branch
  * review). The dialog then says so and checks again; the new check shows the right sentence.
  */
-function changedSinceCheck(failure: ApiFailure): boolean {
+export function changedSinceCheck(failure: ApiFailure): boolean {
   return failure.code === 'whole_restore_changed' || failure.code === 'restore_place_not_allowed' || failure.code === 'docker_unreachable'
     || (failure.code === 'invalid_input' && failure.field === 'noCopy');
 }

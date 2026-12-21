@@ -9,6 +9,7 @@ import { BulkBar, pickOf, useBulkSelection } from './BulkBar.tsx';
 import { bulkEntriesOf, bulkEntryOf } from './bulk.ts';
 import { attentionOf } from './ContainerRow.tsx';
 import { FolderTargetsDialog } from './FolderTargetsDialog.tsx';
+import { HiddenEntries, hidingOps, isHidden, useShowAgain } from './hiding.tsx';
 import { ItemList } from './Item.tsx';
 import { RemoveFolderDialog } from './RemoveFolderDialog.tsx';
 import { Section } from './Section.tsx';
@@ -61,9 +62,15 @@ export function VmArea(props: { area: OverviewArea; overview: Overview; onChange
   const count = areaCount({ ...area, items });
   const access = vms === undefined || vms.access === 'ok' ? null : t.vms.access[vms.access];
   const listShown = vms === undefined || !NO_LIST.has(vms.access);
-  const { present, gone } = sorted(items);
-  // Not while the VM service does not answer and the list is missing; no VM that exists only for a while (E9-14).
-  const pickable = listShown ? bulkEntriesOf('vms', items) : [];
+  // What the owner hid (switched off) stands in a group of its own and is not counted; it is folded until he asks.
+  const [unfolded, setUnfolded] = useState(false);
+  const visible = items.filter((item) => !isHidden(item));
+  const hidden = items.filter(isHidden);
+  const { present, gone } = sorted(visible);
+  const hiddenSorted = sorted(hidden);
+  const showAgain = useShowAgain('vms', props.onChanged);
+  // Not while the VM service does not answer and the list is missing; no VM that exists only for a while (E9-14); never what is hidden.
+  const pickable = listShown ? bulkEntriesOf('vms', visible) : [];
   const selection = useBulkSelection(pickable);
 
   function reload(): void {
@@ -101,11 +108,12 @@ export function VmArea(props: { area: OverviewArea; overview: Overview; onChange
     }
   }
 
-  function row(item: VmItem): ReactNode {
+  function row(item: VmItem, isHiddenRow = false): ReactNode {
     return (
       <VmRow
         key={item.vm.uuid}
-        pick={pickOf(selection, bulkEntryOf('vms', item))}
+        pick={pickOf(selection, isHiddenRow ? null : bulkEntryOf('vms', item))}
+        {...(isHiddenRow ? { onShow: () => void showAgain.show([item.vm.uuid]) } : {})}
         item={item}
         vm={item.vm}
         now={now}
@@ -124,13 +132,23 @@ export function VmArea(props: { area: OverviewArea; overview: Overview; onChange
   else {
     content = (
       <>
-        {present.length > 0 && <ItemList label={title}>{present.map(row)}</ItemList>}
+        {visible.length === 0 && <p className="ov-empty">{t.hiding.allHidden('vms')}</p>}
+        {present.length > 0 && <ItemList label={title}>{present.map((item) => row(item))}</ItemList>}
         {gone.length > 0 && (
           <>
             <h3 className="dk-group">{t.vms.goneHeading}</h3>
-            <ItemList label={t.vms.goneHeading}>{gone.map(row)}</ItemList>
+            <ItemList label={t.vms.goneHeading}>{gone.map((item) => row(item))}</ItemList>
           </>
         )}
+        <HiddenEntries
+          count={hidden.length}
+          unfolded={unfolded}
+          onToggle={() => setUnfolded(!unfolded)}
+          onShowAll={() => void showAgain.show(hidden.map((item) => item.vm.uuid))}
+          error={showAgain.error}
+        >
+          <ItemList label={t.hiding.heading}>{[...hiddenSorted.present, ...hiddenSorted.gone].map((item) => row(item, true))}</ItemList>
+        </HiddenEntries>
       </>
     );
   }
@@ -142,7 +160,7 @@ export function VmArea(props: { area: OverviewArea; overview: Overview; onChange
         title={title}
         summary={count.text}
         summaryShape={shapeOf(count)}
-        attention={listShown ? attentionOf(items, now) : undefined}
+        attention={listShown ? attentionOf(visible, now) : undefined}
         aside={headText(area)}
         action={
           <Link className="ov-change" to="/einstellungen#zeitplan-je-art">
@@ -160,7 +178,7 @@ export function VmArea(props: { area: OverviewArea; overview: Overview; onChange
             {access}
           </p>
         )}
-        <BulkBar kind="vms" entries={pickable} selection={selection} />
+        <BulkBar kind="vms" entries={pickable} selection={selection} hiding={hidingOps('vms', visible)} />
         {content}
       </Section>
       {restoreDone !== null && (

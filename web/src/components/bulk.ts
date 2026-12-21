@@ -22,7 +22,12 @@ export interface BulkEntry {
 /** The entry of an item of the area, or null when it cannot be picked (E9-14): „diese App“, „Nicht mehr vorhanden“, a VM made only for a while. */
 export function bulkEntryOf(kind: AreaKind, item: OverviewItem): BulkEntry | null {
   const base = { name: item.name, enabled: item.enabled, targetIds: item.targetIds };
-  if (kind === 'folders') return { ...base, key: item.id, ref: { kind: 'folders', id: item.id } };
+  if (kind === 'folders') {
+    // A folder inside a share is named by its last folder alone („2024“): where several are named in one question or one
+    // refusal, the share stands before it, so it is clear which one is meant.
+    const name = item.parent === undefined ? item.name : `${item.parent.name}/${item.parent.rest}`;
+    return { ...base, name, key: item.id, ref: { kind: 'folders', id: item.id } };
+  }
   if (kind === 'docker') {
     const container = item.container;
     if (container === undefined || container.own || container.state === 'gone') return null;

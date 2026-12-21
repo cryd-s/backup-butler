@@ -1,7 +1,7 @@
-import type { LiveRun, Overview, OverviewItem, StatusReason } from '@api';
+import type { AreaKind, LiveRun, Overview, OverviewItem, StatusReason } from '@api';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode, RefObject } from 'react';
 import { ApiFailure, cancelRun, startRun } from '../api.ts';
 import {
   formatBytes,
@@ -47,6 +47,104 @@ function foldersOf(overview: Overview): { on: OverviewItem[]; hasTarget: boolean
 export function canStartAll(overview: Overview): boolean {
   const { on, hasTarget } = foldersOf(overview);
   return on.length > 0 && hasTarget;
+}
+
+/** Whether one kind can be backed up alone right now: something of it is switched on and the kind has a target. */
+export type PartState = 'ready' | 'nothing_on' | 'no_target';
+
+/** The three kinds in the order of the page. */
+const PARTS: readonly AreaKind[] = ['folders', 'docker', 'vms'];
+
+/** For the menu beside „Jetzt sichern": per kind whether a run of it alone has something to do. */
+export function partsOf(overview: Overview): Record<AreaKind, PartState> {
+  const stateOf = (kind: AreaKind): PartState => {
+    const area = overview.areas.find((each) => each.kind === kind);
+    if (area === undefined || !area.items.some((item) => item.enabled)) return 'nothing_on';
+    return area.targets.length > 0 ? 'ready' : 'no_target';
+  };
+  return { folders: stateOf('folders'), docker: stateOf('docker'), vms: stateOf('vms') };
+}
+
+/** What „Jetzt sichern" can start: everything, or one kind alone. */
+type StartScope = { kind: 'all' } | { kind: 'area'; area: AreaKind };
+
+/**
+ * The menu under the small button beside „Jetzt sichern": one kind alone. A menu as the keyboard knows it: the arrow
+ * keys walk it in a circle, Pos1 and Ende jump, Escape and Tab close it. A kind that has nothing to back up stays in
+ * its place, locked, and says why, so the menu never changes its shape.
+ */
+function PartMenu(props: {
+  id: string;
+  parts: Record<AreaKind, PartState>;
+  onPick: (area: AreaKind) => void;
+  /** `refocus`: the menu was closed with the keyboard, the focus goes back to its button. */
+  onClose: (refocus: boolean) => void;
+  /** The group of the two buttons and the menu: a press outside it closes the menu. */
+  group: RefObject<HTMLDivElement | null>;
+}) {
+  const { onClose, group } = props;
+  const list = useRef<HTMLUListElement>(null);
+  const texts = t.overview.backupPart;
+
+  // The first kind that can work takes the focus; without one the first.
+  useEffect(() => {
+    const items = [...(list.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    (items.find((item) => item.getAttribute('aria-disabled') !== 'true') ?? items[0])?.focus();
+  }, []);
+
+  // A press anywhere else closes it. Not the loss of the focus: a browser that gives a pressed button no focus would
+  // close the menu under the press that was meant to close it, and the press would open it again.
+  useEffect(() => {
+    const pressed = (event: PointerEvent): void => {
+      if (event.target instanceof Node && group.current?.contains(event.target) === true) return;
+      onClose(false);
+    };
+    document.addEventListener('pointerdown', pressed);
+    return () => document.removeEventListener('pointerdown', pressed);
+  }, [onClose, group]);
+
+  function keyed(event: KeyboardEvent<HTMLUListElement>): void {
+    const items = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+    const at = items.indexOf(document.activeElement as HTMLElement);
+    const go = (index: number): void => {
+      event.preventDefault();
+      items[(index + items.length) % items.length]?.focus();
+    };
+    if (event.key === 'ArrowDown') go(at + 1);
+    else if (event.key === 'ArrowUp') go(at - 1);
+    else if (event.key === 'Home') go(0);
+    else if (event.key === 'End') go(items.length - 1);
+    else if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      onClose(true);
+    } else if (event.key === 'Tab') onClose(false);
+  }
+
+  return (
+    <ul ref={list} id={props.id} className="ov-go-menu" role="menu" aria-label={texts.menu} onKeyDown={keyed}>
+      {PARTS.map((kind) => {
+        const state = props.parts[kind];
+        return (
+          <li key={kind} role="none">
+            <button
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              className="ov-go-item"
+              aria-disabled={state === 'ready' ? undefined : true}
+              onClick={() => {
+                if (state === 'ready') props.onPick(kind);
+              }}
+            >
+              <span className="ov-go-item-name">{texts.only[kind]}</span>
+              {state === 'ready' ? null : <span className="ov-go-item-why">{state === 'nothing_on' ? texts.nothingOn : texts.noTarget}</span>}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
 }
 
 /**
@@ -250,7 +348,16 @@ function RunDetails(props: { live: LiveRun }) {
         progress = texts.rereading(reread.done, reread.total);
       } else {
         const done = formatProgress(live.doneBytes, live.totalBytes ?? null);
-        progress = texts.progress(done.done, done.total, formatRemaining(live.remainingSeconds ?? null), limit);
+        const remaining = formatRemaining(live.remainingSeconds ?? null);
+        if (copyFrom !== undefined) {
+          // A copy from a target in the house counts what it copies.
+          progress = texts.progress(done.done, done.total, remaining, limit);
+        } else {
+          // A backup counts what it reads; beside it what of that really went to the target, once some is counted
+          // (a file still being read is in none of it).
+          const added = live.addedBytes !== undefined && live.addedBytes > 0 ? formatBytes(live.addedBytes) : null;
+          progress = texts.progressRead(done.done, done.total, added, remaining, limit);
+        }
       }
     }
   }
@@ -397,6 +504,8 @@ export function StatusBox(props: {
   live: LiveRun | null;
   /** A folder, a container or a VM is switched on and its area has a target: „Jetzt sichern" can work. */
   canStart: boolean;
+  /** Per kind whether it can be backed up alone (partsOf): the menu beside „Jetzt sichern". */
+  parts: Record<AreaKind, PartState>;
   /** The line under the headline while no run works (statusLine). */
   line: string | null;
   /** The id of the clean-up sentence in the strip (RunStrip), the description of the locked stop button. */
@@ -406,18 +515,35 @@ export function StatusBox(props: {
   const { refresh } = useSession();
   const client = useQueryClient();
   const moreId = useId();
+  const menuId = useId();
+  const group = useRef<HTMLDivElement>(null);
+  const mainButton = useRef<HTMLButtonElement>(null);
+  const partButton = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  /** The menu of the kinds beside „Jetzt sichern" is open. */
+  const [menu, setMenu] = useState(false);
   const [busy, setBusy] = useState(false);
   /** The run the stop button was pressed for. Until it is over the button stays locked, so a second press cannot stop the next one. */
   const [stopped, setStopped] = useState<string | null>(null);
-  const [failure, setFailure] = useState<{ request: Request; text: string } | null>(null);
+  const [failure, setFailure] = useState<{ request: Request; text: string; scope: StartScope } | null>(null);
   const idle = status.health === 'idle';
   const shown: Request = live === null ? 'start' : 'cancel';
   /** The target the run cleans up right now; a clean-up cannot be stopped. */
   const cleaningUp = live?.cleanUpTarget ?? null;
   const locked = busy || cleaningUp !== null || (live !== null && live.id === stopped);
 
-  async function send(request: Request): Promise<void> {
+  // A run has begun: the small button and its menu give way to the one button that stops it.
+  useEffect(() => {
+    if (live !== null) setMenu(false);
+  }, [live]);
+
+  function closeMenu(refocus: boolean): void {
+    setMenu(false);
+    if (refocus) partButton.current?.focus();
+  }
+
+  /** `scope`: what a start backs up, everything or one kind alone; a stop has none. */
+  async function send(request: Request, scope: StartScope = { kind: 'all' }): Promise<void> {
     // The stop names the run shown, so a press that comes late never hits the one after it.
     const stopping = request === 'cancel' ? live : null;
     if (locked || (request === 'cancel' && stopping === null)) return;
@@ -425,7 +551,7 @@ export function StatusBox(props: {
     setBusy(true);
     if (stopping !== null) setStopped(stopping.id);
     try {
-      await (stopping === null ? startRun({ kind: 'all' }) : cancelRun(stopping.id));
+      await (stopping === null ? startRun(scope) : cancelRun(stopping.id));
       void client.invalidateQueries({ queryKey: ['overview'] });
     } catch (caught) {
       const known = caught instanceof ApiFailure ? caught : new ApiFailure(0, 'unknown');
@@ -433,7 +559,7 @@ export function StatusBox(props: {
       const text = known.code === 'no_target' && status.hasTargets
         ? t.overview.reasons.noTargetTicked
         : errorText(known.code, known.retryAfterSeconds);
-      setFailure({ request, text });
+      setFailure({ request, text, scope });
       if (request === 'cancel') setStopped(null);
       // The session has ended: loading it again brings the login page.
       if (known.code === 'not_logged_in') void refresh();
@@ -536,15 +662,56 @@ export function StatusBox(props: {
       <div className="ov-status-side">
         {facts}
         {offersButton ? (
-          <button
-            type="button"
-            className={live === null ? 'sb-btn sb-btn-main sb-btn-big ov-go' : 'sb-btn sb-btn-quiet sb-btn-big ov-stop'}
-            aria-disabled={locked ? true : undefined}
-            aria-describedby={cleaningUp === null ? undefined : cleanUpId}
-            onClick={() => void send(live === null ? 'start' : 'cancel')}
-          >
-            {live === null ? t.overview.backupNow : t.common.cancel}
-          </button>
+          // The main button backs up everything; the small one beside it opens the menu of the kinds (the owner's
+          // wish of 21.12.2026). The main button stays the first child, so it is the same element when a run begins.
+          <div className="ov-go-group" ref={group}>
+            <button
+              type="button"
+              ref={mainButton}
+              className={live === null ? 'sb-btn sb-btn-main sb-btn-big ov-go' : 'sb-btn sb-btn-quiet sb-btn-big ov-stop'}
+              aria-disabled={locked ? true : undefined}
+              aria-describedby={cleaningUp === null ? undefined : cleanUpId}
+              onClick={() => void send(live === null ? 'start' : 'cancel')}
+            >
+              {live === null ? t.overview.backupNow : t.common.cancel}
+            </button>
+            {live === null ? (
+              <button
+                type="button"
+                ref={partButton}
+                className="sb-btn sb-btn-main sb-btn-big ov-go-more"
+                aria-label={t.overview.backupPart.menu}
+                aria-haspopup="menu"
+                aria-expanded={menu}
+                aria-controls={menu ? menuId : undefined}
+                aria-disabled={locked ? true : undefined}
+                onClick={() => {
+                  if (!locked) setMenu(!menu);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key !== 'ArrowDown' || locked) return;
+                  event.preventDefault();
+                  setMenu(true);
+                }}
+              >
+                <Icon name="chevron" size="s" />
+              </button>
+            ) : null}
+            {live === null && menu ? (
+              <PartMenu
+                id={menuId}
+                parts={props.parts}
+                group={group}
+                onClose={closeMenu}
+                onPick={(area) => {
+                  // The focus goes to the main button: it stays when the run begins, and then stops it.
+                  setMenu(false);
+                  mainButton.current?.focus();
+                  void send('start', { kind: 'area', area });
+                }}
+              />
+            ) : null}
+          </div>
         ) : null}
       </div>
       {failure !== null && failure.request === shown && (
@@ -553,7 +720,7 @@ export function StatusBox(props: {
           <StateIcon kind="error" className="todo-icon" />
           <p className="todo-text">{failure.text}</p>
           <div className="todo-actions">
-            <button type="button" className="sb-btn sb-btn-quiet" onClick={() => void send(failure.request)}>
+            <button type="button" className="sb-btn sb-btn-quiet" onClick={() => void send(failure.request, failure.scope)}>
               {t.common.retry}
             </button>
           </div>

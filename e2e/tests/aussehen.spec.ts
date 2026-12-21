@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { finishAssistant } from './first-start.ts';
+import { openContainerFiles, openVmTab } from './restore-open.ts';
 
 // The pictures of the look (design A11): every page and every dialog the demo reaches, at 1360 and at 390 px, into
 // e2e/shots/aussehen/<name>-1360.png and -390.png (the folder is not committed). Only with UB_SHOTS=1 (its own project
@@ -122,6 +123,8 @@ function stateColumns(): number[] {
  * parent a text that takes room on the page (text only for a screen reader, one pixel wide, does not count).
  * Excluded by name, where that is meant: a field of the calendar „Die letzten 4 Wochen" (`.ov-day`, Etappe 11, T4.7)
  * shows only its shape, its name stands there for a screen reader, and the legend under the table says the words.
+ * The sign of a note behind a name (`.hint`, 20.12.2026, the owner's wish for short rows) shows only its shape as well:
+ * its words appear with the pointer, the focus or a click, and they are the name of the sign for a screen reader.
  */
 function muteShapes(): string[] {
   const seen = (root: Element): boolean => {
@@ -139,7 +142,7 @@ function muteShapes(): string[] {
   for (const shape of Array.from(document.querySelectorAll('svg.si'))) {
     const box = shape.getBoundingClientRect();
     if (box.width === 0 || box.height === 0) continue;
-    if (shape.parentElement?.matches('.ov-weeks-table .ov-day')) continue;
+    if (shape.parentElement?.matches('.ov-weeks-table .ov-day, button.hint')) continue;
     let near = shape.parentElement;
     let words = false;
     for (let i = 0; i < 2 && near !== null && !words; i++, near = near.parentElement) words = seen(near);
@@ -320,10 +323,11 @@ async function addFolder(page: Page, name: string, shotPrefix?: string): Promise
   await expect(adding.getByRole('button', { name, exact: true })).toBeVisible({ timeout: 10_000 });
   if (shotPrefix !== undefined) await maybe(page, `${shotPrefix}-wahl`, () => shoot(page, `${shotPrefix}-wahl`));
   await adding.getByRole('button', { name, exact: true }).click();
+  // „Diesen Ordner nehmen" adds it at once, like a tick; „Fertig" only closes.
   await adding.getByRole('button', { name: 'Diesen Ordner nehmen' }).click();
-  await expect(adding.getByRole('button', { name: 'Hinzufügen' })).toBeVisible();
+  await expect(adding.getByRole('heading', { name: '1 Ordner hinzugefügt' })).toBeVisible({ timeout: 30_000 });
   if (shotPrefix !== undefined) await maybe(page, shotPrefix, () => shoot(page, shotPrefix));
-  await adding.getByRole('button', { name: 'Hinzufügen' }).click();
+  await adding.getByRole('button', { name: 'Fertig', exact: true }).click();
   await expect(adding).toHaveCount(0, { timeout: 30_000 });
 }
 
@@ -454,6 +458,17 @@ test('aussehen: pictures of every page and dialog the demo reaches', async ({ pa
 
   // 3. The first run: ready, running (box, bar), all backed up.
   await backUp(page, 'Alles gesichert', { seeRun: true, shotWhileRunning: 'uebersicht-lauf' });
+  // The small button beside „Jetzt sichern": the menu of the kinds (21.12.2026).
+  await maybe(page, 'uebersicht-teil-menue', async () => {
+    await overview(page);
+    await page.getByRole('button', { name: 'Nur einen Teil sichern' }).click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await shoot(page, 'uebersicht-teil-menue');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    // Escape gives the focus back to the small button: taken away, so the next picture shows no focus ring.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  });
   await shoot(page, 'uebersicht-gesichert');
 
   // 4. Restore: the choice and the list of Dokumente, a selection, a restore of the big file into Medien (its progress
@@ -485,8 +500,19 @@ test('aussehen: pictures of every page and dialog the demo reaches', async ({ pa
     await expect(page.getByText(/^Fertig: 1 Datei nach .+ zurückgeholt\.$/)).toBeVisible({ timeout: 120_000 });
     await shoot(page, 'wiederherstellen-fertig');
   });
+  // The tab „Docker“: the list of the containers to tick, the window for several, then the files of one of them.
+  await maybe(page, 'wiederherstellen-docker', async () => {
+    await page.getByRole('tab', { name: 'Docker', exact: true }).click();
+    const list = page.getByRole('tabpanel', { name: 'Docker' });
+    await expect(list.getByRole('checkbox', { name: 'Nextcloud', exact: true })).toBeVisible({ timeout: 30_000 });
+    await shoot(page, 'wiederherstellen-docker');
+    await list.getByRole('checkbox', { name: 'Alle auswählen' }).check();
+    await shoot(page, 'wiederherstellen-docker-auswahl');
+    await dialogShot(page, () => list.getByRole('button', { name: 'Ausgewählte zurückspielen …' }).click());
+    await list.getByRole('checkbox', { name: 'Alle auswählen' }).uncheck();
+  });
   await maybe(page, 'wiederherstellen-container', async () => {
-    await what.selectOption({ label: 'Nextcloud (Container)' });
+    await openContainerFiles(page, 'Nextcloud');
     await expect(page.getByLabel('Stand', { exact: true }).locator('option')).toHaveCount(1, { timeout: 60_000 });
     // The roots of the container, not „Lädt …".
     await expect(page.getByRole('main').getByText(/^Lädt/)).toHaveCount(0, { timeout: 30_000 });
@@ -494,7 +520,7 @@ test('aussehen: pictures of every page and dialog the demo reaches', async ({ pa
   });
   await dialogShot(page, () => page.getByRole('button', { name: 'Ganzen Container zurückspielen …' }).click());
   await maybe(page, 'wiederherstellen-vm', async () => {
-    await what.selectOption({ label: 'Windows 11 (VM)' });
+    await openVmTab(page);
     await expect(page.getByLabel('Stand', { exact: true }).locator('option')).toHaveCount(1, { timeout: 60_000 });
     // The roots of the VM, not „Lädt …".
     await expect(page.getByRole('main').getByText(/^Lädt/)).toHaveCount(0, { timeout: 30_000 });
@@ -657,6 +683,77 @@ test('aussehen: pictures of every page and dialog the demo reaches', async ({ pa
   await runs.first().getByRole('button', { expanded: false }).first().click();
   await page.waitForTimeout(500);
   await shoot(page, 'protokoll');
+
+  // 7b. The lists as they are since 21.12.2026, before the run that fails (a healthy overview): a tick alone adds a
+  // folder, a share with only subfolders has a row of its own, several folders are removed at once, and the
+  // switched-off containers can be hidden (and no longer count).
+  await maybe(page, 'uebersicht-hauptordner', async () => {
+    // A share of its own: „Fotos" is an entry as a whole by now, and a share beside its own subfolders has two rows.
+    for (const sub of ['2024', 'Alben']) {
+      fs.mkdirSync(path.join(shares, 'Reisen', sub), { recursive: true });
+      fs.writeFileSync(path.join(shares, 'Reisen', sub, 'beispiel.txt'), 'Eine Beispieldatei.\n');
+    }
+    await overview(page);
+    await folders(page).getByRole('button', { name: 'Ordner hinzufügen' }).click();
+    const adding = page.getByRole('dialog', { name: 'Ordner hinzufügen' });
+    await expect(adding.getByRole('button', { name: 'Reisen', exact: true })).toBeVisible({ timeout: 10_000 });
+    // With more than one target „Sichern in" has a tick per target; with the one target here it is a sentence.
+    const local = adding.getByRole('checkbox', { name: 'Lokale Platte', exact: true });
+    if ((await local.count()) > 0) await local.check();
+    await adding.getByRole('button', { name: 'Reisen', exact: true }).click();
+    await adding.getByRole('checkbox', { name: '2024 auswählen', exact: true }).check();
+    await expect(adding.getByRole('heading', { name: '1 Ordner hinzugefügt' })).toBeVisible({ timeout: 30_000 });
+    await adding.getByRole('checkbox', { name: 'Alben auswählen', exact: true }).check();
+    await expect(adding.getByRole('heading', { name: '2 Ordner hinzugefügt' })).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(400);
+    await shoot(page, 'dialog-ordner-hinzufuegen-haken');
+    await adding.getByRole('button', { name: 'Fertig', exact: true }).click();
+    await expect(adding).toHaveCount(0, { timeout: 30_000 });
+    const list = folders(page);
+    await expect(list.getByText('nur 2 Unterordner')).toBeVisible({ timeout: 30_000 });
+    await openEntry(list, 'Reisen');
+    await page.waitForTimeout(500);
+    await shoot(page, 'uebersicht-hauptordner');
+  });
+  await maybe(page, 'dialog-ordner-entfernen-mehrere', async () => {
+    const list = folders(page);
+    await list.getByRole('button', { name: 'Mehrere auswählen' }).click();
+    // The tick of the share picks both of its subfolders.
+    await list.getByRole('checkbox', { name: 'Reisen auswählen', exact: true }).check();
+    await expect(list.getByText('2 ausgewählt')).toBeVisible();
+    await page.waitForTimeout(300);
+    await shoot(page, 'uebersicht-ordner-auswahl');
+    await list.getByRole('button', { name: 'Entfernen …' }).click();
+    const removing = page.getByRole('dialog', { name: '2 Ordner entfernen?' });
+    await expect(removing).toBeVisible({ timeout: 10_000 });
+    await page.waitForTimeout(400);
+    await shoot(page, 'dialog-ordner-entfernen-mehrere');
+    await removing.getByRole('button', { name: '2 Ordner entfernen', exact: true }).click();
+    await expect(removing).toHaveCount(0, { timeout: 30_000 });
+    await expect(list.getByText('nur 2 Unterordner')).toHaveCount(0, { timeout: 30_000 });
+    await list.getByRole('button', { name: 'Fertig', exact: true }).click();
+    await expect(list.getByRole('checkbox')).toHaveCount(0);
+  });
+  await maybe(page, 'uebersicht-ausgeblendet', async () => {
+    await overview(page);
+    await openAreas(page);
+    const docker = area(page, 'Docker');
+    // How many are backed up depends on the runs before; how many there are does not.
+    await expect(docker).toContainText(/\d von 4 gesichert/);
+    await docker.getByRole('button', { name: 'Ausgeschaltete ausblenden' }).click();
+    // Three switched-off containers and „diese App": hidden, and the count knows only what is left.
+    await expect(docker.getByText('4 ausgeblendet', { exact: true })).toBeVisible({ timeout: 30_000 });
+    await expect(docker).toContainText(/\d von 1 gesichert/);
+    await page.waitForTimeout(500);
+    await shoot(page, 'uebersicht-ausgeblendet');
+    await docker.getByRole('button', { name: 'anzeigen', exact: true }).click();
+    await expect(docker.getByRole('heading', { name: 'Ausgeblendet' })).toBeVisible();
+    await page.waitForTimeout(300);
+    await shoot(page, 'uebersicht-ausgeblendet-offen');
+    await docker.getByRole('button', { name: 'Alle einblenden' }).click();
+    await expect(docker.getByText(/ausgeblendet$/)).toHaveCount(0, { timeout: 30_000 });
+    await expect(docker).toContainText(/\d von 4 gesichert/);
+  });
 
   // 8. A run that fails: the target lacks its config file for the run, and gets it back after.
   const config = path.join(demoDir(), 'mnt', 'ziel', 'config');

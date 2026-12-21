@@ -276,6 +276,24 @@ describe('ResticClient', { timeout: 60_000 }, () => {
     expect(seen.at(-1)).toEqual({ percent: 1, filesDone: out.files, bytesDone: out.totalBytes, totalBytes: out.totalBytes });
   });
 
+  it('with countAdded the progress says what really went to the target, and a second run of the same folder adds less', async () => {
+    manyFiles(docs, 300);
+    await client.init(repo);
+    const first: BackupProgress[] = [];
+    const out = await client.backup(repo, request([docs], { countAdded: true }), (p) => first.push(p));
+    const added = first.at(-1)!.addedBytes!;
+    expect(added).toBeGreaterThan(0);
+    // What the files read and what went to the target are two numbers: the progress keeps both.
+    expect(first.at(-1)).toMatchObject({ percent: 1, bytesDone: out.totalBytes, totalBytes: out.totalBytes });
+    const second: BackupProgress[] = [];
+    await client.backup(repo, request([docs], { countAdded: true }), (p) => second.push(p));
+    expect(second.at(-1)!.addedBytes!).toBeLessThan(added);
+    // Asked without it, the progress carries no such number.
+    const plain: BackupProgress[] = [];
+    await client.backup(repo, request([docs]), (p) => plain.push(p));
+    expect(plain.at(-1)).not.toHaveProperty('addedBytes');
+  });
+
   it('lists only the stored states that carry all given tags', async () => {
     writeFiles(docs, { 'a.txt': 'a' });
     await client.init(repo);

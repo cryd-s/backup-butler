@@ -65,6 +65,14 @@ afterEach(() => {
 });
 
 describe('BulkBar in an area', () => {
+  it('offers „Entfernen …“ for folders only: the bar of the containers has none', async () => {
+    renderArea(threeContainers());
+    await start();
+    await userEvent.click(screen.getByRole('checkbox', { name: 'MariaDB auswählen' }));
+    expect(screen.getByRole('button', { name: 'Ziele \u2026' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Entfernen \u2026' })).not.toBeInTheDocument();
+  });
+
   it('Mehrere auswählen stands above the list; a tick before each pickable entry and none at diese App or under Nicht mehr vorhanden (E9-14)', async () => {
     renderArea(threeContainers());
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();

@@ -1,4 +1,5 @@
 import { SPACE_FRESH_MS, WEEKLY_CATCH_UP_MS, WEEKLY_DAY, WEEKLY_HOUR } from '../limits.ts';
+import { readHidden } from '../store/hidden-entries.ts';
 import type { ItemStore } from '../store/items.ts';
 import type { NotifyStore } from '../store/notify.ts';
 import type { PairStore } from '../store/pairs.ts';
@@ -86,7 +87,12 @@ export async function sendWeeklyIfDue(deps: WeeklyDeps, now: Date): Promise<numb
     // Review A2, Minor 3: a damage found says so in the line, whatever round was complete before.
     return row?.result === 'damaged' ? { ...said, damaged: true } : said;
   });
-  const items = deps.items.list();
+  // „x von y eingeschaltet": a container or VM the owner hid (it is off) is not one of the y.
+  const hiddenContainers = new Set(readHidden(deps.settings, 'docker'));
+  const hiddenVms = new Set(readHidden(deps.settings, 'vms'));
+  const items = deps.items.list().filter((item) => !(
+    (item.kind === 'docker' && hiddenContainers.has(item.ref)) || (item.kind === 'vms' && hiddenVms.has(item.ref))
+  ) || item.enabled);
   const message = (deps.compose ?? realCompose).weekly({
     lang: languageOf(deps.settings), server: deps.serverName, now, slot, health: view.health, open: view.reasons.filter((reason) => reason.notify),
     runs: runs.length, counts, targets, enabled: items.filter((item) => item.enabled).length, items: items.length,

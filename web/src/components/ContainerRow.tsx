@@ -7,6 +7,8 @@ import { ApiFailure, patchContainer, startRun } from '../api.ts';
 import { formatAgo, formatBytes, formatDate, formatDuration } from '../format.ts';
 import { t } from '../strings.ts';
 import { ContainerPathsList } from './ContainerPathsList.tsx';
+import type { HintLine } from './Hint.tsx';
+import { ShowAgainButton } from './hiding.tsx';
 import { Item } from './Item.tsx';
 import type { ItemHints, ItemProps, ItemState } from './Item.tsx';
 import { itemState } from './itemState.ts';
@@ -211,16 +213,18 @@ function runWord(state: ContainerFacts['state']): string | null {
  * and what is odd about its setting. Under the warning what keeps the container, or its data, out of the backup: it is
  * gone, it is paused while it is to be backed up, or it is backed up without a single path. The rest explains.
  */
-function hintsOf(item: OverviewItem, container: ContainerFacts): ItemHints {
+function hintsOf(item: OverviewItem, container: ContainerFacts, confirmNoPaths: (ok: boolean) => void): ItemHints {
   const texts = t.docker.row;
-  const warn: string[] = [];
-  const info: string[] = [];
+  const warn: HintLine[] = [];
+  const info: HintLine[] = [];
   if (container.own) info.push(texts.ownText);
   if (container.state === 'gone') warn.push(texts.gone);
   if (container.state === 'paused') (item.enabled ? warn : info).push(texts.paused);
   if (item.enabled && container.state === 'stopped') info.push(texts.off);
   if (item.enabled && !container.own && container.state !== 'gone' && !container.paths.some((path) => path.ticked)) {
-    warn.push(texts.noPathTicked);
+    // The owner can say „that is fine“: the warning then becomes a quiet note, and he can take it back.
+    if (container.noPathsOk) info.push({ text: texts.noPathTickedOk, action: { label: texts.noPathWarnAgain, onClick: () => confirmNoPaths(false) } });
+    else warn.push({ text: texts.noPathTicked, action: { label: texts.noPathOk, onClick: () => confirmNoPaths(true) } });
   }
   return { warn, info };
 }
@@ -246,6 +250,8 @@ export function ContainerRow(props: {
   onAsk(patch: ContainerPatch, failure: ApiFailure): void;
   /** The tick to pick several in front of the name (Etappe 9); absent in an area without anything to pick. */
   pick?: ItemProps['pick'];
+  /** In the group „Ausgeblendet“: „Einblenden“ behind the name puts the container back in the list. */
+  onShow?: () => void;
 }) {
   const { item, container } = props;
   const client = useQueryClient();
@@ -292,6 +298,16 @@ export function ContainerRow(props: {
     }
   }
 
+  async function confirmNoPaths(ok: boolean): Promise<void> {
+    setSwitchError(null);
+    try {
+      changed(await patchContainer(item.name, { noPathsOk: ok }));
+    } catch (caught) {
+      setSwitchError(failureText(caught));
+      reloadIfOutdated(client, caught);
+    }
+  }
+
   function changed(answer: OverviewItem): void {
     showContainer(client, answer);
     reloadOverview(client);
@@ -305,11 +321,12 @@ export function ContainerRow(props: {
   const { state, last, extra } = entryLook(item, enabled, props.now, props.hasRhythm);
   const run = runWord(container.state);
   const tags =
-    run !== null || container.own || container.isNew ? (
+    run !== null || container.own || container.isNew || props.onShow !== undefined ? (
       <>
         {run !== null && <span className={container.state === 'running' ? 'dk-run' : 'dk-run dk-run-off'}>{run}</span>}
         {container.own && <span className="dk-tag">{t.docker.row.own}</span>}
         {container.isNew && <span className="dk-tag dk-tag-new">{t.docker.row.isNew}</span>}
+        {props.onShow !== undefined && <ShowAgainButton name={item.name} onClick={props.onShow} />}
       </>
     ) : undefined;
   // Under the head, also while the entry is closed: a start that failed, and what the server said to the switch.
@@ -421,7 +438,7 @@ export function ContainerRow(props: {
       id={item.id}
       name={item.name}
       tags={tags}
-      hints={hintsOf(item, container)}
+      hints={hintsOf(item, container, (ok) => void confirmNoPaths(ok))}
       toggle={
         container.own
           ? 'gap'
