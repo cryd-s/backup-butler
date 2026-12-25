@@ -61,12 +61,12 @@ export const logPart: Pick<Texts, 'log'> = {
     /** The text of each step the server writes; the entry's name comes before it (withName). */
     steps: {
       /** A message given up (Design 9.4); `reason`: the short form of notifyFailureShort. */
-      notifyNotDelivered: (channel: 'email' | 'ha' | 'telegram', reason: string, subject: string) =>
+      notifyNotDelivered: (channel, reason: string, subject: string) =>
         channel === 'email'
           ? `A notification by email couldn’t be delivered: ${reason}. Subject: ${subject}`
-          : channel === 'telegram'
-            ? `A notification over Telegram couldn’t be delivered: ${reason}. Subject: ${subject}`
-            : `A notification to Home Assistant couldn’t be delivered: ${reason}. Subject: ${subject}`,
+          : channel === 'ha'
+            ? `A notification to Home Assistant couldn’t be delivered: ${reason}. Subject: ${subject}`
+            : `A notification over ${{ telegram: 'Telegram', ntfy: 'ntfy', gotify: 'Gotify', discord: 'Discord' }[channel]} couldn’t be delivered: ${reason}. Subject: ${subject}`,
       backup_started: 'Backup started',
       backup_done: (newBytes: string, files: number, duration: string) =>
         `${newBytes} newly backed up, ${files === 1 ? '1 file' : `${files} files`}, ${duration}`,
@@ -217,6 +217,13 @@ export const logPart: Pick<Texts, 'log'> = {
         `Checking “${target}” didn’t finish. ${reason} The check will carry on next time.`,
       check_paused: (target: string, done: number, parts: number) =>
         `Checking “${target}” was interrupted so that another job can run first (${done} of ${parts} parts done). It will carry on next time.`,
+      // Etappe 21: the trial restore.
+      trial_restored: (target: string, files: number, entries: number, duration: string) =>
+        `Test restore of ${files === 1 ? 'one file' : `${files} files`} from “${target}” (${entries === 1 ? 'one item' : `${entries} items`}): everything came back as it should, ${duration}. The app has deleted them again.`,
+      trial_failed: (target: string, item: string) =>
+        `In a test restore, files of ${item} didn’t come back from “${target}” as they should, also on the second try.`,
+      trial_incomplete: (target: string, reason: string) =>
+        `The test restore from “${target}” didn’t finish. ${reason} The next fitting backup will try again.`,
       check_deferred: (target: string) => `Check postponed: a first upload to “${target}” is still running.`,
       check_states_missing: (target: string, found: number, expected: number) =>
         `Check skipped: only ${found} of ${expected} versions can be seen in “${target}”. Is a disk missing? A check would then see damage that isn’t real.`,

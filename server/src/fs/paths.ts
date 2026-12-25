@@ -190,6 +190,42 @@ export function isAppdataShare(sharesRoot: string, folder: string): boolean {
   return path.relative(path.resolve(sharesRoot), path.resolve(folder)).toLowerCase() === 'appdata';
 }
 
+// Etappe 21: the boot drive of Unraid (`/boot`), the one folder outside the shares that may be backed up. It is mounted
+// read only and as a whole: neither a folder in it nor a place to restore to. Off until main.ts names its folder (the demo
+// never does), so nothing outside the shares is allowed by accident.
+let stickDir: string | null = null;
+
+/** The name of its entry, the same in both languages. */
+export const STICK_NAME = 'Unraid-Stick';
+
+export function setStickDir(dir: string | null): void {
+  stickDir = dir === null ? null : path.resolve(dir);
+}
+
+export function stickDirNow(): string | null {
+  return stickDir;
+}
+
+/** True for exactly the folder of the stick, never for one in it. */
+export function isStick(folder: string): boolean {
+  return stickDir !== null && path.isAbsolute(folder) && path.resolve(folder) === stickDir;
+}
+
+/**
+ * The stick is really there. The folder alone says nothing: the mount of the templates below it makes an empty `/boot` in
+ * the container, and a backup of that would look like a stick that lost everything.
+ */
+async function stickMounted(dir: string): Promise<boolean> {
+  for (const sign of ['bzimage', path.join('config', 'ident.cfg')]) {
+    try {
+      if ((await fsp.lstat(path.join(dir, sign))).isFile()) return true;
+    } catch (err) {
+      if (!isMissing(err)) throw err;
+    }
+  }
+  return false;
+}
+
 /**
  * The one rule for a folder that may be backed up, for the routes, the
  * overview and the run. Allowed is an existing folder below `sharesRoot`:
@@ -201,12 +237,17 @@ export function isAppdataShare(sharesRoot: string, folder: string): boolean {
  *   (fs/share-link.ts), with no further link below it;
  * - neither carrying the marker nor below a marked folder (a target or the
  *   app's data folder).
+ * Etappe 21: and the stick of Unraid itself, when it is mounted (stickMounted).
  * Otherwise PathError: 'path_not_found' when it does not exist or is no
  * folder, else 'path_not_allowed'; a path outside the root is refused before
  * the disk is touched. Returns the cleaned text path. `realRoot` is the real
  * path of `sharesRoot` when the caller has it already.
  */
 export async function folderToBackUp(sharesRoot: string, input: string, realRoot?: Promise<string>): Promise<string> {
+  if (typeof input === 'string' && isStick(input)) {
+    if (!(await stickMounted(stickDir!))) throw new PathError('path_not_found');
+    return stickDir!;
+  }
   const folder = resolveInside(sharesRoot, input);
   const relative = path.relative(path.resolve(sharesRoot), folder);
   if (relative === '') throw new PathError('path_not_allowed');

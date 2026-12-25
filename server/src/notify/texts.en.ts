@@ -6,7 +6,7 @@
 
 import type { Health, RunResult, RunTrigger, StatusReason } from '../api-types.ts';
 import { formatEn } from './format.ts';
-import { NAMES_SHOWN, type NotifyChoice, type NotifyTexts, type PeriodDay, type RunLine, type WeekCounts } from './texts.ts';
+import { NAMES_SHOWN, type NotifyChoice, type NotifyTexts, type PeriodDay, type RunLine, type WeekCounts, OVER_NAMES } from './texts.ts';
 
 const { formatBytes, formatTimeOfDay, dayWord, sinceDay, dueDay } = formatEn;
 
@@ -78,6 +78,11 @@ const box = {
   sourceMissing: (item: string) =>
     `The app can’t find the folder ${item}. Is the disk there? Until it is, the folder isn’t backed up; its backups stay.`,
   unreadableItem: (item: string) => `Not all files of ${item} could be read during the last backup. The log says which.`,
+  /** Etappe 21. `now`, `usual`: finished sizes (formatBytes). */
+  grown: (item: string, target: string, now: string, usual: string) =>
+    `The last backup of ${item} to ${target} had ${now} of new data; before that it was ${usual} at most. If you added or changed a lot, that is fine. If not, check that your files there are still as they should be.`,
+  slow: (item: string, target: string, times: number) =>
+    `The last backup of ${item} to ${target} took about ${times} times as long as the longest one before it. If it stays like this, check whether a disk or the connection has become slow.`,
   pairWarning: (item: string, target: string) => `${item} was backed up to ${target}, but with warnings. The log says which.`,
   runWarning: (day: string, clock: string) =>
     `The backup ${day} at ${clock} had warnings that don’t concern a single item, for example while cleaning up. The log says which.`,
@@ -85,9 +90,12 @@ const box = {
     `Email notifications haven’t been arriving ${sinceDay(days)}. Under “Settings” › “Notifications” you can see what is wrong.`,
   notifyFailingHa: (days: number) =>
     `Notifications to Home Assistant haven’t been arriving ${sinceDay(days)}. Under “Settings” › “Notifications” you can see what is wrong.`,
-  notifyFailingTelegram: (days: number) =>
-    `Notifications over Telegram haven’t been arriving ${sinceDay(days)}. Under “Settings” › “Notifications” you can see what is wrong.`,
+  notifyFailingOver: (name: string, days: number) =>
+    `Notifications over ${name} haven’t been arriving ${sinceDay(days)}. Under “Settings” › “Notifications” you can see what is wrong.`,
   noTargetItem: (item: string) => `${item} is turned on but has no destination selected. Open ${item} and choose “${whereAndHowLong}”.`,
+  /** Etappe 21. */
+  trialFailed: (target: string) =>
+    `In a test restore, not all files came back from ${target} as they should. The log says which items are affected. Under “Settings” › “Destinations” you can try again with “Check now”.`,
   checkFailed: (target: string) =>
     `The monthly check found damaged parts in ${target}. Under “Settings” › “Destinations” you can see what to do now.`,
   targetTakenOver: (target: string, day: string, clock: string) =>
@@ -130,13 +138,15 @@ function reasonText(reason: StatusReason, now: Date): string {
     case 'source_missing': return box.sourceMissing(reason.item);
     case 'shrunk': return box.shrunk(reason.item);
     case 'unreadable': return box.unreadableItem(reason.item);
+    case 'grown': return box.grown(reason.item, reason.target, formatBytes(reason.newBytes), formatBytes(reason.usualBytes));
+    case 'slow': return box.slow(reason.item, reason.target, reason.times);
     case 'pair_warning': return box.pairWarning(reason.item, reason.target);
     case 'run_warning': return box.runWarning(dayWord(reason.at, now), formatTimeOfDay(reason.at));
     case 'container_paused': return box.containerPaused(reason.name);
     case 'vm_paused': return box.vmPaused(reason.name);
     case 'notify_failing':
       return reason.channel === 'email' ? box.notifyFailingEmail(reason.days)
-        : reason.channel === 'ha' ? box.notifyFailingHa(reason.days) : box.notifyFailingTelegram(reason.days);
+        : reason.channel === 'ha' ? box.notifyFailingHa(reason.days) : box.notifyFailingOver(OVER_NAMES[reason.channel], reason.days);
     case 'no_target': return box.noTargetItem(reason.item);
     case 'nothing_on': return box.nothingOn;
     case 'setup_no_target':
@@ -145,6 +155,7 @@ function reasonText(reason: StatusReason, now: Date): string {
     case 'setup_none_ticked':
       if (reason.areas.includes('vms')) return box.noTargetTickedVms;
       return reason.areas.includes('docker') ? box.noTargetTickedDocker : box.noTargetTicked;
+    case 'trial_failed': return box.trialFailed(reason.target);
     case 'check_failed': return box.checkFailed(reason.target);
     case 'target_taken_over': return box.targetTakenOver(reason.target, dayWord(reason.at, now), formatTimeOfDay(reason.at));
     case 'other_writer': return box.otherWriter(reason.target, dayWord(reason.at, now), formatTimeOfDay(reason.at));
@@ -165,6 +176,9 @@ function doneText(reason: StatusReason): string | null {
       return `${reason.item} is backed up to ${reason.target} again.`;
     case 'unreadable':
       return `Everything is OK again with ${reason.item}.`;
+    case 'grown':
+    case 'slow':
+      return `The backup of ${reason.item} to ${reason.target} was as usual again.`;
     case 'usb_missing': return `The USB drive “${reason.target}” is back.`;
     case 'target_unreachable': return `${reason.target} can be reached again.`;
     case 'target_refused': return `${reason.target} lets the app in again.`;
@@ -187,13 +201,14 @@ function doneText(reason: StatusReason): string | null {
     case 'notify_failing':
       return reason.channel === 'email' ? 'Email notifications are arriving again.'
         : reason.channel === 'ha' ? 'Notifications to Home Assistant are arriving again.'
-          : 'Notifications over Telegram are arriving again.';
+          : `Notifications over ${OVER_NAMES[reason.channel]} are arriving again.`;
     case 'run_warning':
     case 'no_target':
     case 'nothing_on':
     case 'setup_no_target':
     case 'setup_none_ticked':
       return null;
+    case 'trial_failed': return `The test restore from ${reason.target} works again.`;
     case 'check_failed': return `The check of ${reason.target} is OK again.`;
     case 'target_taken_over': return `This app backs up to ${reason.target} again.`;
     case 'other_writer': return null;
@@ -375,7 +390,7 @@ export const notifyTextsEn: NotifyTexts = {
   test: {
     intro: (kind) =>
       `You asked for this message under “Settings” › “Notifications” with “Send test”. It arrived: ${
-        kind === 'email' ? 'Email notifications work.' : kind === 'ha' ? 'Notifications to Home Assistant work.' : 'Notifications over Telegram work.'}`,
+        kind === 'email' ? 'Email notifications work.' : kind === 'ha' ? 'Notifications to Home Assistant work.' : `Notifications over ${OVER_NAMES[kind]} work.`}`,
     choices: (list): string => {
       const ticked = CHOICE_ORDER.filter((choice) => list.includes(choice)).map((choice) => CHOICE_WORDS[choice]);
       return ticked.length === 0 ? testNone : `You get messages: ${joinNames(ticked)}.`;

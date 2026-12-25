@@ -48,6 +48,11 @@ import type {
   SuggestionsResponse,
   TargetAccessInput,
   TargetAccessResponse,
+  PingTestResult,
+  PingView,
+  PushChannelView,
+  PushInput,
+  PushKind,
   TelegramChannelView,
   TelegramChatsResult,
   TelegramInput,
@@ -57,6 +62,7 @@ import type {
   VmPatch,
   VmSeenRequest,
   VmWholeRefusal,
+  StickView,
 } from '@api';
 import { currentLang } from './lang.ts';
 
@@ -502,6 +508,11 @@ export function makeFolder(parent: string, name: string): Promise<FolderEntry> {
   return request('POST', '/api/folders', { root: 'data', path: parent, name });
 }
 
+/** Etappe 21: whether the stick of Unraid can be added. */
+export function getStick(): Promise<StickView> {
+  return request('GET', '/api/stick');
+}
+
 /** `targetIds`: where the folder is backed up to (what the person ticked; empty only while there is no target). */
 export function addFolder(path: string, excluded: string[], targetIds: string[]): Promise<OverviewItem> {
   return request('POST', '/api/items/folders', { path, excluded, targetIds });
@@ -639,7 +650,7 @@ export function saveHaChannel(input: HaInput): Promise<HaChannelView> {
 /** Changes the switch or the four ticks of a channel; the others stay as they are. */
 export function setNotifyChoices(
   kind: NotifyChannelKind, patch: Partial<NotifyChoices>,
-): Promise<EmailChannelView | HaChannelView | TelegramChannelView> {
+): Promise<EmailChannelView | HaChannelView | TelegramChannelView | PushChannelView> {
   return request('PATCH', `/api/notify/${segment(kind)}`, patch);
 }
 
@@ -676,4 +687,36 @@ export function testTelegramChannel(input?: TelegramInput): Promise<NotifyTestRe
 /** „Chat finden": the chats that wrote to the bot, the one that wrote last first; without a token the stored one is used. */
 export function findTelegramChats(body: { token?: string }): Promise<TelegramChatsResult> {
   return request('POST', '/api/notify/telegram/chats', body);
+}
+
+/** ntfy, Gotify, Discord (Etappe 21): the secret goes in the body, never in an address; without one the stored one stays. */
+export function savePushChannel(kind: PushKind, input: PushInput): Promise<PushChannelView> {
+  return request('PUT', `/api/notify/${segment(kind)}`, input);
+}
+
+export function testPushChannel(kind: PushKind, input?: PushInput): Promise<NotifyTestResult> {
+  return request('POST', `/api/notify/${segment(kind)}/test`, input);
+}
+
+// The sign of life (Etappe 21). The address goes out only in a body and never comes back.
+
+export function getPing(): Promise<PingView> {
+  return request('GET', '/api/ping');
+}
+
+export function savePing(address: string): Promise<PingView> {
+  return request('PUT', '/api/ping', { address });
+}
+
+export function setPingEnabled(enabled: boolean): Promise<PingView> {
+  return request('PATCH', '/api/ping', { enabled });
+}
+
+export async function removePing(): Promise<void> {
+  await request('DELETE', '/api/ping');
+}
+
+/** Without an address: the stored one, and then no body at all. */
+export function testPing(address?: string): Promise<PingTestResult> {
+  return request('POST', '/api/ping/test', address === undefined ? undefined : { address });
 }

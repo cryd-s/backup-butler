@@ -53,6 +53,9 @@ describe('NotifyStore', () => {
       email: { enabled: true, onErrors: true, onWarnings: true, afterRuns: false, weekly: true },
       ha: { enabled: true, onErrors: true, onWarnings: true, afterRuns: false, weekly: false },
       telegram: { enabled: true, onErrors: true, onWarnings: true, afterRuns: false, weekly: false },
+      ntfy: { enabled: true, onErrors: true, onWarnings: true, afterRuns: false, weekly: false },
+      gotify: { enabled: true, onErrors: true, onWarnings: true, afterRuns: false, weekly: false },
+      discord: { enabled: true, onErrors: true, onWarnings: true, afterRuns: false, weekly: false },
     });
     expect(store.saveChannel('ha', HA, 'AB:CD').choices).toEqual(DEFAULT_CHOICES.ha);
 

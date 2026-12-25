@@ -16,6 +16,7 @@ import { Link } from 'react-router';
 import {
   ApiFailure,
   addFolder,
+  getStick,
   browse,
   closeConnectHint,
   getOverview,
@@ -872,6 +873,8 @@ export function AddFolderDialog(props: {
         : (chosenTargets ?? (targets.length === 1 ? [targets[0]!.id] : props.defaultTargetIds)).filter((id) =>
             targets.some((target) => target.id === id),
           );
+  // Etappe 21: the stick of Unraid, which the picker of the shares cannot show. Without an answer nothing is said of it.
+  const stick = useQuery({ queryKey: ['stick'], queryFn: getStick, refetchOnWindowFocus: false, retry: false }).data;
   /** Targets exist and none is ticked: nothing to back up to. */
   const noneTicked = fixed === undefined && targets !== undefined && targets.length > 0 && ticked.length === 0;
   /** What a tick needs to know is known: the targets given, or the list of them. */
@@ -886,6 +889,7 @@ export function AddFolderDialog(props: {
   const [error, setError] = useState<string | null>(null);
   const countId = useId();
   const reasonId = useId();
+  const stickId = useId();
 
   function sent(path: string): void {
     setSending((before) => {
@@ -980,6 +984,30 @@ export function AddFolderDialog(props: {
           </p>
         )}
       </div>
+      {stick !== undefined && (stick.state === 'ready' || stick.state === 'missing') && (
+        <section className="ov-step-part" aria-labelledby={stickId}>
+          <h3 className="ov-step" id={stickId}>
+            {texts.stick.title}
+          </h3>
+          <p className="ov-dialog-text">{stick.state === 'ready' ? texts.stick.text : texts.stick.missing}</p>
+          {stick.state === 'ready' && (
+            <>
+              <p className="ov-dialog-text ov-muted">{texts.stick.secret}</p>
+              {!added.some((folder) => folder.path === stick.path) && (
+                <button
+                  type="button"
+                  className="sb-btn sb-btn-quiet"
+                  aria-disabled={!ready || noneTicked || sending.has(stick.path) ? true : undefined}
+                  aria-describedby={noneTicked ? reasonId : undefined}
+                  onClick={() => void add(stick)}
+                >
+                  {texts.stick.add}
+                </button>
+              )}
+            </>
+          )}
+        </section>
+      )}
       <section className="ov-step-part ov-chosen-part" aria-labelledby={added.length > 0 ? countId : undefined}>
         {/* The count is read out when it changes. */}
         <div aria-live="polite">

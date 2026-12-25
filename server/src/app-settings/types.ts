@@ -20,7 +20,7 @@ export interface AppSettingsDocument {
   secrets: {
     targets: Record<string, Partial<Record<TargetSecretFile, string>>>;  // je Ziel-ID die Dateien aus secrets/targets/<id>
     googleClient: { clientId: string; clientSecret: string } | null;     // secrets/google-client.json
-    notify: { emailPassword?: string; haToken?: string; telegramToken?: string };  // /config/secrets/notify/ (Etappe 6, Technik 13); telegramToken since schema 15
+    notify: { emailPassword?: string; haToken?: string; telegramToken?: string; ntfyToken?: string; gotifyToken?: string; discordWebhook?: string };  // the last three since schema 16; /config/secrets/notify/ (Etappe 6, Technik 13); telegramToken since schema 15
   };
 }
 

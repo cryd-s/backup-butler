@@ -20,6 +20,8 @@ import type { SettingsStore } from '../store/settings.ts';
 import { sizeStillFits } from '../store/size-outdated.ts';
 import type { TargetKindRow, TargetKindStore } from '../store/target-kinds.ts';
 import type { Target, TargetCheckRow, TargetStore } from '../store/targets.ts';
+import { type TrialResult, trialOf } from '../store/trials.ts';
+import { type Odd, oddOfPair } from '../store/usual.ts';
 import { compareRunOrder } from '../targets/kinds.ts';
 import type { VmCatalog, VmLook } from '../vm/catalog.ts';
 import { calendarDaysSince } from './reasons.ts';
@@ -223,6 +225,8 @@ export interface ItemFacts extends ItemParts {
   missedDays: Map<string, number>;
   /** Days of the calendar since the first due time after the tick (0: today), per target of a pair never (Design 5.1). */
   neverDays: Map<string, number>;
+  /** Etappe 21: what stood out about the last backup, per target of a pair; no entry when nothing did. */
+  odd?: Map<string, Odd>;
 }
 
 /** The youngest of the times; null when there is none. */
@@ -278,7 +282,10 @@ export function itemParts(
   const stalledDays = new Map<string, number>();
   const missedDays = new Map<string, number>();
   const neverDays = new Map<string, number>();
+  const oddOnes = new Map<string, Odd>();
   for (const pair of pairs) {
+    const odd = oddOfPair(deps.settings, item.id, pair.targetId);
+    if (odd !== null) oddOnes.set(pair.targetId, odd);
     const target = pair.state === 'usb_missing' || pair.state === 'never' ? deps.targets.get(pair.targetId) : null;
     const missedAt = pair.state === 'usb_missing' ? (target?.missedAt ?? null) : null;
     // Days of the calendar, not periods of 24 hours: missed by the run at 22:00, it reads "since yesterday" the next morning.
@@ -293,7 +300,7 @@ export function itemParts(
     }
   }
   return {
-    source, pairs, formerTargets, stalledDays, missedDays, neverDays,
+    source, pairs, formerTargets, stalledDays, missedDays, neverDays, odd: oddOnes,
     sizeOutdated: item.kind === 'folders' && !sizeStillFits(deps.settings, item.id),
     lastDurationSeconds: lastSuccess === null ? null : (lastRow?.lastDurationSeconds ?? null),
     // Something of this folder was stored: in any target (also one it no longer ticks), or its size is known.
@@ -347,6 +354,8 @@ export interface StatusFacts {
    * (check_failed, check_overdue); null: not given. Take-over, other writer and the two counters stand on the Target.
    */
   checks: ReadonlyMap<string, TargetCheckRow> | null;
+  /** Etappe 21: the last trial restore of each target that had one. */
+  trials?: ReadonlyMap<string, TrialResult>;
 }
 
 /** All the facts and what the overview builds its rows from besides. */
@@ -462,6 +471,10 @@ export async function collectFacts(deps: StatusDeps, now: Date): Promise<Collect
       checks = null;
     }
   }
+  const trials = new Map(targets.flatMap((target): [string, TrialResult][] => {
+    const trial = trialOf(deps.settings, target.id);
+    return trial === null ? [] : [[target.id, trial]];
+  }));
   const copyTargets = deps.copy?.targets;
   /** The targets of the entry that a copy backs up: all but its source, for a container or a VM (CP26). */
   const copiesOf = (item: Item, ticked: OverviewPair[]): ReadonlySet<string> => {
@@ -504,7 +517,7 @@ export async function collectFacts(deps: StatusDeps, now: Date): Promise<Collect
   }
 
   return {
-    entries, targets, dockerAccess: look?.access ?? null, vmAccess: vmLook?.access ?? null, newestBackup, channels, seen, checks,
+    entries, targets, dockerAccess: look?.access ?? null, vmAccess: vmLook?.access ?? null, newestBackup, channels, seen, checks, trials,
     overall, running, folders, docker, vms,
     defaults: { folders: deps.areas.defaultTargets('folders'), docker: deps.areas.preselected('docker'), vms: deps.areas.preselected('vms') },
   };

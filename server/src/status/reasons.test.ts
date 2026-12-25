@@ -3,6 +3,7 @@ import type { ContainerFacts, OverviewPair, ReasonLevel, RunStep, StatusReason, 
 import { APP_SETTINGS_FAILING_AFTER, CHECK_OVERDUE_MS, PRUNE_FAILING_AFTER } from '../limits.ts';
 import type { Item } from '../store/items.ts';
 import type { Target, TargetCheckRow } from '../store/targets.ts';
+import type { Odd } from '../store/usual.ts';
 import type { EntryFacts, StatusFacts } from './facts.ts';
 import { healthOf, idleNoteOf, pendingOf, reasonsOf, statusOf } from './reasons.ts';
 import { REASONS } from './view.ts';
@@ -31,29 +32,32 @@ const DESIGN: Record<StatusReason['code'], [number, ReasonLevel, boolean]> = {
   docker_unreachable: [9, 'error', true],
   libvirt_unreachable: [10, 'error', true],
   check_failed: [11, 'error', true],
-  other_writer: [12, 'warning', true],
-  usb_missing: [13, 'warning', true],
-  never_backed_up: [14, 'warning', true],
-  overdue: [15, 'warning', true],
-  upload_stalled: [16, 'warning', true],
-  almost_full: [17, 'warning', true],
-  container_gone: [18, 'warning', true],
-  vm_gone: [19, 'warning', true],
-  source_missing: [20, 'warning', true],
-  shrunk: [21, 'warning', true],
-  unreadable: [22, 'warning', true],
-  pair_warning: [23, 'warning', true],
-  run_warning: [24, 'warning', true],
-  prune_failing: [25, 'warning', true],
-  app_settings_failing: [26, 'warning', true],
-  container_paused: [27, 'warning', true],
-  vm_paused: [28, 'warning', true],
-  notify_failing: [29, 'warning', true],
-  check_overdue: [30, 'warning', true],
-  no_target: [31, 'warning', false],
-  nothing_on: [32, 'warning', false],
-  setup_no_target: [33, 'note', false],
-  setup_none_ticked: [34, 'note', false],
+  trial_failed: [12, 'error', true],
+  other_writer: [13, 'warning', true],
+  usb_missing: [14, 'warning', true],
+  never_backed_up: [15, 'warning', true],
+  overdue: [16, 'warning', true],
+  upload_stalled: [17, 'warning', true],
+  almost_full: [18, 'warning', true],
+  container_gone: [19, 'warning', true],
+  vm_gone: [20, 'warning', true],
+  source_missing: [21, 'warning', true],
+  shrunk: [22, 'warning', true],
+  unreadable: [23, 'warning', true],
+  grown: [24, 'warning', true],
+  slow: [25, 'warning', true],
+  pair_warning: [26, 'warning', true],
+  run_warning: [27, 'warning', true],
+  prune_failing: [28, 'warning', true],
+  app_settings_failing: [29, 'warning', true],
+  container_paused: [30, 'warning', true],
+  vm_paused: [31, 'warning', true],
+  notify_failing: [32, 'warning', true],
+  check_overdue: [33, 'warning', true],
+  no_target: [34, 'warning', false],
+  nothing_on: [35, 'warning', false],
+  setup_no_target: [36, 'note', false],
+  setup_none_ticked: [37, 'note', false],
 };
 
 function target(id: string, over: Partial<Target> = {}): Target {
@@ -91,6 +95,7 @@ interface EntrySpec {
   id?: string; name?: string; kind?: Item['kind']; enabled?: boolean; pairs?: OverviewPair[]; stored?: boolean;
   holdBytes?: number | null; missing?: boolean; container?: Partial<ContainerFacts>; vm?: Partial<VmFacts>; copies?: string[];
   stalledDays?: Record<string, number>; missedDays?: Record<string, number>; neverDays?: Record<string, number>;
+  odd?: Record<string, Odd>;
 }
 
 let counter = 0;
@@ -109,7 +114,7 @@ function entry(spec: EntrySpec = {}): EntryFacts {
       source: { lastSizeBytes: spec.stored === false ? null : 100, holdBytes: spec.holdBytes ?? null }, pairs, formerTargets: [],
       lastDurationSeconds: null, stored: spec.stored ?? true, lastSuccessAt: null,
       stalledDays: new Map(Object.entries(spec.stalledDays ?? {})), missedDays: new Map(Object.entries(spec.missedDays ?? {})),
-      neverDays: new Map(Object.entries(spec.neverDays ?? {})),
+      neverDays: new Map(Object.entries(spec.neverDays ?? {})), odd: new Map(Object.entries(spec.odd ?? {})),
     },
     enabled: spec.enabled ?? true,
     folder: kind === 'folders' ? (spec.missing === true ? { kind: 'missing' } : { kind: 'present', subfolders: [] }) : null,
@@ -240,6 +245,18 @@ const ROWS: Row[] = [
     () => facts({ entries: [entry({ id: 'i1', name: 'Dokumente', pairs: [pair(DISK, 'unreadable')] })] }),
     () => facts({ entries: [entry({ id: 'i1', name: 'Dokumente', pairs: [pair(DISK, 'ok')] })] }),
     { itemId: 'i1', item: 'Dokumente', key: 'unreadable|i1|-|-' }],
+  ['trial_failed',
+    () => facts({ targets: [DISK], entries: [fine()], trials: new Map([[DISK.id, { at: daysAgo(2), ok: false, files: 4, entries: 2 }]]) }),
+    () => facts({ targets: [DISK], entries: [fine()], trials: new Map([[DISK.id, { at: daysAgo(0), ok: true, files: 8, entries: 2 }]]) }),
+    { targetId: 'Platte', target: 'Platte', days: 2, key: 'trial_failed|-|Platte|-' }],
+  ['grown',
+    () => facts({ entries: [entry({ id: 'i1', name: 'Fotos', pairs: [pair(DISK, 'ok')], odd: { Platte: { kind: 'grown', newBytes: 900, usualBytes: 10 } } })] }),
+    () => facts({ entries: [entry({ id: 'i1', name: 'Fotos', pairs: [pair(DISK, 'ok')] })] }),
+    { itemId: 'i1', item: 'Fotos', targetId: 'Platte', target: 'Platte', newBytes: 900, usualBytes: 10, key: 'grown|i1|Platte|-' }],
+  ['slow',
+    () => facts({ entries: [entry({ id: 'i1', name: 'Fotos', pairs: [pair(DISK, 'ok')], odd: { Platte: { kind: 'slow', times: 4 } } })] }),
+    () => facts({ entries: [entry({ id: 'i1', name: 'Fotos', pairs: [pair(DISK, 'ok')] })] }),
+    { itemId: 'i1', item: 'Fotos', targetId: 'Platte', target: 'Platte', times: 4, key: 'slow|i1|Platte|-' }],
   ['pair_warning',
     () => facts({ entries: [entry({ id: 'i1', name: 'Windows 11', vm: {}, pairs: [pair(DISK, 'warning')] })] }),
     () => facts({ entries: [entry({ id: 'i1', name: 'Windows 11', vm: {}, pairs: [pair(DISK, 'ok')] })] }),

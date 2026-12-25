@@ -94,7 +94,9 @@ describe('RestoreService', { timeout: 60_000 }, () => {
 
   /** restic without the client: for states with a time or with two paths, and to delete a state behind the app's back. */
   function resticRaw(args: string[]): string {
-    const result = runResticForTest(binary, args, { PATH: process.env.PATH ?? '', RESTIC_PASSWORD_FILE: passwordFile, RESTIC_CACHE_DIR: cacheDir });
+    // TZ as the client passes it (client.ts, env()): restic reads a --time in that zone, and the tests compare local hours.
+    // Without it, a container without /etc/localtime makes restic fall back to UTC while Node keeps TZ.
+    const result = runResticForTest(binary, args, { PATH: process.env.PATH ?? '', RESTIC_PASSWORD_FILE: passwordFile, RESTIC_CACHE_DIR: cacheDir, ...(process.env.TZ !== undefined ? { TZ: process.env.TZ } : {}) });
     if (result.status !== 0) throw new Error(`restic ${args[0]} ended with ${result.status}: ${result.stderr}`);
     return result.stdout;
   }

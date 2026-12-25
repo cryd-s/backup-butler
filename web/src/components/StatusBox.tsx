@@ -195,6 +195,10 @@ export function reasonText(reason: StatusReason, now: Date = new Date()): string
       return texts.shrunk(reason.item);
     case 'unreadable':
       return texts.unreadableItem(reason.item);
+    case 'grown':
+      return texts.grown(reason.item, reason.target, formatBytes(reason.newBytes), formatBytes(reason.usualBytes));
+    case 'slow':
+      return texts.slow(reason.item, reason.target, reason.times);
     case 'pair_warning':
       return texts.pairWarning(reason.item, reason.target);
     case 'run_warning':
@@ -204,8 +208,9 @@ export function reasonText(reason: StatusReason, now: Date = new Date()): string
     case 'vm_paused':
       return texts.vmPaused(reason.name);
     case 'notify_failing':
-      if (reason.channel === 'telegram') return texts.notifyFailingTelegram(reason.days);
-      return reason.channel === 'email' ? texts.notifyFailingEmail(reason.days) : texts.notifyFailingHa(reason.days);
+      if (reason.channel === 'email') return texts.notifyFailingEmail(reason.days);
+      if (reason.channel === 'ha') return texts.notifyFailingHa(reason.days);
+      return texts.notifyFailingOver(t.settings.notify[reason.channel].title, reason.days);
     case 'no_target':
       return texts.noTargetItem(reason.item);
     case 'nothing_on':
@@ -217,6 +222,8 @@ export function reasonText(reason: StatusReason, now: Date = new Date()): string
       if (reason.areas.includes('vms')) return texts.noTargetTickedVms;
       return reason.areas.includes('docker') ? texts.noTargetTickedDocker : texts.noTargetTicked;
     // Notfall und Pflege (Etappe 7, Design 4.9).
+    case 'trial_failed':
+      return texts.trialFailed(reason.target);
     case 'check_failed':
       return texts.checkFailed(reason.target);
     case 'target_taken_over':
@@ -429,10 +436,10 @@ export function RunStrip(props: { live: LiveRun | null; status: Overview['status
     );
   } else if (live.checkTarget !== undefined) {
     // A check of a target: which part of how many, and since when; no share (Design 4.7). It can be stopped.
-    const { name, part, parts, startedAt } = live.checkTarget;
+    const { name, part, parts, startedAt, trial } = live.checkTarget;
     details = (
       <p className="ov-run">
-        <span>{t.overview.checking(name, part, parts, sinceText(startedAt, sinceNow))}</span>
+        <span>{trial === true ? t.overview.trying(name, sinceText(startedAt, sinceNow)) : t.overview.checking(name, part, parts, sinceText(startedAt, sinceNow))}</span>
       </p>
     );
   } else {

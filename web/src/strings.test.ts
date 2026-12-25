@@ -1520,6 +1520,8 @@ describe('the sentences of the state and of the notifications (Etappe 6)', () =>
     telegram_address_unknown: true, telegram_unreachable: true, telegram_timeout: true, telegram_tls_failed: true,
     telegram_token_refused: true, telegram_chat_not_found: true, telegram_blocked: true, telegram_busy: true, telegram_in_use: true,
     telegram_no_chats: true, telegram_error: true,
+  push_address_unknown: true, push_unreachable: true, push_timeout: true, push_tls_failed: true, push_token_refused: true, push_not_found: true,
+  push_busy: true, push_error: true,
   };
   const codes = Object.keys(FAILURE_CODES) as NotifyFailureCode[];
   const FACTS = {
@@ -1530,6 +1532,7 @@ describe('the sentences of the state and of the notifications (Etappe 6)', () =>
     'notify_host_missing', 'notify_port_invalid', 'notify_address_invalid', 'notify_password_in_clear', 'notify_password_missing',
     'notify_ha_address_invalid', 'notify_service_missing', 'notify_line_break', 'notify_demo_local_only', 'notify_test_running',
     'notify_telegram_token_invalid', 'notify_telegram_chat_invalid', 'notify_demo_no_telegram',
+    'notify_push_address_invalid', 'notify_push_topic_invalid', 'notify_push_token_invalid', 'notify_push_webhook_invalid', 'ping_address_invalid',
   ] as const satisfies readonly ApiErrorCode[];
   const failureAnswers = Object.entries(t.settings.notify.answers.failures).map(([, answer]) => answer(FACTS));
   /** Every new sentence of this stage, with the answers worked out from real facts. */
@@ -1540,7 +1543,7 @@ describe('the sentences of the state and of the notifications (Etappe 6)', () =>
       t.overview.reasons.targetHostKey, t.overview.reasons.neverBackedUp, t.overview.reasons.almostFull,
       t.overview.reasons.sourceMissing, t.overview.reasons.unreadableItem, t.overview.reasons.pairWarning,
       t.overview.reasons.runWarning, t.overview.reasons.notifyFailingEmail, t.overview.reasons.notifyFailingHa,
-      t.overview.reasons.notifyFailingTelegram, t.settings.bands.channel,
+      t.overview.reasons.notifyFailingOver, t.settings.bands.channel,
       t.overview.reasons.noTargetItem, t.overview.reasons.more, t.overview.reasons.less, t.overview.neverRow, t.overview.warningRow,
       t.log.kinds.notify, t.notifyFailureShort, t.settings.notify,
       ...NOTIFY_ERROR_CODES.map((code) => t.errors.codes[code]),
@@ -1584,7 +1587,7 @@ describe('the sentences of the state and of the notifications (Etappe 6)', () =>
   });
 
   it('every NotifyFailureCode has a short form and an answer', () => {
-    expect(codes).toHaveLength(43);
+    expect(codes).toHaveLength(51);
     const answers: Record<string, (f: typeof FACTS) => string> = t.settings.notify.answers.failures;
     for (const code of codes) {
       expect(t.notifyFailureShort[code], code).toMatch(/^\S.*[^.]$/u);

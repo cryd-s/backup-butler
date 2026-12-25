@@ -2,7 +2,7 @@
 // shape (`Texts`); strings.ts picks one of the two when the page loads. German is the source: a new sentence is written
 // here first.
 import type {
-  ApiErrorCode, AreaKind, BulkSkipReason, CopyDirectReason, CopyFailReason, EmailProvider, FailureReason, NotifyFailureCode, PathStatus, RunKind, RunResult,
+  ApiErrorCode, AreaKind, BulkSkipReason, CopyDirectReason, CopyFailReason, EmailProvider, FailureReason, NotifyChannelKind, NotifyFailureCode, PathStatus, RunKind, RunResult,
   SuggestionView, VmDiskStatus,
 } from '@api';
 
@@ -241,6 +241,11 @@ const errorCodeTexts: Record<ApiErrorCode, string> = {
     'Das sieht nicht wie der Zugangsschlüssel eines Bots aus: Ziffern, ein Doppelpunkt, dann Buchstaben und Ziffern. Kopier ihn bei @BotFather noch einmal ganz.',
   notify_telegram_chat_invalid: 'Das ist keine Chat-ID. Sie ist eine Zahl, bei Gruppen mit einem Minus davor. Am einfachsten wählst du „Chat finden“.',
   notify_demo_no_telegram: 'In der Vorführung schickt die App nichts an Telegram.',
+  notify_push_address_invalid: 'Das ist keine passende Adresse. Sie beginnt mit http:// oder https://, ohne Benutzer und Passwort darin.',
+  notify_push_topic_invalid: 'Das Thema darf nur Buchstaben ohne Umlaute, Ziffern, - und _ enthalten, höchstens 64 Zeichen.',
+  notify_push_token_invalid: 'Trag den Zugangsschlüssel ein. Hast du die Adresse geändert, brauchst du ihn noch einmal.',
+  notify_push_webhook_invalid: 'Das ist keine Webhook-Adresse von Discord. Sie beginnt mit https://discord.com/api/webhooks/.',
+  ping_address_invalid: 'Das ist keine passende Adresse. Kopier sie beim Wachdienst ganz, mit https:// am Anfang und ohne /fail am Ende.',
   // Notfall und Pflege (Etappe 7): Verbinden (Design 3.6, Tabelle „Fehler"), Prüfen (Design 8), the rest P11.
   connect_wrong_secret:
     'Mit diesem Passwort oder Schlüssel lässt sich das Backup nicht öffnen. Prüf, ob du dich vertippt hast. Beim Notfallschlüssel zählen nur Buchstaben und Ziffern.',
@@ -1171,6 +1176,11 @@ export const de = {
         `Den Ordner ${item} findet die App nicht. Ist die Platte da? Solange wird er nicht gesichert; seine Backups bleiben.`,
       unreadableItem: (item: string) =>
         `Bei ${item} ließen sich beim letzten Backup nicht alle Dateien lesen. Im Protokoll steht, welche.`,
+      /** Etappe 21. `now`, `usual`: finished sizes (formatBytes). */
+      grown: (item: string, target: string, now: string, usual: string) =>
+        `Das letzte Backup von ${item} zu ${target} hatte ${now} neue Daten, davor waren es höchstens ${usual}. Hast du viel hinzugefügt oder geändert, ist das in Ordnung. Wenn nicht, sieh nach, ob deine Dateien dort noch so sind, wie sie sein sollen.`,
+      slow: (item: string, target: string, times: number) =>
+        `Das letzte Backup von ${item} zu ${target} dauerte etwa ${times}-mal so lange wie das längste davor. Bleibt das so, sieh nach, ob eine Platte oder die Verbindung langsam geworden ist.`,
       pairWarning: (item: string, target: string) =>
         `${item} wurde zu ${target} gesichert, aber mit Warnungen. Im Protokoll steht, welche.`,
       /** `day`: „heute", „gestern" or „am 3.12." (formatDayWord); `clock`: „03:12" (formatTimeOfDay). */
@@ -1180,11 +1190,14 @@ export const de = {
         `Benachrichtigungen per E-Mail kommen ${sinceDayDe(days)} nicht an. Unter „Einstellungen“ › „Benachrichtigungen“ steht, woran es liegt.`,
       notifyFailingHa: (days: number) =>
         `Benachrichtigungen an Home Assistant kommen ${sinceDayDe(days)} nicht an. Unter „Einstellungen“ › „Benachrichtigungen“ steht, woran es liegt.`,
-      notifyFailingTelegram: (days: number) =>
-        `Benachrichtigungen über Telegram kommen ${sinceDayDe(days)} nicht an. Unter „Einstellungen“ › „Benachrichtigungen“ steht, woran es liegt.`,
+      notifyFailingOver: (name: string, days: number) =>
+        `Benachrichtigungen über ${name} kommen ${sinceDayDe(days)} nicht an. Unter „Einstellungen“ › „Benachrichtigungen“ steht, woran es liegt.`,
       noTargetItem: (item: string) =>
         `${item} ist eingeschaltet, hat aber kein Ziel angehakt. Öffne ${item} und wähle „${whereAndHowLongText}“.`,
       // Notfall und Pflege (Etappe 7, Design 4.9). `day` as at runWarning (formatDayWord), `clock` formatTimeOfDay.
+      /** Etappe 21. */
+      trialFailed: (target: string) =>
+        `Beim Zurückspielen zur Probe kamen aus ${target} nicht alle Dateien richtig zurück. Im Protokoll steht, welche Einträge es betrifft. Unter „Einstellungen“ › „Ziele“ kannst du es mit „Jetzt prüfen“ noch einmal versuchen.`,
       checkFailed: (target: string) =>
         `Die monatliche Prüfung hat in ${target} beschädigte Teile gefunden. Unter „Einstellungen“ › „Ziele“ steht, was du jetzt tun kannst.`,
       targetTakenOver: (target: string, day: string, clock: string) =>
@@ -1237,6 +1250,8 @@ export const de = {
     /** Etappe 7, Design 4.7 (t.status.checking, N4): while a part of a target is checked; no percentage. */
     checking: (target: string, part: number, parts: number, duration: string) => `Prüfe ${target}: Teil ${part} von ${parts}, seit ${duration}`,
     /** The headline of the box while a part of a target is checked: a check is no backup (like `cleaningUp.title`). */
+    /** Etappe 21: while files are restored on trial. */
+    trying: (target: string, duration: string) => `Spiele Dateien aus ${target} zur Probe zurück, seit ${duration}`,
     checkingTitle: 'Ziel wird geprüft',
     /** While a run cleans up a target: in place of the entry it backs up. */
     cleaningUp: {
@@ -1374,6 +1389,16 @@ export const de = {
       appdataNote: 'wird nie als Ganzes gesichert',
       appdataWhy:
         'Das ganze appdata-Verzeichnis sichert die App nie. Wähle die Ordner darin, die du sichern willst; die Daten eines Containers sichert die App unter \u201eDocker\u201c mit dem Container.',
+      /** Etappe 21: the boot drive of Unraid, below the picker. */
+      stick: {
+        title: 'Unraid-Stick',
+        text: 'Auf dem Stick liegen die Einstellungen von Unraid, die Lizenz, die Benutzer und die Vorlagen deiner Container. Geht er kaputt, richtest du mit diesem Backup einen neuen ein.',
+        secret:
+          'Darunter sind auch verschlüsselte Passwörter und Zugangsschlüssel. Im Ziel liegt alles verschlüsselt; wer aber dein Backup-Passwort oder den Zugang zu dieser App hat, kommt daran. Zurückholen kannst du den Stick nur in einen anderen Ordner, nie direkt auf ihn.',
+        add: 'Stick sichern',
+        missing:
+          'Die App sieht den Stick nicht: In ihrem Container fehlt die Einbindung „Unraid-Stick“. Füge sie in Unraid unter „Docker“ beim Container der App als Pfad hinzu: Container-Pfad /boot, Host-Pfad /boot, Zugriff „Nur lesen“.',
+      },
       /** A tick was refused: the folder's name before the reason. */
       failedFor: (name: string, reason: string) => `„${name}“: ${reason}`,
       /** Above the ticks of the targets. */
@@ -2256,12 +2281,12 @@ export const de = {
     /** The text of each step the server writes; the entry's name comes before it (withName). */
     steps: {
       /** A message given up (Design 9.4); `reason`: the short form of notifyFailureShort. */
-      notifyNotDelivered: (channel: 'email' | 'ha' | 'telegram', reason: string, subject: string) =>
+      notifyNotDelivered: (channel: NotifyChannelKind, reason: string, subject: string) =>
         channel === 'email'
           ? `Eine Benachrichtigung per E-Mail ließ sich nicht zustellen: ${reason}. Betreff: ${subject}`
-          : channel === 'telegram'
-            ? `Eine Benachrichtigung über Telegram ließ sich nicht zustellen: ${reason}. Betreff: ${subject}`
-            : `Eine Benachrichtigung an Home Assistant ließ sich nicht zustellen: ${reason}. Betreff: ${subject}`,
+          : channel === 'ha'
+            ? `Eine Benachrichtigung an Home Assistant ließ sich nicht zustellen: ${reason}. Betreff: ${subject}`
+            : `Eine Benachrichtigung über ${{ telegram: 'Telegram', ntfy: 'ntfy', gotify: 'Gotify', discord: 'Discord' }[channel]} ließ sich nicht zustellen: ${reason}. Betreff: ${subject}`,
       backup_started: 'Backup begonnen',
       backup_done: (newBytes: string, files: number, duration: string) =>
         `${newBytes} neu gesichert, ${files === 1 ? '1 Datei' : `${files} Dateien`}, ${duration}`,
@@ -2413,6 +2438,13 @@ export const de = {
         `Prüfen von „${target}“ nicht fertig geworden. ${reason} Die Prüfung geht beim nächsten Mal weiter.`,
       check_paused: (target: string, done: number, parts: number) =>
         `Prüfen von „${target}“ unterbrochen, damit ein anderer Auftrag zuerst läuft (${done} von ${parts} Teilen fertig). Es geht beim nächsten Mal weiter.`,
+      // Etappe 21: the trial restore.
+      trial_restored: (target: string, files: number, entries: number, duration: string) =>
+        `Zur Probe ${files === 1 ? 'eine Datei' : `${files} Dateien`} aus „${target}“ zurückgespielt (${entries === 1 ? 'ein Eintrag' : `${entries} Einträge`}): alles richtig zurückgekommen, ${duration}. Die App hat sie danach wieder gelöscht.`,
+      trial_failed: (target: string, item: string) =>
+        `Beim Zurückspielen zur Probe kamen Dateien von ${item} aus „${target}“ nicht richtig zurück, auch beim zweiten Versuch.`,
+      trial_incomplete: (target: string, reason: string) =>
+        `Zurückspielen zur Probe aus „${target}“ nicht fertig geworden. ${reason} Das nächste passende Backup versucht es wieder.`,
       check_deferred: (target: string) => `Prüfen verschoben: In „${target}“ läuft noch ein erstes Hochladen.`,
       check_states_missing: (target: string, found: number, expected: number) =>
         `Prüfen ausgelassen: In „${target}“ sind nur ${found} von ${expected} Ständen zu sehen. Fehlt eine Platte? Eine Prüfung sähe dann einen Schaden, der keiner ist.`,
@@ -2901,6 +2933,14 @@ export const de = {
     telegram_in_use: 'die Verbindung zu Telegram klappt nicht',
     telegram_no_chats: 'die Verbindung zu Telegram klappt nicht',
     telegram_error: 'die Verbindung zu Telegram klappt nicht',
+    push_address_unknown: 'die Adresse des Dienstes gibt es nicht',
+    push_unreachable: 'der Dienst antwortet nicht',
+    push_timeout: 'der Dienst antwortet nicht rechtzeitig',
+    push_tls_failed: 'die verschlüsselte Verbindung klappt nicht',
+    push_token_refused: 'der Dienst lehnt den Zugang ab',
+    push_not_found: 'der Dienst kennt das Ziel nicht',
+    push_busy: 'der Dienst ist beschäftigt',
+    push_error: 'die Verbindung zum Dienst klappt nicht',
     expired: 'die App war zu lange beendet',
   } satisfies Record<NotifyFailureCode, string>,
   settings: {
@@ -2930,6 +2970,9 @@ export const de = {
         ha: { on: 'Home Assistant an', off: 'Home Assistant aus', none: 'Home Assistant nicht eingerichtet', failing: 'Home Assistant kommt nicht an' },
         /** Named in the line only once Telegram is set up. */
         telegram: { on: 'Telegram an', off: 'Telegram aus', none: 'Telegram nicht eingerichtet', failing: 'Telegram kommt nicht an' },
+        ntfy: { on: 'ntfy an', off: 'ntfy aus', none: 'ntfy nicht eingerichtet', failing: 'ntfy kommt nicht an' },
+        gotify: { on: 'Gotify an', off: 'Gotify aus', none: 'Gotify nicht eingerichtet', failing: 'Gotify kommt nicht an' },
+        discord: { on: 'Discord an', off: 'Discord aus', none: 'Discord nicht eingerichtet', failing: 'Discord kommt nicht an' },
       },
       securityOk: 'Backup-Passwort gesetzt · Notfallschlüssel bestätigt',
       securityKeyOpen: 'Backup-Passwort gesetzt · Notfallschlüssel noch nicht bestätigt',
@@ -3062,6 +3105,11 @@ export const de = {
         lineNeverDue: 'Geprüft: noch nicht. Die erste Prüfung ist fällig; sie kommt mit dem nächsten passenden Backup oder mit „Jetzt prüfen“.',
         lineOpen: (day: string, done: number, parts: number) =>
           `Prüfung begonnen am ${day}: ${done} von ${parts} Teilen geprüft. Sie geht beim nächsten passenden Backup weiter oder mit „Jetzt prüfen“.`,
+        /** Etappe 21: the last trial restore. */
+        trialOk: (files: number, entries: number, day: string) =>
+          `Zur Probe zurückgespielt: ${files === 1 ? 'eine Datei' : `${files} Dateien`} aus ${entries === 1 ? 'einem Eintrag' : `${entries} Einträgen`} am ${day}, in Ordnung`,
+        trialBad: (day: string) => `Zur Probe zurückgespielt am ${day}: Nicht alle Dateien kamen richtig zurück. Im Protokoll steht, welche Einträge es betrifft.`,
+        trialNever: 'Zur Probe zurückgespielt: noch nicht. Die App macht das einmal im Monat von selbst, zusammen mit einem Backup, oder jetzt mit „Jetzt prüfen“.',
         now: 'Jetzt prüfen',
         percent: 'Stichprobe',
         percentHint: 'So viel der gespeicherten Daten liest die App jeden Monat wirklich vom Ziel. Jeden Monat einen anderen Teil.',
@@ -3311,6 +3359,37 @@ export const de = {
         text: 'Öffne dein Dashboard in Home Assistant, wähle »Karte hinzufügen« und such nach »Backup Butler«. Fehlt die Karte dort, lade die Seite von Home Assistant einmal neu.',
       },
     },
+    /** The sign of life under the notifications (Etappe 21). */
+    ping: {
+      title: 'Lebenszeichen',
+      intro: 'Nach jedem Backup-Lauf ruft die App einen Wachdienst im Internet auf. Bleibt der Anruf aus, etwa weil der ganze Server aus ist, warnt dich der Wachdienst.',
+      how: 'Leg bei healthchecks.io (oder deinem eigenen Healthchecks) eine Überwachung an, stell dort ein, wie oft dein Backup läuft, und kopier ihre Adresse hierher.',
+      address: 'Adresse der Überwachung',
+      switchLabel: 'Lebenszeichen senden',
+      line: (host: string) => `An ${host}. Jetzt sichern für einen einzelnen Eintrag zählt nicht.`,
+      setUp: 'Einrichten',
+      change: 'Ändern',
+      save: 'Speichern',
+      test: 'Test senden',
+      cancel: 'Abbrechen',
+      removeAskButton: 'Entfernen …',
+      removeAsk: 'Lebenszeichen entfernen? Die Adresse wird gelöscht. Lösch auch die Überwachung beim Wachdienst, sonst meldet er dein Backup als ausgeblieben.',
+      remove: 'Entfernen',
+      never: 'Noch kein Lebenszeichen gesendet.',
+      lastOk: (day: string, time: string) => `Zuletzt angekommen: ${day} um ${time}.`,
+      failing: (since: string, time: string) => `Kommt ${since}, ${time} nicht an.`,
+      sent: 'Gesendet. Der Wachdienst hat das Lebenszeichen angenommen.',
+      loadError: 'Das Lebenszeichen lässt sich gerade nicht laden.',
+      failures: {
+        ping_address_unknown: 'Der Server findet diese Adresse nicht. Prüf, ob sie stimmt und ob er gerade ins Internet kommt.',
+        ping_unreachable: 'Der Wachdienst antwortet nicht.',
+        ping_timeout: 'Der Wachdienst hat nicht rechtzeitig geantwortet.',
+        ping_tls_failed: 'Die verschlüsselte Verbindung zum Wachdienst kam nicht zustande.',
+        ping_not_found: 'Der Wachdienst kennt diese Überwachung nicht. Kopier die Adresse noch einmal.',
+        ping_refused: 'Der Wachdienst hat das Lebenszeichen abgelehnt.',
+        ping_error: 'Das Lebenszeichen ließ sich nicht senden.',
+      },
+    },
     /** The part „Benachrichtigungen" with its two cards and dialogs (Etappe 6, Design 10.3, 11 and 17). */
     notify: {
       title: 'Benachrichtigungen',
@@ -3345,6 +3424,59 @@ export const de = {
         removeAsk: 'Benachrichtigungen über Telegram entfernen? Die Einstellungen und der Zugangsschlüssel werden gelöscht.',
         remove: 'Entfernen',
         cancel: 'Abbrechen',
+      },
+      ntfy: {
+        title: 'ntfy',
+        intro: 'Die App schickt eine Nachricht an ein Thema bei ntfy, über ntfy.sh oder deinen eigenen Server.',
+        setUp: 'Einrichten',
+        switchLabel: 'Benachrichtigungen über ntfy',
+        removeAsk: 'Benachrichtigungen über ntfy entfernen? Die Einstellungen und der Zugangsschlüssel werden gelöscht.',
+        remove: 'Entfernen',
+        cancel: 'Abbrechen',
+      },
+      gotify: {
+        title: 'Gotify',
+        intro: 'Die App schickt eine Nachricht an deinen eigenen Gotify-Server.',
+        setUp: 'Einrichten',
+        switchLabel: 'Benachrichtigungen über Gotify',
+        removeAsk: 'Benachrichtigungen über Gotify entfernen? Die Einstellungen und der Zugangsschlüssel werden gelöscht.',
+        remove: 'Entfernen',
+        cancel: 'Abbrechen',
+      },
+      discord: {
+        title: 'Discord',
+        intro: 'Die App schreibt in einen Kanal deines Discord-Servers.',
+        setUp: 'Einrichten',
+        switchLabel: 'Benachrichtigungen über Discord',
+        removeAsk: 'Benachrichtigungen über Discord entfernen? Die Webhook-Adresse wird gelöscht.',
+        remove: 'Entfernen',
+        cancel: 'Abbrechen',
+      },
+      /** `topic`: ntfy only; Discord has neither. */
+      pushLine: (topic: string, address: string) =>
+        address === '' ? 'An den Kanal des Webhooks' : topic === '' ? `An ${address}` : `An das Thema „${topic}“ bei ${address}`,
+      /** Etappe 21: one dialog for ntfy, Gotify and Discord. */
+      pushDialog: {
+        address: 'Adresse des Servers',
+        topic: 'Thema',
+        topicHint: 'Denselben Namen abonnierst du in der ntfy-App. Bei ntfy.sh kann jeder mitlesen, der das Thema kennt: Nimm einen Namen, den niemand errät.',
+        stored: 'Gespeichert. Leer lassen, um den bisherigen Wert zu behalten.',
+        withoutToken: 'Ohne Zugangsschlüssel senden',
+        demoHint: 'In der Vorführung sendet die App nur an 127.0.0.1.',
+        ntfy: {
+          title: 'ntfy einrichten', titleChange: 'ntfy ändern',
+          addressHint: 'https://ntfy.sh oder die Adresse deines eigenen Servers.',
+          token: 'Zugangsschlüssel (freiwillig)', tokenHint: 'Nur nötig, wenn dein Thema geschützt ist. Du findest ihn in ntfy unter „Konto“.',
+        },
+        gotify: {
+          title: 'Gotify einrichten', titleChange: 'Gotify ändern',
+          addressHint: 'So, wie du Gotify im Browser öffnest, mit http:// oder https:// am Anfang.',
+          token: 'Zugangsschlüssel', tokenHint: 'Leg in Gotify unter „Apps“ eine Anwendung an und kopier ihren Schlüssel hierher.',
+        },
+        discord: {
+          title: 'Discord einrichten', titleChange: 'Discord ändern', addressHint: '',
+          token: 'Webhook-Adresse', tokenHint: 'In Discord: Einstellungen des Kanals, „Integrationen“, „Webhooks“, „Neuer Webhook“, dann die Adresse kopieren. Wer sie kennt, kann in den Kanal schreiben.',
+        },
       },
       choices: {
         onErrors: 'Bei Fehlern',
@@ -3473,6 +3605,7 @@ export const de = {
         haSent: (serviceLabel: string) =>
           `Gesendet. Home Assistant hat die Nachricht angenommen; sie sollte gleich bei ${serviceLabel} erscheinen.`,
         servicesFound: (n: number) => (n === 1 ? '1 Ziel für Nachrichten gefunden.' : `${n} Ziele für Nachrichten gefunden.`),
+        pushSent: (name: string) => `Gesendet. ${name} hat die Nachricht angenommen.`,
         telegramSent: (chatLabel: string, chatId: string) =>
           `Gesendet. Telegram hat die Nachricht angenommen; sie sollte gleich im Chat ${chatLabel === '' ? chatId : `„${chatLabel}“`} erscheinen.`,
         /** After „Chat finden"; `chosen`: the name of the chat that wrote last (its ID when it has no name). */
@@ -3531,6 +3664,14 @@ export const de = {
           ha_no_services: () =>
             'Home Assistant kennt kein Ziel für Nachrichten. Richte die Home-Assistant-App auf deinem Handy ein; danach steht sie in der Liste.',
           ha_error: () => 'Home Assistant hat einen Fehler gemeldet. Versuch es später noch einmal.',
+          push_address_unknown: () => 'Der Server findet diese Adresse nicht. Prüf die Schreibweise und ob er gerade ins Internet kommt.',
+          push_unreachable: () => 'Unter dieser Adresse antwortet nichts. Prüf Adresse und Port.',
+          push_timeout: () => 'Der Dienst hat nicht rechtzeitig geantwortet. Versuch es gleich noch einmal.',
+          push_tls_failed: () => 'Die verschlüsselte Verbindung kam nicht zustande. Ein selbst erstelltes Zertifikat nimmt die App hier nicht an.',
+          push_token_refused: () => 'Der Dienst lehnt den Zugang ab. Prüf den Zugangsschlüssel und ob er schreiben darf.',
+          push_not_found: () => 'Der Dienst kennt dieses Ziel nicht. Prüf die Adresse; bei Discord gibt es den Webhook vielleicht nicht mehr.',
+          push_busy: () => 'Der Dienst nimmt gerade keine weiteren Nachrichten an. Versuch es in ein paar Minuten noch einmal.',
+          push_error: () => 'Der Dienst hat einen Fehler gemeldet. Prüf die Adresse.',
           telegram_address_unknown: () => 'Der Server findet api.telegram.org nicht. Prüf, ob er gerade ins Internet kommt.',
           telegram_unreachable: () => 'Telegram antwortet nicht. Hat der Server gerade Internet? Manche Netze sperren Telegram.',
           telegram_timeout: () => 'Telegram hat nicht rechtzeitig geantwortet. Versuch es gleich noch einmal.',

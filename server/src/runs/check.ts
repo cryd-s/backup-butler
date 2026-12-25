@@ -8,6 +8,7 @@ import { ResticError, type RepoAccess, type ResticClient } from '../restic/clien
 import type { CheckSummary } from '../restic/parse.ts';
 import type { PairStore } from '../store/pairs.ts';
 import type { CheckDamage, Target, TargetCheckRow, TargetStore } from '../store/targets.ts';
+import type { TrialResult } from '../store/trials.ts';
 import { isInternetKind } from '../targets/kinds.ts';
 
 // Checking a target once a month in parts (Etappe 7, Design 4.3 to 4.8): restic check reads the structure of the
@@ -91,7 +92,7 @@ export function checkRule(
 }
 
 /** Design 4.8; null without a row. The estimate of the download only over the internet, and only with a measured size. */
-export function targetCheckView(target: Target, row: TargetCheckRow | null): TargetCheckView | null {
+export function targetCheckView(target: Target, row: TargetCheckRow | null, trial: TrialResult | null = null): TargetCheckView | null {
   if (row === null) return null;
   return {
     percent: row.percent as CheckPercent,
@@ -107,6 +108,7 @@ export function targetCheckView(target: Target, row: TargetCheckRow | null): Tar
     downloadEstimateBytes: isInternetKind(target.kind) && target.usedBytes !== null
       ? Math.round((target.usedBytes * row.percent) / 100)
       : null,
+    ...(trial === null ? {} : { trial }),
   };
 }
 

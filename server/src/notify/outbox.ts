@@ -1,7 +1,7 @@
 import type { NotifyChannelKind, NotifyFailureCode } from '../api-types.ts';
-import { HA_TOTAL_MS, NOTIFY_GIVE_UP_MS, NOTIFY_RETRY_OFFSETS_MS, NOTIFY_TICK_MS, SMTP_TOTAL_MS, TELEGRAM_TOTAL_MS } from '../limits.ts';
+import { HA_TOTAL_MS, NOTIFY_GIVE_UP_MS, NOTIFY_RETRY_OFFSETS_MS, NOTIFY_TICK_MS, PUSH_TOTAL_MS, SMTP_TOTAL_MS, TELEGRAM_TOTAL_MS } from '../limits.ts';
 import type { RunEvents } from '../runs/events.ts';
-import type { NotifySecrets } from '../secrets/notify.ts';
+import { SECRET_OF, type NotifySecrets } from '../secrets/notify.ts';
 import type { NotifyStore, OutboxRow, StoredChannel } from '../store/notify.ts';
 import type { RunStore } from '../store/runs.ts';
 import { PERMANENT_FAILURES, type ChannelConfig, type Channels, type OutgoingMessage, type SendResult } from './channel.ts';
@@ -42,9 +42,9 @@ export function internalErrorLine(error: unknown): string {
   return `Benachrichtigungen: interner Fehler ${name.replace(/\s+/g, ' ')}`;
 }
 
-const TIMEOUT: Record<NotifyChannelKind, NotifyFailureCode> = { email: 'mail_timeout', ha: 'ha_timeout', telegram: 'telegram_timeout' };
-const BROKEN: Record<NotifyChannelKind, NotifyFailureCode> = { email: 'mail_protocol', ha: 'ha_error', telegram: 'telegram_error' };
-const TOTAL_MS: Record<NotifyChannelKind, number> = { email: SMTP_TOTAL_MS, ha: HA_TOTAL_MS, telegram: TELEGRAM_TOTAL_MS };
+const TIMEOUT: Record<NotifyChannelKind, NotifyFailureCode> = { email: 'mail_timeout', ha: 'ha_timeout', telegram: 'telegram_timeout', ntfy: 'push_timeout', gotify: 'push_timeout', discord: 'push_timeout' };
+const BROKEN: Record<NotifyChannelKind, NotifyFailureCode> = { email: 'mail_protocol', ha: 'ha_error', telegram: 'telegram_error', ntfy: 'push_error', gotify: 'push_error', discord: 'push_error' };
+const TOTAL_MS: Record<NotifyChannelKind, number> = { email: SMTP_TOTAL_MS, ha: HA_TOTAL_MS, telegram: TELEGRAM_TOTAL_MS, ntfy: PUSH_TOTAL_MS, gotify: PUSH_TOTAL_MS, discord: PUSH_TOTAL_MS };
 
 /**
  * `send` with a hard limit: a send that has not settled after `ms` counts as a timeout, one that throws as broken. Only
@@ -217,7 +217,8 @@ export class Outbox {
       return { kind: 'ha', settings: channel.settings, token: this.deps.secrets.get('ha-token') ?? '', pinnedCert: channel.pinnedCert };
     }
     // Without a token the sender of Telegram refuses before any call (telegram_token_refused).
-    return { kind: 'telegram', settings: channel.settings, token: this.deps.secrets.get('telegram-token') ?? '' };
+    if (channel.kind === 'telegram') return { kind: 'telegram', settings: channel.settings, token: this.deps.secrets.get('telegram-token') ?? '' };
+    return { kind: channel.kind, settings: channel.settings, token: this.deps.secrets.get(SECRET_OF[channel.kind]) };
   }
 
   /** The first message after given-up ones says how many did not arrive (Design 8.2 „Nach einem Ausfall"). */

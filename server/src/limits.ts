@@ -195,6 +195,16 @@ export const TELEGRAM_MESSAGE_MAX = 4000;
 /** The most chats „Chat finden" offers, and the longest name of one, in characters. */
 export const TELEGRAM_MAX_CHATS = 20;
 export const TELEGRAM_CHAT_LABEL_MAX = 80;
+/** ntfy, Gotify, Discord (Etappe 21): the connection, the whole call, the longest text (Discord takes 2000 characters with the subject), the longest address. */
+export const PUSH_CONNECT_MS = 10_000;
+export const PUSH_TOTAL_MS = 15_000;
+export const PUSH_MESSAGE_MAX = 1000;
+export const PUSH_ADDRESS_MAX = 300;
+/** The sign of life (Etappe 21): the connection, the whole call, the wait before the next try, the longest address. */
+export const PING_CONNECT_MS = 10_000;
+export const PING_TOTAL_MS = 15_000;
+export const PING_RETRY_MS = 300_000;
+export const PING_ADDRESS_MAX = 500;
 /** At most this many names in a line of a message, then „und n weitere" (Design 8.2). */
 export const MESSAGE_MAX_NAMES = 10;
 /** Die tägliche Prüfung: nur wenn 25 Stunden lang weder ein Lauf noch eine Prüfung das Ziel erreicht hat (ZD10). */

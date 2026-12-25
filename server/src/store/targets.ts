@@ -4,6 +4,7 @@ import type { AreaKind, Retention, Schedule, TargetKind } from '../api-types.ts'
 import { AREA_KINDS } from '../runs/scope-areas.ts';
 import { DEFAULT_SCHEDULE_SETTING } from '../schedule/target-schedule.ts';
 import { isPathKind } from '../targets/kinds.ts';
+import { trialKey } from './trials.ts';
 
 /** Where a target over SFTP lives; never a secret (Spec 2.7). */
 export interface RemoteSettings { host: string; port: number; user: string; path: string; auth: 'key' | 'password' }
@@ -653,6 +654,9 @@ export class TargetStore {
     this.db.exec('savepoint remove_target');
     try {
       this.db.prepare('delete from item_target_state where target_id = ?').run(id);
+      // Etappe 21: what was usual for its entries (usualKey ends with the target).
+      this.db.prepare("delete from settings where key like 'usual:%' and substr(key, -length(?1)) = ?1").run(`:${id}`);
+      this.db.prepare('delete from settings where key = ?').run(trialKey(id));
       const areas = this.db.prepare('select kind, target_ids from areas').all() as unknown as { kind: string; target_ids: string }[];
       for (const area of areas) {
         const ids = JSON.parse(area.target_ids) as string[];

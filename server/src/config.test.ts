@@ -17,7 +17,7 @@ describe('loadConfig', () => {
       hostName: null, allowedHosts: [],
       dataRoot: '/mnt', sharesRoot: '/mnt/user', resticBin: 'restic', rcloneBin: 'rclone', sshKeyscanBin: 'ssh-keyscan',
       serverName: 'unraid', demoDir: null,
-      dockerSocket: '/var/run/docker.sock', templatesDir: '/boot/config/plugins/dockerMan/templates-user', metaRoot: '/dev/shm/unraid-backup',
+      dockerSocket: '/var/run/docker.sock', templatesDir: '/boot/config/plugins/dockerMan/templates-user', metaRoot: '/dev/shm/unraid-backup', stickDir: '/boot',
       virshBin: 'virsh', virshUri: null, libvirtRunDir: '/var/run/libvirt', demoVms: null, demoSecondTarget: false, demoS3Http: false, demoEmpty: false,
       demoHistory: false,
     });
@@ -49,7 +49,7 @@ describe('loadConfig', () => {
       demo: false, resetLogin: 'abc', trustProxy: true, hostName: 'nas', allowedHosts: ['backup.lan'],
       dataRoot: '/a', sharesRoot: '/a/b', resticBin: '/x/restic', rcloneBin: '/x/rclone', sshKeyscanBin: '/x/ssh-keyscan',
       serverName: 'nas', demoDir: null,
-      dockerSocket: '/var/run/docker.sock', templatesDir: '/boot/config/plugins/dockerMan/templates-user', metaRoot: '/dev/shm/unraid-backup',
+      dockerSocket: '/var/run/docker.sock', templatesDir: '/boot/config/plugins/dockerMan/templates-user', metaRoot: '/dev/shm/unraid-backup', stickDir: '/boot',
       virshBin: 'virsh', virshUri: null, libvirtRunDir: '/var/run/libvirt', demoVms: null, demoSecondTarget: false, demoS3Http: false, demoEmpty: false,
       demoHistory: false });
   });

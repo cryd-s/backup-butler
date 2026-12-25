@@ -34,12 +34,14 @@ import { shrinkExpectedKey } from '../store/shrink-expected.ts';
 import { sizeOutdatedKey } from '../store/size-outdated.ts';
 import type { TargetKindStore } from '../store/target-kinds.ts';
 import type { Target, TargetStore } from '../store/targets.ts';
+import { noteUsual } from '../store/usual.ts';
 import { compareRunOrder, isInternetKind, isPathKind } from '../targets/kinds.ts';
 import { resticDetail } from '../targets/kinds.ts';
 import type { TargetHealth, TargetService } from '../targets/service.ts';
 import { defaultSchedule, kindPlan } from '../schedule/target-schedule.ts';
 import type { AppSettingsOutcome, AppSettingsSaver } from '../app-settings/types.ts';
 import { checkRule, checkTargetParts, checkTmpDirOf, type CheckDeps, type CheckEnd } from './check.ts';
+import { trialRestore, trialRow, trialTmpDirOf, type TrialDeps, type TrialEnd } from './trial.ts';
 import { cleanUp, cleanUpRule, noteStateCount, recordPruneEnd, type CleanUpEnd } from './clean-up.ts';
 import { DirectCourse, type CopyOrder, type CourseNote, type DirectEnd } from './copy-course.ts';
 import { entryFacts, recordNotes, recordPlan, resumePlan, type DecisionRecord, type FactsDeps } from './copy-facts.ts';
@@ -85,7 +87,9 @@ export interface RunnerDeps {
   restic: Pick<ResticClient, 'backup' | 'unlock' | 'usedBytes' | 'forget' | 'prune' | 'snapshots'>
     & Partial<Pick<ResticClient, 'copy' | 'listStates'>>
     /** Etappe 7, Design 4.4: without it no target is checked, in a run or by hand. */
-    & Partial<Pick<ResticClient, 'check'>>;
+    & Partial<Pick<ResticClient, 'check'>>
+    /** Etappe 21: with `trials`, without them nothing is restored on trial. */
+    & Partial<Pick<ResticClient, 'walkState' | 'restore'>>;
   /** Teil 5: für effectiveSchedule; ohne: jeder Rhythmus gilt als beschädigt (24 h, CP11). */
   settings?: Pick<SettingsStore, 'get'>;
   /**
@@ -93,6 +97,13 @@ export interface RunnerDeps {
    * backup then sets no hold, and the mark goes. Without it: no mark is ever seen.
    */
   shrinkExpected?: Pick<SettingsStore, 'get' | 'delete'>;
+  /**
+   * Etappe 21: where the new data and the time of the last backups of each pair are remembered (store/usual.ts), so one far
+   * beyond them is told. Without it nothing is remembered.
+   */
+  usual?: Pick<SettingsStore, 'get' | 'set'>;
+  /** Etappe 21: where the end of each trial restore is stored (store/trials.ts). Without it none is made. */
+  trials?: Pick<SettingsStore, 'get' | 'set'>;
   /**
    * Etappe 9 (R16): the rows of target_kinds, for the numbers restic forget keeps (item ?? kind ?? target) and the rhythm
    * of a kind a copy is judged by. Without it: no rows, as before schema 13.
@@ -465,6 +476,23 @@ function checkDepsOf(
   };
 }
 
+/** What trialRestore gets from a run; null when the run is not set up for it (nothing is tried then). */
+function trialDepsOf(
+  deps: RunnerDeps, runId: string, limits: Limits, log: (line: string) => void, step: TrialDeps['step'],
+): TrialDeps | null {
+  const settings = deps.trials;
+  if (settings === undefined || typeof deps.restic.walkState !== 'function' || typeof deps.restic.restore !== 'function') return null;
+  return {
+    restic: deps.restic as TrialDeps['restic'], items: deps.items, settings, access: (target) => deps.targetService.access(target),
+    limits, tmpDir: trialTmpDirOf(deps.configDir), step, log, checking: (on) => deps.checking?.(runId, on) ?? null,
+  };
+}
+
+/** How a trial restore that was not cancelled counts for the run's result: only files that did not come back, as an error. */
+function endOfTrial(tried: Exclude<TrialEnd, 'cancelled'>): ItemEnd | null {
+  return tried === 'failed' ? 'error' : tried === 'incomplete' ? 'warning' : null;
+}
+
 /**
  * Design 4.5, „Jetzt prüfen": a run of the kind `check` at one target. It only checks: nothing is backed up, thinned,
  * cleaned up, measured or saved. Refused (a step, nothing called at the target) for a target taken over, held back
@@ -566,7 +594,16 @@ export async function runCheck(
       const checked = await checkTargetParts(checkDeps, target, now, signal);
       if (checked === 'cancelled') return aborted();
       deps.events.emit({ type: 'changed', what: 'targets' });
-      const end = endOfCheck(checked);
+      let end = endOfCheck(checked);
+      // Etappe 21: by hand the way back is tried too, whenever the check found all well.
+      const trial = checked === 'completed' ? trialDepsOf(deps, runId, limits, log, step) : null;
+      if (trial !== null) {
+        checkDeps.live({ id: target.id, name: targetName, part: 1, parts: 1, startedAt: now().toISOString(), trial: true });
+        const tried = await trialRestore(trial, target, now, signal);
+        if (tried === 'cancelled') return aborted();
+        deps.events.emit({ type: 'changed', what: 'targets' });
+        end = endOfTrial(tried);
+      }
       return end === null ? 'ok' : end === 'error' ? 'error' : 'warning';
     })();
   } catch (err) {
@@ -646,6 +683,8 @@ class BackupRun {
   private readonly held = new Set<string>();
   /** Folders whose retention_paused this run has recorded: once per folder and run. */
   private readonly pausedTold = new Set<string>();
+  /** Etappe 21: the entries whose subfolders were chosen anew before this run: new data is what the person asked for. */
+  private readonly chosenAnew = new Set<string>();
   /**
    * Targets at which a backup of this run failed for another reason than a
    * full target: the run does not clean them up, or it would throw away what
@@ -1170,6 +1209,16 @@ class BackupRun {
       }
       const end = checked === null ? null : endOfCheck(checked);
       if (end !== null) ends.push(end);
+      // Etappe 21: the way back, once a month by its own time. Not after a check that found something or did not finish.
+      const tried = checked === null || checked === 'completed' ? await this.trialInRun(target, count) : null;
+      if (tried === 'cancelled') {
+        const aborted = this.aborted();
+        this.step(null, 'warning', aborted);
+        ends.push(aborted);
+        return ends;
+      }
+      const trialEnd = tried === null ? null : endOfTrial(tried);
+      if (trialEnd !== null) ends.push(trialEnd);
     }
     // After a cancel or a stop the end shows at once; measuring the target would hold it up. After a check made room
     // (P7), the job that waits comes first.
@@ -1388,6 +1437,40 @@ class BackupRun {
     this.deps.events.emit({ type: 'changed', what: 'targets' });
     this.deps.events.emit({ type: 'changed', what: 'overview' });
     return checked;
+  }
+
+  /** Etappe 21: restores a few files of the target on trial when that is due by the rules of a check; null when it is not. */
+  private async trialInRun(listed: Target, count: number): Promise<TrialEnd | null> {
+    const deps = trialDepsOf(this.deps, this.runId, this.limits, (line) => this.log(line), (level, code, data) => this.step(null, level, code, data));
+    if (deps === null) return null;
+    let target: Target | null;
+    try {
+      target = this.deps.targets.get(listed.id);
+      const row = target === null ? null : this.deps.targets.check(target.id);
+      if (target === null || row === null) return null;
+      const rule = checkRule(
+        target, trialRow(row, deps.settings),
+        {
+          trigger: this.run.trigger, scope: this.run.scope, madeRoom: this.yielded || this.checkPaused,
+          cancelled: this.signal.aborted || this.stopSignal.aborted,
+        },
+        { pairs: this.deps.pairs, now: this.now(), heldBack: this.cleanUpHeldBack() },
+      );
+      if (rule !== 'check') return null;
+    } catch (err) {
+      this.log(`Lauf ${this.runId}: Zurückspielen zur Probe nicht begonnen: ${describeError(err)}`);
+      return null;
+    }
+    const place = { itemName: null, itemIndex: count, itemCount: count, percent: null };
+    this.announce({
+      ...place, checkTarget: { id: target.id, name: target.name, part: 1, parts: 1, startedAt: this.now().toISOString(), trial: true },
+    }, true);
+    const tried = await trialRestore(deps, target, this.now, this.signal);
+    this.announce(place, true);
+    if (tried === 'paused') this.checkPaused = true;
+    this.deps.events.emit({ type: 'changed', what: 'targets' });
+    this.deps.events.emit({ type: 'changed', what: 'overview' });
+    return tried;
   }
 
   /**
@@ -3016,6 +3099,25 @@ class BackupRun {
   }
 
   /**
+   * Etappe 21: remembers what this backup brought beside the ones before it. The first one into a target is no measure
+   * (everything is new), and neither is one with subfolders chosen since the last (`size-outdated`; asked once per run,
+   * as the first pair clears the mark). Never fails the backup.
+   */
+  private noteUsual(item: Item, target: Target, outcome: BackupOutcome): void {
+    const settings = this.deps.usual;
+    if (settings === undefined) return;
+    try {
+      if (settings.get(sizeOutdatedKey(item.id)) !== null) this.chosenAnew.add(item.id);
+      if ((this.deps.pairs.get(item.id, target.id)?.lastSuccessAt ?? null) === null) return;
+      noteUsual(settings, item.id, target.id, {
+        bytes: outcome.newBytes, seconds: outcome.durationSeconds, totalBytes: outcome.totalBytes,
+      }, this.chosenAnew.has(item.id));
+    } catch (err) {
+      this.deps.log?.(`Übliche Menge nicht gemerkt: ${err instanceof Error ? err.name : typeof err}`);
+    }
+  }
+
+  /**
    * A stored backup: the pair gets its success, the folder its size and its
    * hold (holdAfter; the size compared with is the last stored one, from
    * whichever pair). retention_paused is told once per folder and run, at the
@@ -3034,6 +3136,7 @@ class BackupRun {
       newBytes: outcome.newBytes, files: outcome.files, durationSeconds: outcome.durationSeconds, ...data,
     });
     this.newBytes += outcome.newBytes;
+    this.noteUsual(item, target, outcome);
     const clean = outcome.complete && unreadable.length === 0;
     const before = this.deps.items.sourceState(item.id);
     // Etappe 16: the person left out more just now; without a hold standing, this backup sets none, and the mark goes.

@@ -560,6 +560,15 @@ export function formatStep(step: RunStep, kind: RunKind = 'backup', begun = true
     case 'check_incomplete':
       text = texts.check_incomplete(String(data.targetName), reasonText(data));
       break;
+    case 'trial_restored':
+      text = texts.trial_restored(String(data.targetName), countOf(data.files), countOf(data.entries), formatDuration(Number(data.seconds)));
+      break;
+    case 'trial_failed':
+      text = texts.trial_failed(String(data.targetName), String(data.item));
+      break;
+    case 'trial_incomplete':
+      text = texts.trial_incomplete(String(data.targetName), reasonText(data));
+      break;
     case 'check_paused':
       text = texts.check_paused(String(data.targetName), countOf(data.partsDone), countOf(data.parts));
       break;
@@ -708,10 +717,11 @@ export function formatStep(step: RunStep, kind: RunKind = 'backup', begun = true
  * know says what the short forms say for any other failure of that channel.
  */
 function notifyNotDeliveredText(data: StepData): string {
-  const channel = data.channel === 'ha' ? 'ha' : data.channel === 'telegram' ? 'telegram' : 'email';
+  const known = ['ha', 'telegram', 'ntfy', 'gotify', 'discord'] as const;
+  const channel = known.find((kind) => kind === data.channel) ?? 'email';
   const code = typeof data.reason === 'string' && Object.hasOwn(t.notifyFailureShort, data.reason)
     ? (data.reason as NotifyFailureCode)
-    : channel === 'ha' ? 'ha_error' : channel === 'telegram' ? 'telegram_error' : 'mail_protocol';
+    : channel === 'ha' ? 'ha_error' : channel === 'telegram' ? 'telegram_error' : channel === 'email' ? 'mail_protocol' : 'push_error';
   return t.log.steps.notifyNotDelivered(channel, t.notifyFailureShort[code], textOf(data.subject) ?? t.log.none);
 }
 

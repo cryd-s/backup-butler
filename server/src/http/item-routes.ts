@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
-import type { ApiErrorBody, ApiErrorCode, FailureReason, RunResult, RunStep, SubfolderView } from '../api-types.ts';
+import type { ApiErrorBody, ApiErrorCode, FailureReason, RunResult, RunStep, SubfolderView, StickView } from '../api-types.ts';
 import { fileCall } from '../fs/bounded.ts';
-import { folderToBackUp, isAppdataShare, PathError, readSubfolders } from '../fs/paths.ts';
+import { folderToBackUp, isAppdataShare, isStick, PathError, readSubfolders, STICK_NAME, stickDirNow } from '../fs/paths.ts';
 import { LIMITS, limitSignal, limitStruck, TimeLimitError } from '../limits.ts';
 import { type FolderFacts, folderFacts, folderItemView, itemParts, subfolderFacts } from '../overview/real.ts';
 import { kindTagOf, ResticError } from '../restic/client.ts';
@@ -202,6 +202,19 @@ export function registerItemRoutes(app: FastifyInstance, deps: AppDeps, log: (li
     return ids.length > 0 || deps.targets.list().length === 0;
   }
 
+  // Etappe 21: whether the stick of Unraid can be backed up, for the dialog „Ordner hinzufügen". Only looks.
+  app.get('/api/stick', async (): Promise<StickView> => {
+    const dir = stickDirNow();
+    if (dir === null) return { state: 'off' };
+    if (deps.items.list('folders').some((item) => item.ref === dir)) return { state: 'added' };
+    try {
+      await fileCall(() => folderToBackUp(deps.sharesRoot, dir), fileLimit());
+      return { state: 'ready', path: dir, name: STICK_NAME };
+    } catch {
+      return { state: 'missing' };
+    }
+  });
+
   app.post('/api/items/folders', NAMED_ERRORS, async (request, reply) => {
     const given = fieldOf(request.body, 'path');
     if (typeof given !== 'string' || given.length > PATH_MAX) return refuse(reply, 'invalid_input', 'path');
@@ -235,7 +248,7 @@ export function registerItemRoutes(app: FastifyInstance, deps: AppDeps, log: (li
     if (!isTickedList(targetIds)) return refuse(reply, 'invalid_input', 'targetIds');
     let item: Item;
     try {
-      item = deps.items.addFolder(folder, excluded, targetIds);
+      item = deps.items.addFolder(folder, excluded, targetIds, isStick(folder) ? STICK_NAME : undefined);
     } catch (err) {
       if (err instanceof AlreadyAddedError) return refuse(reply, 'already_added');
       throw err;

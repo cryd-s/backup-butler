@@ -1191,6 +1191,52 @@ describe('runBackup', () => {
       });
     });
 
+    describe('what is usual for an entry (Etappe 21)', () => {
+      let settings: SettingsStore;
+      const usualOf = (item: Item): { recent: unknown[]; odd: unknown } | null => {
+        const row = db.prepare("select value from settings where key like 'usual:' || ? || ':%'").get(item.id) as { value: string } | undefined;
+        return row === undefined ? null : JSON.parse(row.value) as { recent: unknown[]; odd: unknown };
+      };
+      const day = async (newBytes: number): Promise<void> => {
+        backup.mockResolvedValueOnce(outcome({ newBytes, totalBytes: 10_000_000_000 }));
+        expect(await run(all, { usual: settings, shrinkExpected: settings })).toBe('ok');
+      };
+
+      beforeEach(() => {
+        settings = new SettingsStore(db);
+      });
+
+      it('leaves the first backup out, tells a jump, keeps the run ok, and goes with the entry', async () => {
+        const a = folder('Fotos');
+        await day(10_000_000_000);
+        expect(usualOf(a)).toBeNull();
+        for (let i = 0; i < 5; i += 1) await day(1_000_000);
+        expect(usualOf(a)).toMatchObject({ odd: null });
+        await day(9_000_000_000);
+        expect(usualOf(a)).toMatchObject({ odd: { kind: 'grown', newBytes: 9_000_000_000, usualBytes: 1_000_000 } });
+        items.remove(a.id);
+        expect(usualOf(a)).toBeNull();
+      });
+
+      it('new data after choosing other subfolders is what the person asked for', async () => {
+        const a = folder('Fotos');
+        for (let i = 0; i < 6; i += 1) await day(1_000_000);
+        settings.set(`size-outdated:${a.id}`, '1');
+        await day(9_000_000_000);
+        expect(usualOf(a)!.odd).toBeNull();
+        expect(usualOf(a)!.recent).toHaveLength(6);
+      });
+
+      it('a store that cannot be written never fails the backup', async () => {
+        const a = folder('Fotos');
+        await day(1);
+        const broken = { get: () => null, set: () => { throw new Error('voll'); } };
+        backup.mockResolvedValueOnce(outcome({ newBytes: 1, totalBytes: 10_000_000_000 }));
+        expect(await run(all, { usual: broken })).toBe('ok');
+        expect(usualOf(a)).toBeNull();
+      });
+    });
+
     describe('a shrink the person expects (Etappe 16)', () => {
       let settings: SettingsStore;
       const key = (item: Item): string => `shrink-expected:${item.id}`;

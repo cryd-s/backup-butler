@@ -11,6 +11,7 @@ import { dueOf } from '../overview/pairs.ts';
 import { RcloneError } from '../rclone/client.ts';
 import { ResticError } from '../restic/client.ts';
 import { checkRule, targetCheckView } from '../runs/check.ts';
+import { trialOf } from '../store/trials.ts';
 import { cleanUp, cleanUpRule, noteStateCount, recordPruneEnd, type CleanUpEnd } from '../runs/clean-up.ts';
 import { YieldTimeoutError } from '../runs/queue.ts';
 import { cleanUpHeldBack, resticDetail } from '../runs/runner.ts';
@@ -494,7 +495,7 @@ export function registerTargetRoutes(app: FastifyInstance, deps: AppDeps, log: (
       takenOverAt: target.takenOverAt,
       takeBackPending: target.takeBackPending,
       otherWriter: otherWriterOf(target),
-      check: targetCheckView(target, deps.targets.check(target.id)),
+      check: targetCheckView(target, deps.targets.check(target.id), trialOf(deps.settings, target.id)),
       // Etappe 8 (Design 2.7): fills „Zugang ändern" beforehand; never a password, never the S3 key.
       user: userOf(target),
       // Etappe 10 (Design 1.6): only a NAS without login has the key.

@@ -7,6 +7,7 @@ import { inSavepoint } from './db.ts';
 import { PairStore } from './pairs.ts';
 import { shrinkExpectedKey } from './shrink-expected.ts';
 import { sizeOutdatedKey } from './size-outdated.ts';
+import { usualKey } from './usual.ts';
 import { AlreadyAddedError } from './targets.ts';
 
 export interface Item {
@@ -116,11 +117,11 @@ export class ItemStore {
   }
 
   /** Without `targetIds` the folder ticks the default targets of the area (only targets that are there). */
-  addFolder(folderPath: string, excluded: string[], targetIds?: string[]): Item {
+  addFolder(folderPath: string, excluded: string[], targetIds?: string[], shownName?: string): Item {
     const taken = this.db.prepare('select 1 as found from items where kind = ? and ref = ?').get('folders', folderPath);
     if (taken) throw new AlreadyAddedError();
     const id = randomUUID();
-    const name = path.basename(folderPath) || folderPath;
+    const name = shownName ?? (path.basename(folderPath) || folderPath);
     const targets = targetIds ?? this.areas.defaultTargets('folders');
     const now = this.now().toISOString();
     this.db
@@ -176,6 +177,8 @@ export class ItemStore {
     this.db.prepare('delete from settings where key = ?').run(shrinkExpectedKey(id));
     // Beta, 20.12.2026: and the mark that its size was measured with other subfolders.
     this.db.prepare('delete from settings where key = ?').run(sizeOutdatedKey(id));
+    // Etappe 21: and what was usual for it, in every target.
+    this.db.prepare('delete from settings where substr(key, 1, length(?1)) = ?1').run(usualKey(id, ''));
   }
 
   sourceState(id: string): SourceState {

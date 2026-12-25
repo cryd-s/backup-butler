@@ -129,6 +129,11 @@ export const overviewPart: Pick<
         `The app can’t find the folder ${item}. Is the disk there? Until it is, the folder isn’t backed up; its backups stay.`,
       unreadableItem: (item: string) =>
         `Not all files of ${item} could be read during the last backup. The log says which.`,
+      /** Etappe 21. `now`, `usual`: finished sizes (formatBytes). */
+      grown: (item: string, target: string, now: string, usual: string) =>
+        `The last backup of ${item} to ${target} had ${now} of new data; before that it was ${usual} at most. If you added or changed a lot, that is fine. If not, check that your files there are still as they should be.`,
+      slow: (item: string, target: string, times: number) =>
+        `The last backup of ${item} to ${target} took about ${times} times as long as the longest one before it. If it stays like this, check whether a disk or the connection has become slow.`,
       pairWarning: (item: string, target: string) =>
         `${item} was backed up to ${target}, but with warnings. The log says which.`,
       /** `day`: “today”, “yesterday” or “on 3 Dec” (formatDayWord); `clock`: “03:12” (formatTimeOfDay). */
@@ -138,11 +143,14 @@ export const overviewPart: Pick<
         `Email notifications haven’t been arriving ${sinceDayEn(days)}. Under “Settings” › “Notifications” you can see what is wrong.`,
       notifyFailingHa: (days: number) =>
         `Notifications to Home Assistant haven’t been arriving ${sinceDayEn(days)}. Under “Settings” › “Notifications” you can see what is wrong.`,
-      notifyFailingTelegram: (days: number) =>
-        `Notifications over Telegram haven’t been arriving ${sinceDayEn(days)}. Under “Settings” › “Notifications” you can see what is wrong.`,
+      notifyFailingOver: (name: string, days: number) =>
+        `Notifications over ${name} haven’t been arriving ${sinceDayEn(days)}. Under “Settings” › “Notifications” you can see what is wrong.`,
       noTargetItem: (item: string) =>
         `${item} is turned on but has no destination selected. Open ${item} and choose “${whereAndHowLongText}”.`,
       // Emergency and care (stage 7, Design 4.9). `day` as at runWarning (formatDayWord), `clock` formatTimeOfDay.
+      /** Etappe 21. */
+      trialFailed: (target: string) =>
+        `In a test restore, not all files came back from ${target} as they should. The log says which items are affected. Under “Settings” › “Destinations” you can try again with “Check now”.`,
       checkFailed: (target: string) =>
         `The monthly check found damaged parts in ${target}. Under “Settings” › “Destinations” you can see what to do now.`,
       targetTakenOver: (target: string, day: string, clock: string) =>
@@ -190,6 +198,8 @@ export const overviewPart: Pick<
     /** Stage 7, Design 4.7 (t.status.checking, N4): while a part of a target is checked; no percentage. */
     checking: (target: string, part: number, parts: number, duration: string) => `Checking ${target}: part ${part} of ${parts}, for ${duration}`,
     /** The headline of the box while a part of a target is checked: a check is no backup (like `cleaningUp.title`). */
+    /** Etappe 21: while files are restored on trial. */
+    trying: (target: string, duration: string) => `Test restore of files from ${target}, for ${duration}`,
     checkingTitle: 'Checking destination',
     /** While a run cleans up a target: in place of the entry it backs up. */
     cleaningUp: {
@@ -325,6 +335,16 @@ export const overviewPart: Pick<
       appdataNote: 'never backed up as a whole',
       appdataWhy:
         'The app never backs up the whole appdata folder. Choose the folders inside it that you want to back up; the app backs up a container’s data together with the container under “Docker”.',
+      /** Etappe 21: the boot drive of Unraid, below the picker. */
+      stick: {
+        title: 'Unraid flash drive',
+        text: 'The flash drive holds the settings of Unraid, the license, the users and the templates of your containers. If it breaks, you set up a new one with this backup.',
+        secret:
+          'This includes encrypted passwords and access keys. In the destination everything is encrypted; but anyone who has your backup password or can sign in to this app can get at it. You can only restore the flash drive to another folder, never directly onto it.',
+        add: 'Back up flash drive',
+        missing:
+          'The app can’t see the flash drive: its container is missing the mount “Unraid flash drive”. Add it as a path in Unraid under “Docker” for the app’s container: container path /boot, host path /boot, access mode “Read Only”.',
+      },
       /** A tick was refused: the folder's name before the reason. */
       failedFor: (name: string, reason: string) => `“${name}”: ${reason}`,
       /** Above the ticks of the targets. */
@@ -590,6 +610,14 @@ export const overviewPart: Pick<
     telegram_in_use: 'the connection to Telegram doesn’t work',
     telegram_no_chats: 'the connection to Telegram doesn’t work',
     telegram_error: 'the connection to Telegram doesn’t work',
+    push_address_unknown: 'the address of the service doesn’t exist',
+    push_unreachable: 'the service isn’t answering',
+    push_timeout: 'the service isn’t answering in time',
+    push_tls_failed: 'the encrypted connection doesn’t work',
+    push_token_refused: 'the service refuses the access',
+    push_not_found: 'the service doesn’t know the destination',
+    push_busy: 'the service is busy',
+    push_error: 'the connection to the service doesn’t work',
     expired: 'the app was shut down for too long',
   } satisfies Record<NotifyFailureCode, string>,
   excludeFolders: {

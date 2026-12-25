@@ -229,7 +229,7 @@ describe('Scheduler with takts per kind (Etappe 9)', () => {
       `);
       old.close();
       db = openDatabase(configDir);
-      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 15 });
+      expect(db.prepare('pragma user_version').get()).toEqual({ user_version: 16 });
       targets = new TargetStore(db, () => t);
       kinds = new TargetKindStore(db);
       items = new ItemStore(db, () => t);

@@ -355,4 +355,26 @@ export const MIGRATIONS: readonly string[] = [
   drop table notify_channels;
   alter table notify_channels_new rename to notify_channels;
   `,
+  // ntfy, Gotify and Discord (Etappe 21): three more kinds of channel. The table is built anew as for Telegram; every
+  // channel is carried over as it is. Their secrets are files of NotifySecrets.
+  `
+  create table notify_channels_new (
+    kind text primary key check (kind in ('email', 'ha', 'telegram', 'ntfy', 'gotify', 'discord')),
+    enabled integer not null default 0,
+    on_errors integer not null default 1,
+    on_warnings integer not null default 1,
+    after_runs integer not null default 0,
+    weekly integer not null default 0,
+    settings text not null default '{}',   -- JSON ohne Geheimnis
+    pinned_cert text,                       -- SHA-256 des Zertifikats, Hex mit Doppelpunkten, oder null (nur bei email und ha)
+    last_ok_at text, failing_since text, last_failure text,
+    updated_at text not null
+  ) strict;
+  insert into notify_channels_new (kind, enabled, on_errors, on_warnings, after_runs, weekly, settings, pinned_cert,
+      last_ok_at, failing_since, last_failure, updated_at)
+    select kind, enabled, on_errors, on_warnings, after_runs, weekly, settings, pinned_cert,
+      last_ok_at, failing_since, last_failure, updated_at from notify_channels order by rowid;
+  drop table notify_channels;
+  alter table notify_channels_new rename to notify_channels;
+  `,
 ];

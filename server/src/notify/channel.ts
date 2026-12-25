@@ -1,18 +1,21 @@
-import type { EmailSettings, HaServicesResult, HaSettings, NotifyFailureCode, TelegramChatsResult, TelegramSettings } from '../api-types.ts';
+import type { EmailSettings, HaServicesResult, HaSettings, NotifyFailureCode, PushKind, PushSettings, TelegramChatsResult, TelegramSettings } from '../api-types.ts';
 import { listHaServices, sendHa } from './ha.ts';
+import { sendPush } from './push.ts';
 import { sendEmail } from './smtp.ts';
 import { findTelegramChats, sendTelegram } from './telegram.ts';
 
-// The three ways a message leaves the app (Design 9, 10, 12): e-mail over the app's own SMTP sender, Home Assistant
-// over its REST interface, and Telegram over its Bot API. The bodies of the senders are in smtp.ts, ha.ts and
-// telegram.ts; this file is the one door to them.
+// The ways a message leaves the app (Design 9, 10, 12): e-mail over the app's own SMTP sender, Home Assistant
+// over its REST interface, Telegram over its Bot API, and ntfy, Gotify and Discord (push.ts). The bodies of the senders are in smtp.ts, ha.ts,
+// telegram.ts and push.ts; this file is the one door to them.
 
 export interface OutgoingMessage { subject: string; body: string; shortBody: string }
 export interface EmailConfig { kind: 'email'; settings: EmailSettings; password: string | null; pinnedCert: string | null; serverName: string }
 export interface HaConfig { kind: 'ha'; settings: HaSettings; token: string; pinnedCert: string | null }
 /** `token`: the bot token; it is part of the address Telegram is called at, so it never goes anywhere but to the sender. */
 export interface TelegramConfig { kind: 'telegram'; settings: TelegramSettings; token: string }
-export type ChannelConfig = EmailConfig | HaConfig | TelegramConfig;
+/** `token`: null only where none is set (ntfy without an access key). */
+export interface PushConfig { kind: PushKind; settings: PushSettings; token: string | null }
+export type ChannelConfig = EmailConfig | HaConfig | TelegramConfig | PushConfig;
 export interface SendFailure { code: NotifyFailureCode; certificate?: { sha256: string } }
 export type SendResult = { ok: true } | { ok: false; failure: SendFailure };
 export interface HaAccess { address: string; token: string; pinnedCert: string | null }
@@ -33,6 +36,7 @@ export const PERMANENT_FAILURES: ReadonlySet<NotifyFailureCode> = new Set<Notify
   // Telegram: what only the user can put right. A failed handshake is not among them: the host is fixed, so it is the
   // network on the way (a sign-in page of a router, a wrong clock), and that may pass.
   'telegram_token_refused', 'telegram_chat_not_found', 'telegram_blocked',
+  'push_token_refused', 'push_not_found',
 ]);
 
 /** Runs `call`; whatever it throws, synchronously or as a rejection, becomes `fallback`. The error itself is dropped. */
@@ -53,7 +57,8 @@ export function realChannels(): Channels {
     send(channel, message) {
       if (channel.kind === 'email') return guarded<SendResult>(() => sendEmail(channel, message), { ok: false, failure: { code: 'mail_protocol' } });
       if (channel.kind === 'ha') return guarded<SendResult>(() => sendHa(channel, message), { ok: false, failure: { code: 'ha_error' } });
-      return guarded<SendResult>(() => sendTelegram(channel, message), { ok: false, failure: { code: 'telegram_error' } });
+      if (channel.kind === 'telegram') return guarded<SendResult>(() => sendTelegram(channel, message), { ok: false, failure: { code: 'telegram_error' } });
+      return guarded<SendResult>(() => sendPush(channel, message), { ok: false, failure: { code: 'push_error' } });
     },
     haServices(access) {
       return guarded<HaServicesResult>(() => listHaServices(access), { ok: false, failure: { code: 'ha_error' } });

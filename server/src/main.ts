@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { RunKind } from './api-types.ts';
@@ -12,7 +13,7 @@ import { prepareDemo, prepareEmptyDemo } from './demo/sample.ts';
 import { createConnectService, undoCutOffConnect } from './app-settings/connect.ts';
 import { createDocumentSource } from './app-settings/document.ts';
 import { createAppSettingsSaver } from './app-settings/save.ts';
-import { writeSkipMarker } from './fs/paths.ts';
+import { writeSkipMarker, setStickDir } from './fs/paths.ts';
 import { DockerCatalog, journalSetAsideIds } from './docker/catalog.ts';
 import { createDemoDocker } from './docker/demo.ts';
 import { createEngine, type DockerEngine } from './docker/engine.ts';
@@ -30,6 +31,7 @@ import {
   VM_LIMITS, type Limits, type VmLimits,
 } from './limits.ts';
 import { realChannels } from './notify/channel.ts';
+import { Heartbeat } from './notify/heartbeat.ts';
 import { Notifier, quietOf } from './notify/notifier.ts';
 import { Outbox } from './notify/outbox.ts';
 import { localDay, midnightBefore } from './overview/days.ts';
@@ -46,6 +48,7 @@ import { CopySizes } from './runs/copy-size.ts';
 import { RunEvents } from './runs/events.ts';
 import { RunQueue } from './runs/queue.ts';
 import { checkTmpDirOf, clearCheckTmp } from './runs/check.ts';
+import { trialTmpDirOf } from './runs/trial.ts';
 import { cleanUpHeldBack, LOCKS_SUSPECT_MS, LOCKS_SUSPECT_SETTING, locksSuspect } from './runs/runner.ts';
 import { isPathKind } from './targets/kinds.ts';
 import { Scheduler } from './schedule/scheduler.ts';
@@ -526,6 +529,12 @@ export async function start(
     await clearCheckTmp(checkTmpDirOf(config.configDir)).catch((err: unknown) => {
       log(`Vorläufiger Ordner des Prüfens nicht geleert: ${err instanceof Error ? err.name : typeof err}`);
     });
+    // Etappe 21: before anything reads a folder.
+    setStickDir(config.stickDir);
+    // Etappe 21: the same for files a trial restore that was cut off left there.
+    await fsp.rm(trialTmpDirOf(config.configDir), { recursive: true, force: true }).catch((err: unknown) => {
+      log(`Ordner der Probe nicht geleert: ${err instanceof Error ? err.name : typeof err}`);
+    });
     // Before the queue and the scheduler: the folder of a set-up that was cut off must not keep a password or a key.
     removeOrphanedTargetSecrets(targetSecrets, targets, log);
     // Whatever a previous run left in the meta folder (descriptions, templates) goes now; the crash list below needs none of it.
@@ -699,6 +708,8 @@ export async function start(
       settings,
       // Etappe 16: the mark the routes set when an entry leaves out more; the next stored backup sets no hold for it.
       shrinkExpected: settings,
+      usual: settings,
+      trials: settings,
       // Etappe 9 (R16): the numbers restic forget keeps per kind, and the rhythm of a kind a copy is judged by.
       targetKinds,
       copySizes,
@@ -782,7 +793,9 @@ export async function start(
       nextBackupAt: async (now) => (await overview.getOverview(now)).status.nextBackupAt,
       appStartedAt,
     });
-    const runningNotify = { stop: () => { notifier.stop(); outbox.stop(); } };
+    // The sign of life for a watching service (Etappe 21): stands beside the channels and stops with them.
+    const heartbeat = new Heartbeat({ settings, secrets: notifySecrets, runs, events, log });
+    const runningNotify = { stop: () => { notifier.stop(); outbox.stop(); heartbeat.stop(); } };
     notifyHandle = runningNotify;
 
     // „Vorhandenes Backup verbinden" (Etappe 7, Design 3). N5: right after „Übernehmen" every switched-on channel gets
@@ -845,6 +858,7 @@ export async function start(
       // The same catalog as the overview's: one look at libvirt for both.
       vm: { catalog: vmCatalog, vms },
       notify: { store: notifyStore, secrets: notifySecrets, channels, notifier },
+      ping: heartbeat,
       connect,
       // „Schlüssel vom Ausdruck zurücklegen" (Etappe 8, Design 4.2): proven at the targets with the same restic, no gate.
       emergencyKeyPutBack: createEmergencyKeyPutBack({
@@ -863,6 +877,7 @@ export async function start(
     // Then the notifications: the outbox first gives up what is too old, the notifier looks 2 minutes after the start.
     outbox.start();
     notifier.start();
+    heartbeat.start();
 
     timer = setInterval(() => {
       purgeExpiredSessions(sessions, log);

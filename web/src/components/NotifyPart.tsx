@@ -1,4 +1,4 @@
-import type { EmailChannelView, HaChannelView, NotifyChannelKind, NotifyChoices, NotifyView, TelegramChannelView } from '@api';
+import type { EmailChannelView, HaChannelView, NotifyChannelKind, NotifyChoices, NotifyView, PushChannelView, PushKind, TelegramChannelView } from '@api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import {
@@ -8,6 +8,7 @@ import {
   setNotifyChoices,
   testEmailChannel,
   testHaChannel,
+  testPushChannel,
   testTelegramChannel,
 } from '../api.ts';
 import { formatDayWord, formatSinceDayWord, formatTimeOfDay } from '../format.ts';
@@ -17,20 +18,24 @@ import { Checkbox } from './Checkbox.tsx';
 import { Dialog } from './Dialog.tsx';
 import { NotifyEmailDialog } from './NotifyEmailDialog.tsx';
 import { NotifyHaDialog } from './NotifyHaDialog.tsx';
+import { NotifyPushDialog } from './NotifyPushDialog.tsx';
 import { NotifyTelegramDialog } from './NotifyTelegramDialog.tsx';
 import { StateIcon } from './StateIcon.tsx';
 import { Switch } from './Switch.tsx';
 import '../styles/setup-backup.css';
 import '../styles/settings.css';
 
-// The part „Benachrichtigungen" of the settings (Design 11): three cards, e-mail, Home Assistant and Telegram, each with
-// its dialog. The view comes from ['notify']; a change of a channel on the server (event 'notify') loads it again.
+// The part „Benachrichtigungen" of the settings (Design 11): one card per channel, each with its dialog (ntfy, Gotify
+// and Discord share one). The view comes from ['notify']; a change of a channel on the server (event 'notify') loads it again.
 
-type ChannelView = EmailChannelView | HaChannelView | TelegramChannelView;
+type ChannelView = EmailChannelView | HaChannelView | TelegramChannelView | PushChannelView;
+const PUSH_KINDS = ['ntfy', 'gotify', 'discord'] as const satisfies readonly PushKind[];
+const isPushKind = (kind: NotifyChannelKind): kind is PushKind => (PUSH_KINDS as readonly NotifyChannelKind[]).includes(kind);
 const isEmail = (view: ChannelView): view is EmailChannelView => 'host' in view;
 const isTelegram = (view: ChannelView): view is TelegramChannelView => 'chatId' in view;
+const isPush = (view: ChannelView): view is PushChannelView => 'topic' in view;
 /** The failure a channel names when the code says nothing more: for a message that waited too long, and on the card. */
-const generalFailure = (view: ChannelView) => (isEmail(view) ? 'mail_protocol' : isTelegram(view) ? 'telegram_error' : 'ha_error');
+const generalFailure = (view: ChannelView) => (isEmail(view) ? 'mail_protocol' : isTelegram(view) ? 'telegram_error' : isPush(view) ? 'push_error' : 'ha_error');
 
 /** The four ticks, in the order of the card. */
 const CHOICES = ['onErrors', 'onWarnings', 'afterRuns', 'weekly'] as const satisfies readonly (keyof NotifyChoices)[];
@@ -41,14 +46,15 @@ const failureOf = (caught: unknown) => (caught instanceof ApiFailure ? caught : 
 const CERTIFICATE_CODES = new Set(['mail_cert_untrusted', 'mail_cert_changed', 'ha_cert_untrusted', 'ha_cert_changed']);
 
 /** What „Test senden" on a card said, from the stored values: one sentence, or two lines for a certificate. */
-function testAnswer(view: ChannelView, result: Awaited<ReturnType<typeof testEmailChannel>>): string[] {
+function testAnswer(kind: NotifyChannelKind, view: ChannelView, result: Awaited<ReturnType<typeof testEmailChannel>>): string[] {
   const texts = t.settings.notify.answers;
   if (result.ok) {
     if (isEmail(view)) return [texts.emailSent];
+    if (isPush(view)) return [texts.pushSent(t.settings.notify[kind].title)];
     return [isTelegram(view) ? texts.telegramSent(view.chatLabel, view.chatId) : texts.haSent(view.serviceLabel)];
   }
   const code = result.failure.code === 'expired' ? generalFailure(view) : result.failure.code;
-  const ha = isEmail(view) || isTelegram(view) ? null : view;
+  const ha = isEmail(view) || isTelegram(view) || isPush(view) ? null : view;
   const facts = {
     host: isEmail(view) ? view.host : '', port: isEmail(view) ? view.port : 0, from: isEmail(view) ? view.from : '',
     to: isEmail(view) ? view.to : '', address: ha?.address ?? '', service: ha?.service ?? '',
@@ -174,8 +180,8 @@ function ChannelCard(props: {
     setAnswer(null);
     setTesting(true);
     try {
-      const result = await (isEmail(view) ? testEmailChannel() : isTelegram(view) ? testTelegramChannel() : testHaChannel());
-      setAnswer(testAnswer(view, result));
+      const result = await (isPushKind(kind) ? testPushChannel(kind) : isEmail(view) ? testEmailChannel() : isTelegram(view) ? testTelegramChannel() : testHaChannel());
+      setAnswer(testAnswer(kind, view, result));
     } catch (caught) {
       const failure = failed(caught);
       setAnswer([errorText(failure.code, failure.retryAfterSeconds)]);
@@ -228,6 +234,8 @@ function ChannelCard(props: {
     ? t.settings.notify.email.line(view.to, view.host)
     : isTelegram(view)
       ? t.settings.notify.telegram.line(view.chatLabel, view.chatId)
+      : isPush(view)
+        ? t.settings.notify.pushLine(view.topic, view.address)
       : t.settings.notify.ha.line(view.serviceLabel, view.address);
 
   return (
@@ -335,12 +343,32 @@ export function NotifyPart() {
           onChanged={(view) => put('telegram', view)}
           onReload={reload}
         />
+        {PUSH_KINDS.map((kind) => (
+          <ChannelCard
+            key={kind}
+            kind={kind}
+            view={query.data[kind] ?? null}
+            onSetUp={() => setDialog(kind)}
+            onChanged={(view) => put(kind, view)}
+            onReload={reload}
+          />
+        ))}
       </div>
       {dialog === 'email' && (
         <NotifyEmailDialog view={email} demo={demo} onSaved={(view) => put('email', view)} onReload={reload} onClose={() => setDialog(null)} />
       )}
       {dialog === 'ha' && (
         <NotifyHaDialog view={ha} demo={demo} onSaved={(view) => put('ha', view)} onReload={reload} onClose={() => setDialog(null)} />
+      )}
+      {dialog !== null && isPushKind(dialog) && (
+        <NotifyPushDialog
+          kind={dialog}
+          view={query.data[dialog] ?? null}
+          demo={demo}
+          onSaved={(view) => put(dialog, view)}
+          onReload={reload}
+          onClose={() => setDialog(null)}
+        />
       )}
       {dialog === 'telegram' && (
         <NotifyTelegramDialog

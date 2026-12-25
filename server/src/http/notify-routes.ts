@@ -1,16 +1,17 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type {
   ApiErrorBody, ApiErrorCode, EmailChannelView, EmailInput, EmailProvider, EmailSecurity, HaChannelView, HaInput, HaServicesResult,
-  NotifyChannelKind, NotifyChoices, NotifyTestResult, NotifyView, TelegramChannelView, TelegramChatsResult, TelegramInput,
+  NotifyChannelKind, NotifyChoices, NotifyTestResult, NotifyView, PushChannelView, PushInput, PushKind, TelegramChannelView, TelegramChatsResult, TelegramInput,
 } from '../api-types.ts';
 import { TELEGRAM_CHAT_LABEL_MAX, TELEGRAM_MAX_CHATS } from '../limits.ts';
 import type { ChannelConfig, Channels } from '../notify/channel.ts';
 import type { Notifier } from '../notify/notifier.ts';
 import { chatsLimitOf, internalErrorLine, listLimitOf, sendLimited, sendLimitOf } from '../notify/outbox.ts';
+import { isPushKind, NTFY_TOPIC, PUSH_KINDS, pushAddressOf, pushSecretOf } from '../notify/push.ts';
 import { TELEGRAM_CHAT_ID, TELEGRAM_TOKEN } from '../notify/telegram.ts';
 import { languageOf, type Lang } from '../language.ts';
 import { notifyTextsFor } from '../notify/texts-lang.ts';
-import type { NotifySecretName, NotifySecrets } from '../secrets/notify.ts';
+import { SECRET_OF, type NotifySecretName, type NotifySecrets } from '../secrets/notify.ts';
 import { DEFAULT_CHOICES, type NotifyStore, type StoredChannel } from '../store/notify.ts';
 import type { AppDeps } from './app.ts';
 
@@ -37,7 +38,6 @@ const SECURITIES: ReadonlySet<string> = new Set<EmailSecurity>(['tls', 'starttls
 const CHOICE_KEYS = ['enabled', 'onErrors', 'onWarnings', 'afterRuns', 'weekly'] as const satisfies readonly (keyof NotifyChoices)[];
 /** Design 17: in the demo the app sends only here. */
 const DEMO_HOSTS: ReadonlySet<string> = new Set(['127.0.0.1', 'localhost']);
-const SECRET_OF: Record<NotifyChannelKind, NotifySecretName> = { email: 'email-password', ha: 'ha-token', telegram: 'telegram-token' };
 /** As X509Certificate.fingerprint256: 32 bytes in upper-case hex, joined by ':'. */
 const FINGERPRINT = /^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/;
 /** Design 10.1 „Adressen": one address, ASCII, local@domain, no space, `<`, `>` or comma, at most 254 characters. */
@@ -58,7 +58,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function kindOf(value: unknown): NotifyChannelKind | null {
-  return value === 'email' || value === 'ha' || value === 'telegram' ? value : null;
+  return value === 'email' || value === 'ha' || value === 'telegram' || isPushKind(value) ? value : null;
 }
 
 function validAddress(text: string): boolean {
@@ -201,6 +201,39 @@ function chatLabelOf(value: unknown): string {
   return Array.from(value.replace(/\s+/g, ' ').trim()).slice(0, TELEGRAM_CHAT_LABEL_MAX).join('').trim();
 }
 
+/**
+ * PushInput checked, or the refusal of the first field that is wrong. `storedFor` says whether the stored secret belongs
+ * to this address: a key never goes to another server than the one it was typed for. ntfy may go without one.
+ */
+function pushInputOf(kind: PushKind, body: unknown, storedFor: (address: string) => boolean, demo: boolean): PushInput | Refusal {
+  if (!isRecord(body)) return no('invalid_input', 'address');
+  const wrong = typesOf(body, ['address', 'topic'], ['token']);
+  if (wrong !== null) return wrong;
+  const broken = lineBreakIn(body, ['address', 'topic', 'token']);
+  if (broken !== null) return broken;
+  let address = '';
+  let topic = '';
+  if (kind !== 'discord') {
+    const typed = pushAddressOf(body.address as string);
+    if (typed === null) return no('notify_push_address_invalid', 'address');
+    address = typed;
+    if (kind === 'ntfy') {
+      topic = (body.topic as string).trim();
+      if (!NTFY_TOPIC.test(topic)) return no('notify_push_topic_invalid', 'topic');
+    }
+  }
+  if (demo && (kind === 'discord' || !DEMO_HOSTS.has(new URL(address).hostname))) return no('notify_demo_local_only', kind === 'discord' ? 'token' : 'address');
+  const token = (body.token as string | undefined)?.trim();
+  if (token === undefined) {
+    if (kind !== 'ntfy' && !storedFor(address)) return no(kind === 'discord' ? 'notify_push_webhook_invalid' : 'notify_push_token_invalid', 'token');
+    return { address, topic };
+  }
+  if (token === '' && kind === 'ntfy') return { address, topic, token };
+  const secret = pushSecretOf(kind, token);
+  if (secret === null) return no(kind === 'discord' ? 'notify_push_webhook_invalid' : 'notify_push_token_invalid', 'token');
+  return { address, topic, token: secret };
+}
+
 function isRefusal<T extends object>(value: T | Refusal): value is Refusal {
   return 'refused' in value;
 }
@@ -221,14 +254,14 @@ export function registerNotifyRoutes(app: FastifyInstance, deps: AppDeps & { not
     }
   }
 
-  function viewOf(channel: StoredChannel): EmailChannelView | HaChannelView | TelegramChannelView {
+  function viewOf(channel: StoredChannel): EmailChannelView | HaChannelView | TelegramChannelView | PushChannelView {
     const state = {
       ...channel.choices, lastOkAt: channel.lastOkAt, failingSince: channel.failingSince, lastFailure: channel.lastFailure,
       waiting: notify.store.outbox(channel.kind).length, pinnedCert: channel.pinnedCert,
     };
     if (channel.kind === 'email') return { ...state, ...channel.settings, passwordSet: secretSet('email-password') };
     if (channel.kind === 'ha') return { ...state, ...channel.settings, tokenSet: secretSet('ha-token') };
-    return { ...state, ...channel.settings, tokenSet: secretSet('telegram-token') };
+    return { ...state, ...channel.settings, tokenSet: secretSet(SECRET_OF[channel.kind]) };
   }
 
   const changed = () => deps.events.emit({ type: 'changed', what: 'notify' });
@@ -290,7 +323,12 @@ export function registerNotifyRoutes(app: FastifyInstance, deps: AppDeps & { not
     const email = notify.store.channel('email');
     const ha = notify.store.channel('ha');
     const telegram = notify.store.channel('telegram');
+    const push = (kind: PushKind) => {
+      const channel = notify.store.channel(kind);
+      return channel === null ? null : viewOf(channel) as PushChannelView;
+    };
     return {
+      ntfy: push('ntfy'), gotify: push('gotify'), discord: push('discord'),
       email: email === null ? null : viewOf(email) as EmailChannelView,
       ha: ha === null ? null : viewOf(ha) as HaChannelView,
       telegram: telegram === null ? null : viewOf(telegram) as TelegramChannelView,
@@ -337,6 +375,41 @@ export function registerNotifyRoutes(app: FastifyInstance, deps: AppDeps & { not
     const saved = await saveInOrder('telegram', before, { now: secret, was: storedToken }, () => notify.store.saveChannel('telegram', settings));
     return viewOf(saved);
   });
+
+  for (const kind of PUSH_KINDS) {
+    const read = () => {
+      const stored = notify.store.channel(kind);
+      const secret = notify.secrets.get(SECRET_OF[kind]);
+      const sameAddress = (address: string) => stored !== null && 'topic' in stored.settings && stored.settings.address === address;
+      return { stored, secret, sameAddress, storedFor: (address: string) => secret !== null && sameAddress(address) };
+    };
+    /** What the message goes with: the typed secret, the stored one where it belongs to the address, else none. */
+    const secretFor = (input: PushInput, now: ReturnType<typeof read>): string | null =>
+      input.token === undefined ? (now.storedFor(input.address) ? now.secret : null) : input.token === '' ? null : input.token;
+
+    app.put(`/api/notify/${kind}`, NAMED_ERRORS, async (request, reply) => {
+      const now = read();
+      const input = pushInputOf(kind, request.body, now.storedFor, deps.demo);
+      if (isRefusal(input)) return refuse(reply, input);
+      const settings = { address: input.address, topic: input.topic };
+      const saved = await saveInOrder(kind, now.stored, { now: secretFor(input, now), was: now.secret }, () => notify.store.saveChannel(kind, settings));
+      return viewOf(saved);
+    });
+
+    app.post(`/api/notify/${kind}/test`, NAMED_ERRORS, async (request, reply) => {
+      const now = read();
+      const { stored } = now;
+      if (request.body === undefined || request.body === null) {
+        if (stored === null || !('topic' in stored.settings)) return notFound(reply);
+        const { settings } = stored;
+        return runTest(kind, reply, () => ({ kind, settings, token: now.secret }), stored.choices);
+      }
+      const input = pushInputOf(kind, request.body, now.storedFor, deps.demo);
+      if (isRefusal(input)) return refuse(reply, input);
+      const settings = { address: input.address, topic: input.topic };
+      return runTest(kind, reply, () => ({ kind, settings, token: secretFor(input, now) }), stored?.choices ?? DEFAULT_CHOICES[kind]);
+    });
+  }
 
   app.patch<{ Params: { kind: string } }>('/api/notify/:kind', NAMED_ERRORS, async (request, reply) => {
     const kind = kindOf(request.params.kind);

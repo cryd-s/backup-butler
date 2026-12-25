@@ -153,6 +153,10 @@ export type ApiErrorCode =
   | 'notify_demo_local_only' | 'notify_test_running'
   // Telegram: the bot token or the chat ID has not the form Telegram gives them; in the demo nothing goes to Telegram.
   | 'notify_telegram_token_invalid' | 'notify_telegram_chat_invalid' | 'notify_demo_no_telegram'
+  // ntfy, Gotify, Discord (Etappe 21).
+  | 'notify_push_address_invalid' | 'notify_push_topic_invalid' | 'notify_push_token_invalid' | 'notify_push_webhook_invalid'
+  // The sign of life (Etappe 21): not an address of a check.
+  | 'ping_address_invalid'
   // Notfall und Pflege (Etappe 7): Verbinden (Design 3.6), Prüfen (4.5), zwei Server (2.9), Aufräumen nach einem Schaden (4.11).
   | 'connect_wrong_secret' | 'connect_no_backup' | 'connect_no_settings' | 'connect_settings_newer'
   | 'connect_settings_damaged' | 'connect_key_wrong' | 'connect_expired' | 'connect_not_allowed'
@@ -326,6 +330,8 @@ export interface TargetCheckView {
   damage: { errors: number; brokenPacks: number; repairIndex: boolean } | null;
   /** Only over the internet. */
   downloadEstimateBytes: number | null;
+  /** Etappe 21: how the last trial restore ended; missing before the first. */
+  trial?: { at: string; ok: boolean; files: number; entries: number };
 }
 
 export interface TargetView {
@@ -480,6 +486,12 @@ export interface BrowseResponse {
   entries: FolderEntry[];
 }
 
+/**
+ * GET /api/stick (Etappe 21): the boot drive of Unraid. off: not on this server (the demo); missing: the container does
+ * not see it (the mount „Unraid-Stick" is not set up); ready: it can be added as a folder with `path`; added: it is one.
+ */
+export type StickView = { state: 'off' | 'missing' | 'added' } | { state: 'ready'; path: string; name: string };
+
 export type Health = 'idle' | 'waiting' | 'ok' | 'warning' | 'error';
 export type ReasonLevel = 'error' | 'warning' | 'note';
 interface ReasonBase {
@@ -509,6 +521,10 @@ export type StatusReason = ReasonBase & (
   | { code: 'source_missing'; itemId: string; item: string }
   | { code: 'shrunk'; itemId: string; item: string }
   | { code: 'unreadable'; itemId: string; item: string }
+  /** Etappe 21: the last backup brought far more new data than any of the ones before it (at most usualBytes). */
+  | { code: 'grown'; itemId: string; item: string; targetId: string; target: string; newBytes: number; usualBytes: number }
+  /** Etappe 21: the last backup took `times` times as long as the longest of the ones before it. */
+  | { code: 'slow'; itemId: string; item: string; targetId: string; target: string; times: number }
   | { code: 'pair_warning'; itemId: string; item: string; targetId: string; target: string }
   | { code: 'run_warning'; runId: string; at: string }
   | { code: 'container_paused'; itemId: string; name: string }
@@ -521,6 +537,8 @@ export type StatusReason = ReasonBase & (
   // Notfall und Pflege (Etappe 7, Design 4.9).
   /** days: seit result_at. */
   | { code: 'check_failed'; targetId: string; target: string; days: number }
+  /** Etappe 21: files restored on trial did not come back whole. days: since then. */
+  | { code: 'trial_failed'; targetId: string; target: string; days: number }
   /** at: taken_over_at. */
   | { code: 'target_taken_over'; targetId: string; target: string; at: string }
   /** at: savedAt des fremden Stands. */
@@ -1194,6 +1212,12 @@ export type StepCode =
   | 'check_deferred'
   /** Warning: fewer states than expected, so no check; data { targetName, found, expected }. */
   | 'check_states_missing'
+  /** Etappe 21, info: files restored on trial came back whole; data { targetName, files, entries, seconds }. */
+  | 'trial_restored'
+  /** Etappe 21, error: files of an entry did not, at both tries; data { targetName, item }. */
+  | 'trial_failed'
+  /** Etappe 21, warning: the trial did not finish; data { targetName, reason: FailureReason, limitSeconds? }. */
+  | 'trial_incomplete'
   /** Info: the settings of the app are saved into the target; data { targetName }. */
   | 'app_settings_saved'
   /** Warning: data { targetName, reason: FailureReason, limitSeconds? } (as prune_failed). */
@@ -1268,7 +1292,9 @@ export interface LiveRun {
   /** Set while the run cleans up this target; startedAt: when the clean-up began (Etappe 7, Design 5). */
   cleanUpTarget?: { id: string; name: string; startedAt: string };
   /** Design 4.7: während ein Teil geprüft wird; part zählt ab 1. */
-  checkTarget?: { id: string; name: string; part: number; parts: number; startedAt: string };
+  checkTarget?: { id: string; name: string; part: number; parts: number; startedAt: string;
+    /** Etappe 21: files are being restored on trial; part and parts say nothing then. */
+    trial?: true };
   /** The target of the pair being backed up. */
   targetName?: string;
   /** The target of the pair being backed up (with targetName); not during restore, clean-up or check. */
@@ -1311,7 +1337,9 @@ export type ServerEvent =
 
 // Benachrichtigungen (Etappe 6, Design 14)
 
-export type NotifyChannelKind = 'email' | 'ha' | 'telegram';
+/** Etappe 21: the three that differ only in the address and the form of the message (notify/push.ts). */
+export type PushKind = 'ntfy' | 'gotify' | 'discord';
+export type NotifyChannelKind = 'email' | 'ha' | 'telegram' | PushKind;
 export interface NotifyChoices { enabled: boolean; onErrors: boolean; onWarnings: boolean; afterRuns: boolean; weekly: boolean }
 export type EmailProvider = 'gmail' | 'gmx' | 'webde' | 'tonline' | 'icloud' | 'outlook' | 'other';
 export type EmailSecurity = 'tls' | 'starttls' | 'none';
@@ -1324,6 +1352,8 @@ export interface HaSettings { address: string; service: string; serviceLabel: st
  * `@name` of a public channel; `chatLabel`: the name Telegram gave for it, '' when the ID was typed by hand.
  */
 export interface TelegramSettings { chatId: string; chatLabel: string }
+/** notify_channels.settings of ntfy, Gotify and Discord, without the secret. `topic`: ntfy only; Discord: both ''. */
+export interface PushSettings { address: string; topic: string }
 /** Design 9.3, Reihenfolge der Tabelle; 'expired' zuletzt. */
 export type NotifyFailureCode =
   | 'mail_address_unknown' | 'mail_unreachable' | 'mail_timeout' | 'mail_tls_failed' | 'mail_cert_untrusted' | 'mail_cert_name'
@@ -1336,6 +1366,9 @@ export type NotifyFailureCode =
   | 'telegram_address_unknown' | 'telegram_unreachable' | 'telegram_timeout' | 'telegram_tls_failed'
   | 'telegram_token_refused' | 'telegram_chat_not_found' | 'telegram_blocked' | 'telegram_busy' | 'telegram_in_use'
   | 'telegram_no_chats' | 'telegram_error'
+  // ntfy, Gotify, Discord (Etappe 21).
+  | 'push_address_unknown' | 'push_unreachable' | 'push_timeout' | 'push_tls_failed' | 'push_token_refused' | 'push_not_found'
+  | 'push_busy' | 'push_error'
   | 'expired';
 interface ChannelState extends NotifyChoices {
   lastOkAt: string | null; failingSince: string | null; lastFailure: NotifyFailureCode | null;
@@ -1348,7 +1381,11 @@ export interface EmailChannelView extends ChannelState, EmailSettings { password
 export interface HaChannelView extends ChannelState, HaSettings { tokenSet: boolean }
 /** `pinnedCert` is always null: Telegram's certificate is checked against the known authorities, nothing is pinned. */
 export interface TelegramChannelView extends ChannelState, TelegramSettings { tokenSet: boolean }
-export interface NotifyView { email: EmailChannelView | null; ha: HaChannelView | null; telegram: TelegramChannelView | null; demo: boolean }
+/** `pinnedCert` is always null, as for Telegram. */
+export interface PushChannelView extends ChannelState, PushSettings { tokenSet: boolean }
+export interface NotifyView extends Record<PushKind, PushChannelView | null> {
+  email: EmailChannelView | null; ha: HaChannelView | null; telegram: TelegramChannelView | null; demo: boolean;
+}
 export interface EmailInput extends EmailSettings {
   /** fehlt: behalten; '': entfernen; sonst neu. */
   password?: string;
@@ -1362,12 +1399,25 @@ export type HaServicesResult =
   | { ok: false; failure: { code: NotifyFailureCode; certificate?: { sha256: string } } };
 /** fehlt `token`: der gespeicherte bleibt. */
 export interface TelegramInput extends TelegramSettings { token?: string }
+/** `token` missing: the stored one stays (same address only); '': none (ntfy). For Discord the whole webhook address. */
+export interface PushInput extends PushSettings { token?: string }
 /** A chat that wrote to the bot; `label`: its name as Telegram gives it, cleaned of control characters and cut. */
 export interface TelegramChat { id: string; label: string }
 /** „Chat finden": the chats that wrote to the bot, the one that wrote last first. */
 export type TelegramChatsResult =
   | { ok: true; chats: TelegramChat[] }
   | { ok: false; failure: { code: NotifyFailureCode } };
+
+// Lebenszeichen (Etappe 21)
+
+export type PingFailureCode =
+  | 'ping_address_unknown' | 'ping_unreachable' | 'ping_timeout' | 'ping_tls_failed' | 'ping_not_found' | 'ping_refused' | 'ping_error';
+/** The address is a secret: only its host is told. */
+export interface PingView {
+  set: boolean; enabled: boolean; host: string | null;
+  lastOkAt: string | null; failingSince: string | null; lastFailure: PingFailureCode | null;
+}
+export type PingTestResult = { ok: true } | { ok: false; code: PingFailureCode };
 
 // Wiederherstellen (Etappe 3a)
 

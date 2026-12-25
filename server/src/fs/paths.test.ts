@@ -9,6 +9,7 @@ import {
   folderToList,
   isAppdataShare,
   isInside,
+  isStick,
   listSubfolders,
   markedFolder,
   PathError,
@@ -16,6 +17,7 @@ import {
   readSubfolders,
   realFolderInside,
   resolveInside,
+  setStickDir,
   SKIP_MARKER,
   writeSkipMarker,
 } from './paths.ts';
@@ -34,6 +36,37 @@ describe('paths', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     fs.rmSync(tmp, { recursive: true, force: true });
+  });
+
+  describe('the stick of Unraid (Etappe 21)', () => {
+    let stick: string;
+    beforeEach(() => {
+      stick = path.join(tmp, 'boot');
+      fs.mkdirSync(path.join(stick, 'config'), { recursive: true });
+      setStickDir(stick);
+    });
+    afterEach(() => setStickDir(null));
+    const refused = (code: string) => expect.objectContaining({ code });
+
+    it('is the one folder outside the shares, only as a whole and only when it is really mounted', async () => {
+      // The mount of the templates alone makes the folder, not the stick.
+      await expect(folderToBackUp(root, stick)).rejects.toEqual(refused('path_not_found'));
+      fs.writeFileSync(path.join(stick, 'config', 'ident.cfg'), 'NAME="Tower"');
+      await expect(folderToBackUp(root, stick)).resolves.toBe(stick);
+      await expect(folderToBackUp(root, `${stick}/`)).resolves.toBe(stick);
+      await expect(folderToBackUp(root, path.join(stick, 'config'))).rejects.toEqual(refused('path_not_allowed'));
+      await expect(folderToBackUp(root, tmp)).rejects.toEqual(refused('path_not_allowed'));
+      // A place to restore to, or a folder to list, it is not.
+      await expect(folderToList(root, stick)).rejects.toEqual(refused('path_not_allowed'));
+      expect(() => resolveInside(root, stick)).toThrow(PathError);
+    });
+
+    it('is refused as any folder outside while no stick is named', async () => {
+      fs.writeFileSync(path.join(stick, 'bzimage'), 'x');
+      setStickDir(null);
+      expect(isStick(stick)).toBe(false);
+      await expect(folderToBackUp(root, stick)).rejects.toEqual(refused('path_not_allowed'));
+    });
   });
 
   it('has a PathError with code and name', () => {

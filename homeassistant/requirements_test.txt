@@ -1,2 +1,5 @@
 # Pinned: this version brings Home Assistant 2026.10.4, the one the tests were written against. Raise it on purpose.
 pytest-homeassistant-custom-component==0.13.375
+# Pinned as well: the test package above replaces `habluetooth.util.recover_adapter` before every test, and habluetooth 10
+# no longer has it, so every test would fail before it starts. Raise it together with the line above.
+habluetooth==9.0.0

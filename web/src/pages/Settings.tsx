@@ -9,6 +9,7 @@ import type {
   Overview,
   Schedule,
   TargetView,
+  PushChannelView,
   TelegramChannelView,
 } from '@api';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -55,6 +56,7 @@ import { KeyRevealForm } from '../components/KeyRevealForm.tsx';
 import { MicrosoftSignIn, oneDriveErrorText } from '../components/MicrosoftSignIn.tsx';
 import { HomeAssistantPart } from '../components/HomeAssistantPart.tsx';
 import { NotifyPart } from '../components/NotifyPart.tsx';
+import { PingPart } from '../components/PingPart.tsx';
 import { StateIcon } from '../components/StateIcon.tsx';
 import type { StateKind } from '../components/StateIcon.tsx';
 import { Switch } from '../components/Switch.tsx';
@@ -494,6 +496,16 @@ function checkLine(target: TargetView, now: Date): string | null {
   return texts.lineOk(check.percent, formatDate(check.lastCompleteAt));
 }
 
+/** Etappe 21: how the last trial restore of a target ended; nothing for a target that was never checked nor tried. */
+function trialLine(target: TargetView): string | null {
+  const check = target.check;
+  if (check === null || check.result === 'damaged') return null;
+  const texts = t.settings.targets.check;
+  if (check.trial === undefined) return check.lastCompleteAt === null ? null : texts.trialNever;
+  const day = formatDate(check.trial.at);
+  return check.trial.ok ? texts.trialOk(check.trial.files, check.trial.entries, day) : texts.trialBad(day);
+}
+
 /** „Stichprobe": the share of the stored data a check reads, saved at once; over the internet what it downloads. */
 function PercentField(props: { target: TargetView; check: NonNullable<TargetView['check']>; onSaved(percent: CheckPercent): void }) {
   const { target, check } = props;
@@ -656,6 +668,7 @@ function TargetRow(props: {
   }
 
   const checkText = checkLine(target, props.now);
+  const trialText = trialLine(target);
   const rhythm =
     target.schedule === null
       ? texts.followsOverall(rhythmText(target.effectiveSchedule))
@@ -813,6 +826,7 @@ function TargetRow(props: {
             {target.appSettingsSavedAt === null ? texts.appSettingsNever : texts.appSettingsLine(formatClock(target.appSettingsSavedAt, props.now))}
           </Line>
           {checkText !== null && <Line>{checkText}</Line>}
+          {trialText !== null && <Line>{trialText}</Line>}
           {target.check !== null && <PercentField target={target} check={target.check} onSaved={props.onPercentSaved} />}
           <div className="st-actions">
             {target.takenOverAt === null && (
@@ -2189,7 +2203,7 @@ function TargetsPart(props: {
 
 /** The channel of the notifications in the line of its band (P14): not set up, not arriving, on or off. */
 function channelWord(
-  view: EmailChannelView | HaChannelView | TelegramChannelView | null, words: { on: string; off: string; none: string; failing: string },
+  view: EmailChannelView | HaChannelView | TelegramChannelView | PushChannelView | null, words: { on: string; off: string; none: string; failing: string },
 ): string {
   if (view === null) return words.none;
   if (view.failingSince !== null) return words.failing;
@@ -2293,14 +2307,17 @@ export function Settings(props: { reloadPage?: () => void } = {}) {
   let notifyLine: string;
   let notifyAttention: 'error' | null = null;
   if (notifyQuery.data !== undefined) {
-    const { email, ha, telegram } = notifyQuery.data;
-    // Telegram is named once it is set up: who does not use it reads the line as before.
-    const telegramWord = telegram == null ? '' : ` · ${channelWord(telegram, bands.channel.telegram)}`;
+    const { email, ha } = notifyQuery.data;
+    // The others are named once they are set up: who does not use them reads the line as before.
+    const others = (['telegram', 'ntfy', 'gotify', 'discord'] as const).flatMap((kind) => {
+      const view = notifyQuery.data[kind];
+      return view == null ? [] : [{ view, word: channelWord(view, bands.channel[kind]) }];
+    });
     notifyLine =
-      email === null && ha === null && telegram == null
+      email === null && ha === null && others.length === 0
         ? bands.notifyNone
-        : `${channelWord(email, bands.channel.email)} · ${channelWord(ha, bands.channel.ha)}${telegramWord}`;
-    if (email?.failingSince != null || ha?.failingSince != null || telegram?.failingSince != null) notifyAttention = 'error';
+        : `${channelWord(email, bands.channel.email)} · ${channelWord(ha, bands.channel.ha)}${others.map((other) => ` · ${other.word}`).join('')}`;
+    if (email?.failingSince != null || ha?.failingSince != null || others.some((other) => other.view.failingSince != null)) notifyAttention = 'error';
   } else if (notifyQuery.isError) {
     notifyLine = bands.notifyError;
     notifyAttention = 'error';
@@ -2344,6 +2361,7 @@ export function Settings(props: { reloadPage?: () => void } = {}) {
           onToggle={(open) => parts.set(['benachrichtigungen'], open)}
         >
           <NotifyPart />
+          <PingPart />
         </Fold>
         <Fold
           id="home-assistant"

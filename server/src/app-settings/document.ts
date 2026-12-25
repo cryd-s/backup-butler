@@ -3,7 +3,7 @@ import type { TargetKind } from '../api-types.ts';
 import type { GoogleClientStore } from '../google/client-store.ts';
 import { CATCH_UP_SETTING } from '../schedule/scheduler.ts';
 import { DEFAULT_SCHEDULE_SETTING } from '../schedule/target-schedule.ts';
-import type { NotifySecrets } from '../secrets/notify.ts';
+import type { NotifySecretName, NotifySecrets } from '../secrets/notify.ts';
 import type { TargetSecretFile, TargetSecrets } from '../secrets/targets.ts';
 import { MIGRATIONS } from '../store/migrations.ts';
 import { retentionOf } from '../store/retention.ts';
@@ -72,6 +72,12 @@ export interface DocumentDeps {
 }
 
 const FORMAT = 'unraid-backup-einstellungen';
+/**
+ * Etappe 21: the names in the document and the files of the secrets of ntfy, Gotify and Discord. The address of the sign
+ * of life is left out on purpose: after a move two servers would send the same one, and it would hide that one is off.
+ */
+export const PUSH_SECRETS = { ntfyToken: 'ntfy-token', gotifyToken: 'gotify-token', discordWebhook: 'discord-webhook' } as const satisfies Record<string, NotifySecretName>;
+const isPushSecret = (name: string): name is keyof typeof PUSH_SECRETS => Object.hasOwn(PUSH_SECRETS, name);
 const SECRET_FILES: readonly TargetSecretFile[] = ['rclone.conf', 'ssh-key', 'ssh-key.pub', 'known_hosts', 's3.json'];
 /** The kinds whose rclone.conf is a sign-in (Microsoft, Google): left out at the level 'no_signin'. */
 const SIGNIN_KINDS: ReadonlySet<TargetKind> = new Set<TargetKind>(['onedrive', 'gdrive']);
@@ -166,6 +172,10 @@ export function createDocumentSource(deps: DocumentDeps): AppSettingsDocumentSou
     // The bot token of Telegram: exactly as the access key of Home Assistant, at the same level and nowhere else.
     const telegramToken = deps.notifySecrets.get('telegram-token');
     if (telegramToken !== null) result.telegramToken = telegramToken;
+    for (const [name, file] of Object.entries(PUSH_SECRETS) as [keyof typeof PUSH_SECRETS, NotifySecretName][]) {
+      const secret = deps.notifySecrets.get(file);
+      if (secret !== null) result[name] = secret;
+    }
     return result;
   }
 
@@ -272,7 +282,7 @@ function parseSecrets(value: unknown): AppSettingsDocument['secrets'] {
   }
   const told: AppSettingsDocument['secrets']['notify'] = {};
   for (const [name, text] of Object.entries(notify)) {
-    if ((name !== 'emailPassword' && name !== 'haToken' && name !== 'telegramToken') || typeof text !== 'string') throw damaged();
+    if ((name !== 'emailPassword' && name !== 'haToken' && name !== 'telegramToken' && !isPushSecret(name)) || typeof text !== 'string') throw damaged();
     told[name] = text;
   }
   return { targets: files, googleClient: client, notify: told };

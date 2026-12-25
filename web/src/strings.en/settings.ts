@@ -31,6 +31,9 @@ export const settingsPart: Pick<Texts, 'settings'> = {
         ha: { on: 'Home Assistant on', off: 'Home Assistant off', none: 'Home Assistant not set up', failing: 'Home Assistant isn’t arriving' },
         /** Named in the line only once Telegram is set up. */
         telegram: { on: 'Telegram on', off: 'Telegram off', none: 'Telegram not set up', failing: 'Telegram isn’t arriving' },
+        ntfy: { on: 'ntfy on', off: 'ntfy off', none: 'ntfy not set up', failing: 'ntfy isn’t arriving' },
+        gotify: { on: 'Gotify on', off: 'Gotify off', none: 'Gotify not set up', failing: 'Gotify isn’t arriving' },
+        discord: { on: 'Discord on', off: 'Discord off', none: 'Discord not set up', failing: 'Discord isn’t arriving' },
       },
       securityOk: 'Backup password set · Emergency key confirmed',
       securityKeyOpen: 'Backup password set · Emergency key not confirmed yet',
@@ -163,6 +166,11 @@ export const settingsPart: Pick<Texts, 'settings'> = {
         lineNeverDue: 'Checked: not yet. The first check is due; it comes with the next fitting backup or with “Check now”.',
         lineOpen: (day: string, done: number, parts: number) =>
           `Check started on ${day}: ${done} of ${parts} parts checked. It continues with the next fitting backup or with “Check now”.`,
+        /** Etappe 21: the last trial restore. */
+        trialOk: (files: number, entries: number, day: string) =>
+          `Test restore: ${files === 1 ? 'one file' : `${files} files`} from ${entries === 1 ? 'one item' : `${entries} items`} on ${day}, OK`,
+        trialBad: (day: string) => `Test restore on ${day}: not all files came back as they should. The log says which items are affected.`,
+        trialNever: 'Test restore: not yet. The app does this by itself once a month, together with a backup, or now with “Check now”.',
         now: 'Check now',
         percent: 'Sample',
         percentHint: 'This much of the stored data the app really reads from the destination every month. A different part each month.',
@@ -414,6 +422,37 @@ export const settingsPart: Pick<Texts, 'settings'> = {
         text: 'Open your dashboard in Home Assistant, choose “Add card” and search for “Backup Butler”. If the card is missing there, reload the page of Home Assistant once.',
       },
     },
+    /** The sign of life under the notifications (Etappe 21). */
+    ping: {
+      title: 'Sign of life',
+      intro: 'After every backup run the app calls a watching service on the internet. If the call stays away, for example because the whole server is off, the service warns you.',
+      how: 'Create a check at healthchecks.io (or your own Healthchecks), set there how often your backup runs, and copy its address here.',
+      address: 'Address of the check',
+      switchLabel: 'Send a sign of life',
+      line: (host: string) => `To ${host}. Backing up a single entry by hand doesn’t count.`,
+      setUp: 'Set up',
+      change: 'Change',
+      save: 'Save',
+      test: 'Send test',
+      cancel: 'Cancel',
+      removeAskButton: 'Remove …',
+      removeAsk: 'Remove the sign of life? The address will be deleted. Delete the check at the service too, or it will report your backup as missing.',
+      remove: 'Remove',
+      never: 'No sign of life sent yet.',
+      lastOk: (day: string, time: string) => `Last arrived: ${day} at ${time}.`,
+      failing: (since: string, time: string) => `Hasn’t been arriving ${since}, ${time}.`,
+      sent: 'Sent. The service accepted the sign of life.',
+      loadError: 'The sign of life can’t be loaded right now.',
+      failures: {
+        ping_address_unknown: 'The server can’t find this address. Check that it is right and that the server is online.',
+        ping_unreachable: 'The service doesn’t answer.',
+        ping_timeout: 'The service didn’t answer in time.',
+        ping_tls_failed: 'The encrypted connection to the service failed.',
+        ping_not_found: 'The service doesn’t know this check. Copy the address once more.',
+        ping_refused: 'The service refused the sign of life.',
+        ping_error: 'The sign of life couldn’t be sent.',
+      },
+    },
     /** The part "Notifications" with its two cards and dialogs (Etappe 6, Design 10.3, 11 and 17). */
     notify: {
       title: 'Notifications',
@@ -448,6 +487,57 @@ export const settingsPart: Pick<Texts, 'settings'> = {
         removeAsk: 'Remove notifications over Telegram? The settings and the bot token will be deleted.',
         remove: 'Remove',
         cancel: 'Cancel',
+      },
+      ntfy: {
+        title: 'ntfy',
+        intro: 'The app sends a message to a topic at ntfy, through ntfy.sh or your own server.',
+        setUp: 'Set up',
+        switchLabel: 'Notifications over ntfy',
+        removeAsk: 'Remove notifications over ntfy? The settings and the access key will be deleted.',
+        remove: 'Remove',
+        cancel: 'Cancel',
+      },
+      gotify: {
+        title: 'Gotify',
+        intro: 'The app sends a message to your own Gotify server.',
+        setUp: 'Set up',
+        switchLabel: 'Notifications over Gotify',
+        removeAsk: 'Remove notifications over Gotify? The settings and the access key will be deleted.',
+        remove: 'Remove',
+        cancel: 'Cancel',
+      },
+      discord: {
+        title: 'Discord',
+        intro: 'The app writes to a channel of your Discord server.',
+        setUp: 'Set up',
+        switchLabel: 'Notifications over Discord',
+        removeAsk: 'Remove notifications over Discord? The webhook address will be deleted.',
+        remove: 'Remove',
+        cancel: 'Cancel',
+      },
+      pushLine: (topic: string, address: string) =>
+        address === '' ? 'To the channel of the webhook' : topic === '' ? `To ${address}` : `To the topic “${topic}” at ${address}`,
+      pushDialog: {
+        address: 'Address of the server',
+        topic: 'Topic',
+        topicHint: 'Subscribe to the same name in the ntfy app. At ntfy.sh everybody who knows the topic can read along: choose a name nobody guesses.',
+        stored: 'Stored. Leave empty to keep the current value.',
+        withoutToken: 'Send without an access key',
+        demoHint: 'In the demo the app only sends to 127.0.0.1.',
+        ntfy: {
+          title: 'Set up ntfy', titleChange: 'Change ntfy',
+          addressHint: 'https://ntfy.sh or the address of your own server.',
+          token: 'Access key (optional)', tokenHint: 'Only needed if your topic is protected. You find it in ntfy under “Account”.',
+        },
+        gotify: {
+          title: 'Set up Gotify', titleChange: 'Change Gotify',
+          addressHint: 'As you open Gotify in the browser, with http:// or https:// in front.',
+          token: 'Access key', tokenHint: 'Create an application in Gotify under “Apps” and copy its token here.',
+        },
+        discord: {
+          title: 'Set up Discord', titleChange: 'Change Discord', addressHint: '',
+          token: 'Webhook address', tokenHint: 'In Discord: settings of the channel, “Integrations”, “Webhooks”, “New Webhook”, then copy the address. Whoever knows it can write to the channel.',
+        },
       },
       choices: {
         onErrors: 'On errors',
@@ -573,6 +663,7 @@ export const settingsPart: Pick<Texts, 'settings'> = {
         haSent: (serviceLabel: string) =>
           `Sent. Home Assistant accepted the message; it should appear at ${serviceLabel} shortly.`,
         servicesFound: (n: number) => (n === 1 ? '1 destination for messages found.' : `${n} destinations for messages found.`),
+        pushSent: (name: string) => `Sent. ${name} accepted the message.`,
         telegramSent: (chatLabel: string, chatId: string) =>
           `Sent. Telegram accepted the message; it should appear in ${chatLabel === '' ? `chat ${chatId}` : `the chat “${chatLabel}”`} shortly.`,
         /** After "Find chat"; `chosen`: the name of the chat that wrote last (its ID when it has no name). */
@@ -631,6 +722,14 @@ export const settingsPart: Pick<Texts, 'settings'> = {
           ha_no_services: () =>
             'Home Assistant knows no destination for messages. Set up the Home Assistant app on your phone; after that it appears in the list.',
           ha_error: () => 'Home Assistant reported an error. Try again later.',
+          push_address_unknown: () => 'The server can’t find this address. Check the spelling and whether the server is online.',
+          push_unreachable: () => 'Nothing answers at this address. Check address and port.',
+          push_timeout: () => 'The service didn’t answer in time. Try again in a moment.',
+          push_tls_failed: () => 'The encrypted connection failed. The app doesn’t accept a self-made certificate here.',
+          push_token_refused: () => 'The service refuses the access. Check the access key and whether it may write.',
+          push_not_found: () => 'The service doesn’t know this destination. Check the address; at Discord the webhook may be gone.',
+          push_busy: () => 'The service isn’t accepting more messages right now. Try again in a few minutes.',
+          push_error: () => 'The service reported an error. Check the address.',
           telegram_address_unknown: () => 'The server can’t find api.telegram.org. Check whether it can reach the internet right now.',
           telegram_unreachable: () => 'Telegram isn’t answering. Is the server connected to the internet right now? Some networks block Telegram.',
           telegram_timeout: () => 'Telegram didn’t answer in time. Try again in a moment.',

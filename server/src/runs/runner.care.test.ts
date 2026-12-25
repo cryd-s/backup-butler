@@ -12,6 +12,7 @@ import { openDatabase } from '../store/db.ts';
 import { ItemStore, type Item } from '../store/items.ts';
 import { PairStore } from '../store/pairs.ts';
 import { RunStore } from '../store/runs.ts';
+import { SettingsStore } from '../store/settings.ts';
 import { TargetStore, type Target } from '../store/targets.ts';
 import type { TargetService } from '../targets/service.ts';
 import { RunEvents } from './events.ts';
@@ -171,6 +172,73 @@ describe('the end of a target in a run (Etappe 7)', () => {
     expect(steps(runId).at(-1)).toMatchObject({ itemName: null, level: 'info', data: { targetName: 'Lokale Platte' } });
     // The saver gets the target as stored now, the run's clock and its signal.
     expect(save).toHaveBeenCalledWith(expect.objectContaining({ id: target.id }), t, controller.signal);
+  });
+
+  describe('the trial restore (Etappe 21)', () => {
+    let settings: SettingsStore;
+    let restore: Mock<ResticClient['restore']>;
+    const tryable = (): Partial<RunnerDeps> => {
+      const base = deps();
+      return {
+        trials: settings,
+        restic: {
+          ...base.restic, restore,
+          walkState: vi.fn<ResticClient['walkState']>(async (_repo, _id, onNode) => {
+            onNode({ path: '/mnt/a.txt', name: 'a.txt', type: 'file', size: 3, mtime: START });
+            return { stopped: false };
+          }),
+        },
+      };
+    };
+
+    beforeEach(() => {
+      settings = new SettingsStore(db);
+      const item = folder('Dokumente');
+      snapshots.mockImplementation(async () => [
+        { id: 'a'.repeat(64), time: START, tags: ['kind-folder', `item-${item.id}`], paths: ['/x'], host: 'homeserver', summary: null },
+      ]);
+      restore = vi.fn<ResticClient['restore']>(async (_repo, _id, _root, _files, to) => {
+        calls.push('restore');
+        fs.mkdirSync(path.join(to, 'mnt'), { recursive: true });
+        fs.writeFileSync(path.join(to, 'mnt', 'a.txt'), 'abc');
+        return { restored: 1, kept: 0, bytes: 3, failed: [], failedCount: 0 };
+      });
+    });
+
+    it('comes by its own time, also when no check is due, and then not again', async () => {
+      expect(await run({ kind: 'all' }, tryable())).toBe('ok');
+      expect(calls).not.toContain('restore');
+      due(target);
+      targets.beginCheckRound(target.id, START);
+      targets.checkCompleted(target.id, START);
+      expect(await run({ kind: 'all' }, tryable())).toBe('ok');
+      expect(codes(runId)).toContain('trial_restored');
+      expect(codes(runId)).not.toContain('checked');
+      expect(liveRuns().some((live) => live.checkTarget?.trial === true)).toBe(true);
+      expect(fs.existsSync(path.join(configDir, 'cache', 'trial'))).toBe(false);
+      calls = [];
+      expect(await run({ kind: 'all' }, tryable())).toBe('ok');
+      expect(calls).not.toContain('restore');
+    });
+
+    it('files that do not come back make the run fail and leave the pairs as they were', async () => {
+      due(target);
+      restore.mockImplementation(async () => ({ restored: 0, kept: 0, bytes: 0, failed: ['/mnt/a.txt'], failedCount: 1 }));
+      expect(await run({ kind: 'all' }, tryable())).toBe('error');
+      expect(steps(runId).find((s) => s.code === 'trial_failed')).toMatchObject({ level: 'error', data: { targetName: 'Lokale Platte', item: 'Dokumente' } });
+      expect(restore).toHaveBeenCalledTimes(2);
+      expect(pairs.ofItem(items.list()[0]!.id)[0]).toMatchObject({ lastResult: 'ok' });
+    });
+
+    it('„Jetzt prüfen" tries the way back every time, after a check in order', async () => {
+      const id = runs.add('manual', { kind: 'target', targetId: target.id }, 'check');
+      expect(await runCheck(deps(tryable()), id, target.id, controller.signal)).toBe('ok');
+      expect(codes(id)).toEqual(['checked', 'trial_restored']);
+      check.mockResolvedValue({ ok: false, summary: { numErrors: 1, brokenPacks: ['x'], suggestRepairIndex: false } } as Awaited<ReturnType<ResticClient['check']>>);
+      const bad = runs.add('manual', { kind: 'target', targetId: target.id }, 'check');
+      expect(await runCheck(deps(tryable()), bad, target.id, controller.signal)).toBe('error');
+      expect(codes(bad)).toEqual(['check_damaged']);
+    });
   });
 
   it('the run tells the browsers after each save of the settings, whatever its outcome', async () => {

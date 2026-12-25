@@ -33,9 +33,9 @@ export type EvaluationCause = 'run_end' | 'regular' | 'start';
  * settings, and the third failed clean-up or save in a row. check_overdue comes with the time and needs a second sighting.
  */
 export const FROM_RUNS: ReadonlySet<StatusReason['code']> = new Set<StatusReason['code']>([
-  'failed', 'pair_warning', 'unreadable', 'shrunk', 'run_warning', 'container_start_failed', 'vm_start_failed',
+  'failed', 'pair_warning', 'unreadable', 'shrunk', 'grown', 'slow', 'run_warning', 'container_start_failed', 'vm_start_failed',
   'vm_restore_incomplete', 'usb_missing', 'target_refused', 'signin_expired',
-  'check_failed', 'target_taken_over', 'other_writer', 'prune_failing', 'app_settings_failing',
+  'check_failed', 'trial_failed', 'target_taken_over', 'other_writer', 'prune_failing', 'app_settings_failing',
 ]);
 
 export interface QuietDeps {

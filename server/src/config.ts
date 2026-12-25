@@ -29,6 +29,8 @@ export interface Config {
   dockerSocket: string;
   /** Unraid's user templates, from TEMPLATES_DIR; in the demo `<demoDir>/templates-user`. */
   templatesDir: string;
+  /** Etappe 21: the boot drive of Unraid, from STICK_DIR; null in the demo. */
+  stickDir: string | null;
   /** Where descriptions and templates of containers wait during a run, from META_ROOT; in the demo `<demoDir>/shm`. */
   metaRoot: string;
   /** Only in demo mode: the absolute folder that holds the demo's config and sample tree. */
@@ -120,6 +122,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     dockerSocket: env.DOCKER_SOCKET || '/var/run/docker.sock',
     templatesDir: empty?.templatesDir
       ?? (demoDir === null ? env.TEMPLATES_DIR || '/boot/config/plugins/dockerMan/templates-user' : path.join(demoDir, 'templates-user')),
+    stickDir: demo ? null : env.STICK_DIR || '/boot',
     metaRoot: empty?.metaRoot ?? (demoDir === null ? env.META_ROOT || '/dev/shm/unraid-backup' : path.join(demoDir, 'shm')),
     demoDir,
     virshBin: env.VIRSH_BIN || 'virsh',

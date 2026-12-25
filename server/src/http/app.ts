@@ -43,6 +43,7 @@ import { registerHaRoutes } from './ha-routes.ts';
 import { registerDockerRoutes } from './docker-routes.ts';
 import { registerItemRoutes } from './item-routes.ts';
 import { registerNotifyRoutes, type NotifyRouteDeps } from './notify-routes.ts';
+import { registerPingRoutes, type PingRouteDeps } from './ping-routes.ts';
 import { registerOverviewRoutes } from './overview-routes.ts';
 import { registerRestoreRoutes } from './restore-routes.ts';
 import { registerRunRoutes, type SetRepeatingTimer } from './run-routes.ts';
@@ -161,6 +162,8 @@ export interface AppDeps {
   logger?: (line: string) => void;
   /** „Benachrichtigungen" (Etappe 6): the store, the secrets, the senders and the notifier; without it no route under /api/notify. */
   notify?: NotifyRouteDeps;
+  /** The sign of life (Etappe 21); without it no route under /api/ping. */
+  ping?: PingRouteDeps;
   /** „Vorhandenes Backup verbinden" (Etappe 7, Design 3); without it no route under /api/setup/connect, and /api/state says false. */
   connect?: ConnectService;
   /** „Schlüssel vom Ausdruck zurücklegen" (Etappe 8); ohne: die Route antwortet 404 not_found. */
@@ -282,6 +285,8 @@ export function buildApp(deps: AppDeps): FastifyInstance {
   registerRestoreRoutes(app, deps, log, checkPassword);
   const notify = deps.notify;
   if (notify !== undefined) registerNotifyRoutes(app, { ...deps, notify }, log);
+  const ping = deps.ping;
+  if (ping !== undefined) registerPingRoutes(app, { ...deps, ping });
 
   // Before the static files and the page fallback: the page asks it for its language, without a session.
   registerLangRoute(app, deps);

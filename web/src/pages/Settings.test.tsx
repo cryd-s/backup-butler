@@ -256,7 +256,7 @@ beforeEach(() => {
   putBackAnswer = null;
   vi.mocked(getTargets).mockResolvedValue([]);
   vi.mocked(getGeneralSettings).mockResolvedValue({ catchUpMissed: true, language: 'de' });
-  vi.mocked(getNotify).mockResolvedValue({ email: null, ha: null, telegram: null, demo: false });
+  vi.mocked(getNotify).mockResolvedValue({ email: null, ha: null, telegram: null, ntfy: null, gotify: null, discord: null, demo: false });
   vi.mocked(getHaKey).mockResolvedValue({ exists: false, createdAt: null, lastUsedAt: null, integrationVersion: null });
   vi.mocked(getDefaultSchedule).mockResolvedValue({ schedule: { kind: 'daily', time: '03:00' } });
   vi.mocked(dropSignIn).mockResolvedValue(undefined);
@@ -3509,21 +3509,21 @@ describe('Settings: six bands that open and close (Etappe 11)', () => {
     ['benachrichtigungen', 'it loads', () => vi.mocked(getNotify).mockReturnValue(never()), 'Lädt …', null],
     ['benachrichtigungen', 'it fails', () => vi.mocked(getNotify).mockRejectedValue(new ApiFailure(0, 'network')), 'Die Benachrichtigungen lassen sich gerade nicht laden.', 'error'],
     ['benachrichtigungen', 'nothing is set up', () => undefined, 'Noch nichts eingerichtet.', null],
-    ['benachrichtigungen', 'e-mail is on', () => vi.mocked(getNotify).mockResolvedValue({ email, ha: null, telegram: null, demo: false }),
+    ['benachrichtigungen', 'e-mail is on', () => vi.mocked(getNotify).mockResolvedValue({ email, ha: null, telegram: null, ntfy: null, gotify: null, discord: null, demo: false }),
       'E-Mail an · Home Assistant nicht eingerichtet', null],
-    ['benachrichtigungen', 'e-mail is off and Home Assistant on', () => vi.mocked(getNotify).mockResolvedValue({ email: { ...email, enabled: false }, ha, telegram: null, demo: false }),
+    ['benachrichtigungen', 'e-mail is off and Home Assistant on', () => vi.mocked(getNotify).mockResolvedValue({ email: { ...email, enabled: false }, ha, telegram: null, ntfy: null, gotify: null, discord: null, demo: false }),
       'E-Mail aus · Home Assistant an', null],
     ['benachrichtigungen', 'nothing arrives by Home Assistant', () => vi.mocked(getNotify).mockResolvedValue({
-      email: null, ha: { ...ha, failingSince: new Date(2026, 11, 9, 4, 0).toISOString(), lastFailure: 'ha_unreachable' }, telegram: null, demo: false,
+      email: null, ha: { ...ha, failingSince: new Date(2026, 11, 9, 4, 0).toISOString(), lastFailure: 'ha_unreachable' }, telegram: null, ntfy: null, gotify: null, discord: null, demo: false,
     }), 'E-Mail nicht eingerichtet · Home Assistant kommt nicht an', 'error'],
     // Telegram is named once it is set up; who does not use it reads the line as before.
-    ['benachrichtigungen', 'only Telegram is set up', () => vi.mocked(getNotify).mockResolvedValue({ email: null, ha: null, telegram, demo: false }),
+    ['benachrichtigungen', 'only Telegram is set up', () => vi.mocked(getNotify).mockResolvedValue({ email: null, ha: null, telegram, ntfy: null, gotify: null, discord: null, demo: false }),
       'E-Mail nicht eingerichtet · Home Assistant nicht eingerichtet · Telegram an', null],
     ['benachrichtigungen', 'e-mail is on and Telegram off', () => vi.mocked(getNotify).mockResolvedValue({
-      email, ha: null, telegram: { ...telegram, enabled: false }, demo: false,
+      email, ha: null, telegram: { ...telegram, enabled: false }, ntfy: null, gotify: null, discord: null, demo: false,
     }), 'E-Mail an · Home Assistant nicht eingerichtet · Telegram aus', null],
     ['benachrichtigungen', 'nothing arrives by Telegram', () => vi.mocked(getNotify).mockResolvedValue({
-      email, ha, telegram: { ...telegram, failingSince: new Date(2026, 11, 9, 4, 0).toISOString(), lastFailure: 'telegram_blocked' }, demo: false,
+      email, ha, telegram: { ...telegram, failingSince: new Date(2026, 11, 9, 4, 0).toISOString(), lastFailure: 'telegram_blocked' }, ntfy: null, gotify: null, discord: null, demo: false,
     }), 'E-Mail an · Home Assistant an · Telegram kommt nicht an', 'error'],
     ['sicherheit', 'all is set', () => undefined, 'Backup-Passwort gesetzt · Notfallschlüssel bestätigt', null],
     ['sicherheit', 'the key is not confirmed', () => { session = { ...SESSION, emergencyKeyConfirmed: false }; },

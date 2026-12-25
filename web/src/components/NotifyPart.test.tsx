@@ -45,7 +45,7 @@ const ha: HaChannelView = {
 
 const telegram: TelegramChannelView = { ...choices, ...state, weekly: false, chatId: '-1001234', chatLabel: 'Familie', tokenSet: true };
 
-const view = (partial: Partial<NotifyView> = {}): NotifyView => ({ email: null, ha: null, telegram: null, demo: false, ...partial });
+const view = (partial: Partial<NotifyView> = {}): NotifyView => ({ email: null, ha: null, telegram: null, ntfy: null, gotify: null, discord: null, demo: false, ...partial });
 
 let client: QueryClient;
 function render(ui: ReactElement) {
@@ -76,7 +76,7 @@ afterEach(() => {
 describe('NotifyPart', () => {
   it('a channel not set up shows its title, text and Einrichten', async () => {
     render(<NotifyPart />);
-    for (const kind of ['email', 'ha', 'telegram'] as const) {
+    for (const kind of ['email', 'ha', 'telegram', 'ntfy', 'gotify', 'discord'] as const) {
       const card = await cardOf(texts[kind].title);
       expect(within(card).getByText(texts[kind].intro)).toBeInTheDocument();
       expect(within(card).getByRole('button', { name: 'Einrichten' })).toBeInTheDocument();
@@ -342,10 +342,10 @@ describe('NotifyPart', () => {
 });
 
 describe('NotifyPart: Telegram', () => {
-  it('the three cards stand in the order e-mail, Home Assistant, Telegram', async () => {
+  it('the cards stand in the order e-mail, Home Assistant, Telegram, ntfy, Gotify, Discord', async () => {
     render(<NotifyPart />);
     await cardOf('Telegram');
-    expect([...document.querySelectorAll('[data-card]')].map((card) => card.getAttribute('data-card'))).toEqual(['email', 'ha', 'telegram']);
+    expect([...document.querySelectorAll('[data-card]')].map((card) => card.getAttribute('data-card'))).toEqual(['email', 'ha', 'telegram', 'ntfy', 'gotify', 'discord']);
   });
 
   it('Einrichten opens the dialog of Telegram', async () => {

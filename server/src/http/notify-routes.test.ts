@@ -110,7 +110,7 @@ const saveHa = (body: object = HA) => keep(put(app, '/api/notify/ha', body, cook
 
 describe('/api/notify', () => {
   it('GET answers both channels with passwordSet and tokenSet and never a secret', async () => {
-    expect((await keep(get(app, '/api/notify', cookie))).json()).toEqual({ email: null, ha: null, telegram: null, demo: false });
+    expect((await keep(get(app, '/api/notify', cookie))).json()).toEqual({ email: null, ha: null, telegram: null, ntfy: null, gotify: null, discord: null, demo: false });
     expect((await saveEmail()).statusCode).toBe(200);
     expect((await saveHa()).statusCode).toBe(200);
     store.enqueue({ channel: 'ha', kind: 'state', subject: 's', body: 'b', shortBody: 'k' }, new Date().toISOString());
@@ -127,7 +127,7 @@ describe('/api/notify', () => {
         ...DEFAULT_CHOICES.ha, ...haSettings, lastOkAt: null, failingSince: null, lastFailure: null, waiting: 1, pinnedCert: null,
         tokenSet: true,
       },
-      telegram: null,
+      telegram: null, ntfy: null, gotify: null, discord: null,
       demo: false,
     });
     expect(res.body).not.toContain(PASSWORD);
@@ -350,7 +350,7 @@ describe('/api/notify', () => {
     db.close();
     await t.close();
     await start(true);
-    expect((await keep(get(app, '/api/notify', cookie))).json()).toEqual({ email: null, ha: null, telegram: null, demo: true });
+    expect((await keep(get(app, '/api/notify', cookie))).json()).toEqual({ email: null, ha: null, telegram: null, ntfy: null, gotify: null, discord: null, demo: true });
     expect((await saveEmail({ ...EMAIL, host: 'localhost' })).statusCode).toBe(200);
     expect((await saveEmail({ ...EMAIL, host: '127.0.0.1' })).statusCode).toBe(200);
     await refused(saveEmail({ ...EMAIL, host: '192.0.2.1' }), 'notify_demo_local_only', 'host');
@@ -912,5 +912,64 @@ describe('/api/notify: Telegram', () => {
     expect(answers.length).toBeGreaterThan(35);
     // It is where it belongs: in its own file, and nowhere else in the data folder.
     expect(secrets.get('telegram-token')).toBe(BOT_TOKEN);
+  });
+});
+
+describe('/api/notify: ntfy, Gotify and Discord (Etappe 21)', () => {
+  const GOTIFY = { address: 'https://gotify.example.org', topic: '', token: 'Ageheim' };
+  const HOOK = `123456789/${'aB3_-'.repeat(10)}`;
+
+  it('saves each, keeps the secret in its file only, and never answers it', async () => {
+    const all = [
+      await put(app, '/api/notify/ntfy', { address: 'https://ntfy.sh/', topic: 'mein-thema' }, cookie),
+      await put(app, '/api/notify/gotify', GOTIFY, cookie),
+      await put(app, '/api/notify/discord', { address: 'egal', topic: 'egal', token: `https://discord.com/api/webhooks/${HOOK}` }, cookie),
+    ];
+    expect(all.map((one) => one.statusCode)).toEqual([200, 200, 200]);
+    expect(all[0]!.json()).toMatchObject({ address: 'https://ntfy.sh', topic: 'mein-thema', tokenSet: false, enabled: true });
+    expect(all[1]!.json()).toMatchObject({ address: GOTIFY.address, topic: '', tokenSet: true });
+    expect(all[2]!.json()).toMatchObject({ address: '', topic: '', tokenSet: true });
+    expect([secrets.get('gotify-token'), secrets.get('discord-webhook'), secrets.get('ntfy-token')]).toEqual(['Ageheim', HOOK, null]);
+    const read = await get(app, '/api/notify', cookie);
+    const rows = JSON.stringify(db.prepare('select * from notify_channels').all());
+    for (const text of [...all.map((one) => one.body), read.body, rows]) {
+      expect(text).not.toContain('Ageheim');
+      expect(text).not.toContain(HOOK);
+    }
+  });
+
+  it('a stored key goes only to the address it was typed for', async () => {
+    await put(app, '/api/notify/gotify', GOTIFY, cookie);
+    const { token: _token, ...without } = GOTIFY;
+    expect((await put(app, '/api/notify/gotify', without, cookie)).statusCode).toBe(200);
+    expect(secrets.get('gotify-token')).toBe('Ageheim');
+    const elsewhere = { ...without, address: 'https://anders.example.org' };
+    for (const answer of [await put(app, '/api/notify/gotify', elsewhere, cookie), await post(app, '/api/notify/gotify/test', elsewhere, cookie)]) {
+      expect([answer.statusCode, answer.json()]).toEqual([400, { error: { code: 'notify_push_token_invalid', field: 'token' } }]);
+    }
+    expect(channels.sent).toEqual([]);
+    await put(app, '/api/notify/ntfy', { address: 'https://ntfy.sh', topic: 'a', token: 'tk_geheim' }, cookie);
+    await post(app, '/api/notify/ntfy/test', { address: 'https://anders.example.org', topic: 'a' }, cookie);
+    expect(channels.sent.at(-1)!.channel).toEqual({ kind: 'ntfy', settings: { address: 'https://anders.example.org', topic: 'a' }, token: null });
+    await put(app, '/api/notify/ntfy', { address: 'https://anders.example.org', topic: 'a' }, cookie);
+    expect(secrets.get('ntfy-token')).toBeNull();
+  });
+
+  it('refuses the first field that is wrong', async () => {
+    const codeOf = async (kind: string, body: object) => (await put(app, `/api/notify/${kind}`, body, cookie)).json().error;
+    expect(await codeOf('ntfy', { address: 'ntfy.sh', topic: 'a' })).toEqual({ code: 'notify_push_address_invalid', field: 'address' });
+    expect(await codeOf('ntfy', { address: 'https://ntfy.sh', topic: 'mein thema' })).toEqual({ code: 'notify_push_topic_invalid', field: 'topic' });
+    expect(await codeOf('gotify', { address: 'https://a.example.org', topic: '' })).toEqual({ code: 'notify_push_token_invalid', field: 'token' });
+    expect(await codeOf('discord', { address: '', topic: '', token: 'https://example.org/api/webhooks/1/x' })).toEqual({ code: 'notify_push_webhook_invalid', field: 'token' });
+  });
+
+  it('tests with the stored values, changes the choices, and removes row and secret', async () => {
+    expect((await post(app, '/api/notify/gotify/test', undefined, cookie)).statusCode).toBe(404);
+    await put(app, '/api/notify/gotify', GOTIFY, cookie);
+    expect((await post(app, '/api/notify/gotify/test', undefined, cookie)).json()).toEqual({ ok: true });
+    expect(channels.sent.at(-1)!.channel).toEqual({ kind: 'gotify', settings: { address: GOTIFY.address, topic: '' }, token: 'Ageheim' });
+    expect((await patch(app, '/api/notify/gotify', { weekly: true }, cookie)).json()).toMatchObject({ weekly: true });
+    expect((await del(app, '/api/notify/gotify', cookie)).statusCode).toBe(204);
+    expect([store.channel('gotify'), secrets.get('gotify-token')]).toEqual([null, null]);
   });
 });

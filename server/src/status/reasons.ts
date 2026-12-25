@@ -5,6 +5,7 @@ import {
 } from '../limits.ts';
 import { dayNumber } from '../schedule/next.ts';
 import type { Target, TargetCheckRow } from '../store/targets.ts';
+import type { TrialResult } from '../store/trials.ts';
 import type { EntryFacts, StatusFacts } from './facts.ts';
 import { keyOf, REASONS, type StatusView } from './view.ts';
 
@@ -188,6 +189,15 @@ function itemWarnings(on: EntryFacts[], skipped: ReadonlySet<string>): StatusRea
     else if (parts.pairs.some((pair) => pair.state === 'unreadable' && !skipped.has(pair.targetId))) {
       out.push(reason({ code: 'unreadable', ...named }));
     }
+    // Etappe 21: the last backup stands out beside the ones before it, in each target by itself.
+    for (const pair of parts.pairs) {
+      const odd = skipped.has(pair.targetId) ? undefined : parts.odd?.get(pair.targetId);
+      if (odd === undefined) continue;
+      const where = { ...named, targetId: pair.targetId, target: pair.targetName };
+      out.push(odd.kind === 'grown'
+        ? reason({ code: 'grown', ...where, newBytes: odd.newBytes, usualBytes: odd.usualBytes })
+        : reason({ code: 'slow', ...where, times: odd.times }));
+    }
   }
   return out;
 }
@@ -198,6 +208,7 @@ function itemWarnings(on: EntryFacts[], skipped: ReadonlySet<string>): StatusRea
  */
 const NOT_A_RUN_WARNING: ReadonlySet<RunStep['code']> = new Set<RunStep['code']>([
   'interrupted', 'cancelled', 'app_settings_failed', 'check_incomplete', 'check_paused', 'check_deferred',
+  'trial_incomplete',
 ]);
 
 /**
@@ -255,13 +266,15 @@ export function otherWriterStands(target: Target): boolean {
  * - 30 check_overdue: checkOverdue, and neither check_failed nor target_taken_over for the target (this app checks no
  *   target another server took over, and refuses „Jetzt prüfen" there); ends with a complete round.
  */
-export function careReasonsOf(target: Target, row: TargetCheckRow | null, now: Date): StatusReason[] {
+export function careReasonsOf(target: Target, row: TargetCheckRow | null, now: Date, trial: TrialResult | null = null): StatusReason[] {
   const named = { targetId: target.id, target: target.name };
   const since = (at: string | null): number => (at === null ? 0 : calendarDaysSince(at, now));
   const out: StatusReason[] = [];
   if (target.takenOverAt !== null) out.push(reason({ code: 'target_taken_over', ...named, at: target.takenOverAt }));
   const damaged = row?.result === 'damaged';
   if (damaged) out.push(reason({ code: 'check_failed', ...named, days: since(row.resultAt) }));
+  // Etappe 21: ends with a trial that brings everything back. A damaged target says it already.
+  if (trial?.ok === false && !damaged) out.push(reason({ code: 'trial_failed', ...named, days: since(trial.at) }));
   if (otherWriterStands(target)) out.push(reason({ code: 'other_writer', ...named, at: target.otherWriterAt! }));
   if (target.pruneFailures >= PRUNE_FAILING_AFTER) out.push(reason({ code: 'prune_failing', ...named, days: since(target.pruneFailedSince) }));
   if (target.appSettingsFailures >= APP_SETTINGS_FAILING_AFTER) {
@@ -339,7 +352,7 @@ export function reasonsOf(facts: StatusFacts, now: Date): StatusReason[] {
     ...[runWarningOf(facts)].flatMap((r) => r ?? []),
     ...notifyReasons(facts, now),
     // Etappe 7: as every reason of a target, only for one a switched-on entry ticks.
-    ...used.flatMap((target) => careReasonsOf(target, facts.checks?.get(target.id) ?? null, now)),
+    ...used.flatMap((target) => careReasonsOf(target, facts.checks?.get(target.id) ?? null, now, facts.trials?.get(target.id) ?? null)),
     ...setupReasons(facts),
   ].sort(compareReasons);
   const serious = all.some((r) => r.level !== 'note');

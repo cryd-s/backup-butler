@@ -114,6 +114,11 @@ const casesOf = (r: Texts['overview']['reasons'], f: Say): Record<Code, Case[]> 
   source_missing: [{ reason: { ...base, code: 'source_missing', itemId: 'i', item: ITEM }, box: r.sourceMissing(ITEM) }],
   shrunk: [{ reason: { ...base, code: 'shrunk', itemId: 'i', item: ITEM }, box: r.shrunk(ITEM) }],
   unreadable: [{ reason: { ...base, code: 'unreadable', itemId: 'i', item: ITEM }, box: r.unreadableItem(ITEM) }],
+  grown: [{
+    reason: { ...base, code: 'grown', itemId: 'i', item: ITEM, targetId: 't', target: TARGET, newBytes: 82_400_000_000, usualBytes: 310_000_000 },
+    box: r.grown(ITEM, TARGET, f.bytes(82_400_000_000), f.bytes(310_000_000)),
+  }],
+  slow: [{ reason: { ...base, code: 'slow', itemId: 'i', item: ITEM, targetId: 't', target: TARGET, times: 4 }, box: r.slow(ITEM, TARGET, 4) }],
   pair_warning: [
     { reason: { ...base, code: 'pair_warning', itemId: 'i', item: ITEM, targetId: 't', target: TARGET }, box: r.pairWarning(ITEM, TARGET) },
   ],
@@ -125,7 +130,7 @@ const casesOf = (r: Texts['overview']['reasons'], f: Say): Record<Code, Case[]> 
   notify_failing: [
     { reason: { ...base, code: 'notify_failing', channel: 'email', days: 1 }, box: r.notifyFailingEmail(1) },
     { reason: { ...base, code: 'notify_failing', channel: 'ha', days: 3 }, box: r.notifyFailingHa(3) },
-    { reason: { ...base, code: 'notify_failing', channel: 'telegram', days: 2 }, box: r.notifyFailingTelegram(2) },
+    { reason: { ...base, code: 'notify_failing', channel: 'telegram', days: 2 }, box: r.notifyFailingOver('Telegram', 2) },
   ],
   no_target: [{ reason: { ...base, code: 'no_target', itemId: 'i', item: ITEM }, box: r.noTargetItem(ITEM) }],
   nothing_on: [{ reason: { ...base, code: 'nothing_on' }, box: r.nothingOn }],
@@ -140,6 +145,7 @@ const casesOf = (r: Texts['overview']['reasons'], f: Say): Record<Code, Case[]> 
     { reason: { ...base, code: 'setup_none_ticked', areas: ['folders', 'vms'] }, box: r.noTargetTickedVms },
   ],
   // Notfall und Pflege (Etappe 7, Design 4.9).
+  trial_failed: [{ reason: { ...base, code: 'trial_failed', targetId: 't', target: TARGET, days: 2 }, box: r.trialFailed(TARGET) }],
   check_failed: [{ reason: { ...base, code: 'check_failed', targetId: 't', target: TARGET, days: 2 }, box: r.checkFailed(TARGET) }],
   target_taken_over: [AT_TODAY, AT_EARLIER].map((at) => ({
     reason: { ...base, code: 'target_taken_over', targetId: 't', target: TARGET, at },
@@ -165,7 +171,7 @@ const EN_CASES = casesOf(en.overview.reasons, ENGLISH);
 describe('the texts of the messages and the page (ZD29)', () => {
   it('every reason says the same in a message as in the box', () => {
     const codes = Object.keys(CASES) as Code[];
-    expect(codes).toHaveLength(34);
+    expect(codes).toHaveLength(37);
     for (const code of codes) {
       for (const { reason, box } of CASES[code]) expect(notifyTexts.reason(reason, NOW), code).toBe(box);
     }
@@ -257,7 +263,7 @@ describe('the texts of the messages and the page (ZD29)', () => {
 describe('the English texts of the messages and the page', () => {
   it('every reason says the same in an English message as in the English box', () => {
     const codes = Object.keys(EN_CASES) as Code[];
-    expect(codes).toHaveLength(34);
+    expect(codes).toHaveLength(37);
     for (const code of codes) {
       for (const { reason, box } of EN_CASES[code]) expect(notifyTextsEn.reason(reason, NOW), code).toBe(box);
     }

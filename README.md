@@ -30,7 +30,11 @@ Under the hood it uses [restic](https://restic.net/) for the backups and [rclone
 - **Restore without the server.** A restore program for Windows, macOS and Linux reads your backups even when the server is dead. No commands needed. You download it [here](#download-the-restore-program).
 - **Emergency key.** The app creates a second key for your backups and asks you to print it or keep it away from the server. With your backups and either the backup password or this key, you get your data back.
 - **Monthly check.** Once a month the app reads the structure of every backup and a sample of the stored data back from the destination, and tells you if something is damaged.
-- **Notifications** by email (through your own mailbox), to Home Assistant and through your own Telegram bot, for example on your phone: on errors, on warnings, after each backup and as a weekly summary.
+- **Trial restore.** Once a month the app also restores a few small files from every destination, compares them with the backup and deletes them again.
+- **Notifications** by email (through your own mailbox), to Home Assistant, through your own Telegram bot, and through ntfy, Gotify or Discord: on errors, on warnings, after each backup and as a weekly summary.
+- **Sign of life.** After each backup run the app can call a watching service such as Healthchecks, which warns you when the call stays away, for example because the whole server is down.
+- **Warning on unusual backups.** The app tells you when a backup had far more new data or took far longer than usual.
+- **Unraid flash drive.** If you want, the app backs it up too. You restore it to another folder, never directly onto the drive.
 
 ## Status: beta
 
@@ -54,7 +58,7 @@ Open the **Apps** tab of your server, search for **Backup Butler** and click **I
 
 ### By hand with the template
 
-If the app is not in the list yet, download the template file `templates/backup-butler.xml` from the repository [cryd-s/docker-templates](https://github.com/cryd-s/docker-templates) and copy it into `/boot/config/plugins/dockerMan/templates-user/` on your server. Then open the **Docker** tab, click **Add Container** and pick the template from the **Template** list. The image is `ghcr.io/cryd-s/backup-butler:latest`.
+If the app is not in the list yet, download the template file `templates/backup-butler.xml` from the repository [cryd-s/docker-templates](https://github.com/cryd-s/docker-templates) and copy it into `/boot/config/plugins/dockerMan/templates-user/` on your server. Then open the **Docker** tab, click **Add Container** and pick the template from the **Template** list. The image is `cryd/backup-butler:latest`.
 
 When the container runs, open `http://<your server>:8484/` in your browser.
 
@@ -125,6 +129,7 @@ The container is **not privileged**. It asks for these access points only:
 | `/var/run/docker.sock` | To list your containers, stop them while they are backed up and start them again. |
 | `/var/run/libvirt` | To list your virtual machines, shut them down while they are backed up and start them again. |
 | The templates folder on the flash drive (`/boot/config/plugins/dockerMan/templates-user`) | To back up and restore the settings of your Docker containers. |
+| `/boot`, read only | To back up the Unraid flash drive, if you turn that on in the app. Optional: without it everything else works. |
 | `/config` | The app's own data (see below). |
 
 ## Languages

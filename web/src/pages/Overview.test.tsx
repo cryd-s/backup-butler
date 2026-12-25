@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ApiFailure,
   addFolder,
+  getStick,
   browse,
   bulkEntries,
   cancelRun,
@@ -62,6 +63,7 @@ vi.mock('../api.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../api.ts')>()),
   getOverview: vi.fn(),
   addFolder: vi.fn(),
+  getStick: vi.fn(),
   getSubfolders: vi.fn(),
   updateItem: vi.fn(),
   removeItem: vi.fn(),
@@ -271,6 +273,7 @@ beforeEach(() => {
   };
   vi.mocked(getOverview).mockResolvedValue(demoFixture);
   vi.mocked(getSubfolders).mockResolvedValue([]);
+  vi.mocked(getStick).mockResolvedValue({ state: 'off' });
   vi.mocked(getFolderSizes).mockResolvedValue({ status: 'none' });
   vi.mocked(getTargets).mockResolvedValue([target()]);
   vi.mocked(browse).mockImplementation(browseShares);
@@ -1357,6 +1360,28 @@ describe('Overview', () => {
         return folderItem({ id: `i-${name}`, name, path });
       });
     }
+
+    it('offers the stick of Unraid when the server sees it, and adds it like a folder (Etappe 21)', async () => {
+      vi.mocked(getStick).mockResolvedValue({ state: 'ready', path: '/boot', name: 'Unraid-Stick' });
+      vi.mocked(addFolder).mockResolvedValue(folderItem({ id: 's1', name: 'Unraid-Stick', path: '/boot' }));
+      await openAdding();
+      expect(within(dialog()).getByRole('heading', { name: 'Unraid-Stick' })).toBeInTheDocument();
+      await userEvent.click(within(dialog()).getByRole('button', { name: 'Stick sichern' }));
+      expect(addFolder).toHaveBeenCalledWith('/boot', [], ['t1']);
+      await waitFor(() => expect(addedPaths()).toEqual(['/boot']));
+      expect(within(dialog()).queryByRole('button', { name: 'Stick sichern' })).not.toBeInTheDocument();
+    });
+
+    it('says how to mount the stick when the server does not see it, and nothing where there is none', async () => {
+      vi.mocked(getStick).mockResolvedValue({ state: 'missing' });
+      await openAdding();
+      expect(within(dialog()).getByText(t.overview.addFolder.stick.missing)).toBeInTheDocument();
+      expect(within(dialog()).queryByRole('button', { name: 'Stick sichern' })).not.toBeInTheDocument();
+      cleanup();
+      vi.mocked(getStick).mockResolvedValue({ state: 'added' });
+      await openAdding();
+      expect(within(dialog()).queryByText(t.overview.addFolder.stick.title)).not.toBeInTheDocument();
+    });
 
     it('adds a folder at its tick; there is no button to confirm, only „Fertig“', async () => {
       const answer = deferred<OverviewItem>();

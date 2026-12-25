@@ -219,7 +219,8 @@ describe('itemState with the new pair states', () => {
 
 describe('Kasten und Gruppen', () => {
   const iso = '2026-12-01T03:00:00.000Z';
-  type WithEntry = Extract<StatusReason, { itemId: string }>['code'];
+  // Etappe 21: grown and slow say something of a backup that is in order; the entry stays where it is.
+  type WithEntry = Exclude<Extract<StatusReason, { itemId: string }>['code'], 'grown' | 'slow'>;
   /** For every code of the server that names an entry: an entry of the fixtures that carries the cause of that reason. */
   const entryOf: Record<WithEntry, () => OverviewItem> = {
     vm_restore_incomplete: () => vmItem({ vm: { restoreIncompleteAt: iso } }),

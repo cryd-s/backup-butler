@@ -60,6 +60,9 @@ const entries = (n: number): string => (n === 1 ? '1 Eintrag' : `${n} Einträge`
  * The sentences of the box (web/src/strings.ts `overview.reasons`), word for word: the test of the page compares each one
  * with its own. Named as there.
  */
+/** The channels that are named as „über …". */
+export const OVER_NAMES: Record<Exclude<NotifyChannelKind, 'email' | 'ha'>, string> = { telegram: 'Telegram', ntfy: 'ntfy', gotify: 'Gotify', discord: 'Discord' };
+
 const box = {
   signinExpired: (target: string) =>
     `Die Anmeldung bei Microsoft für ${target} ist abgelaufen. Melde dich unter „Einstellungen“ › „Ziele“ bei ${target} mit „Neu anmelden“ neu an.`,
@@ -111,6 +114,11 @@ const box = {
   sourceMissing: (item: string) =>
     `Den Ordner ${item} findet die App nicht. Ist die Platte da? Solange wird er nicht gesichert; seine Backups bleiben.`,
   unreadableItem: (item: string) => `Bei ${item} ließen sich beim letzten Backup nicht alle Dateien lesen. Im Protokoll steht, welche.`,
+  /** Etappe 21. `now`, `usual`: finished sizes (formatBytes). */
+  grown: (item: string, target: string, now: string, usual: string) =>
+    `Das letzte Backup von ${item} zu ${target} hatte ${now} neue Daten, davor waren es höchstens ${usual}. Hast du viel hinzugefügt oder geändert, ist das in Ordnung. Wenn nicht, sieh nach, ob deine Dateien dort noch so sind, wie sie sein sollen.`,
+  slow: (item: string, target: string, times: number) =>
+    `Das letzte Backup von ${item} zu ${target} dauerte etwa ${times}-mal so lange wie das längste davor. Bleibt das so, sieh nach, ob eine Platte oder die Verbindung langsam geworden ist.`,
   pairWarning: (item: string, target: string) => `${item} wurde zu ${target} gesichert, aber mit Warnungen. Im Protokoll steht, welche.`,
   runWarning: (day: string, clock: string) =>
     `Beim Backup ${day} um ${clock} gab es Warnungen, die keinen einzelnen Eintrag betreffen, etwa beim Aufräumen. Im Protokoll steht, welche.`,
@@ -118,10 +126,14 @@ const box = {
     `Benachrichtigungen per E-Mail kommen ${sinceDay(days)} nicht an. Unter „Einstellungen“ › „Benachrichtigungen“ steht, woran es liegt.`,
   notifyFailingHa: (days: number) =>
     `Benachrichtigungen an Home Assistant kommen ${sinceDay(days)} nicht an. Unter „Einstellungen“ › „Benachrichtigungen“ steht, woran es liegt.`,
-  notifyFailingTelegram: (days: number) =>
-    `Benachrichtigungen über Telegram kommen ${sinceDay(days)} nicht an. Unter „Einstellungen“ › „Benachrichtigungen“ steht, woran es liegt.`,
+  /** Telegram, ntfy, Gotify and Discord by name. */
+  notifyFailingOver: (name: string, days: number) =>
+    `Benachrichtigungen über ${name} kommen ${sinceDay(days)} nicht an. Unter „Einstellungen“ › „Benachrichtigungen“ steht, woran es liegt.`,
   noTargetItem: (item: string) => `${item} ist eingeschaltet, hat aber kein Ziel angehakt. Öffne ${item} und wähle „${whereAndHowLong}“.`,
   // Notfall und Pflege (Etappe 7, Design 4.9). `day` as at runWarning: „heute", „gestern" or „am 3.12.".
+  /** Etappe 21. */
+  trialFailed: (target: string) =>
+    `Beim Zurückspielen zur Probe kamen aus ${target} nicht alle Dateien richtig zurück. Im Protokoll steht, welche Einträge es betrifft. Unter „Einstellungen“ › „Ziele“ kannst du es mit „Jetzt prüfen“ noch einmal versuchen.`,
   checkFailed: (target: string) =>
     `Die monatliche Prüfung hat in ${target} beschädigte Teile gefunden. Unter „Einstellungen“ › „Ziele“ steht, was du jetzt tun kannst.`,
   targetTakenOver: (target: string, day: string, clock: string) =>
@@ -164,13 +176,15 @@ function reasonText(reason: StatusReason, now: Date): string {
     case 'source_missing': return box.sourceMissing(reason.item);
     case 'shrunk': return box.shrunk(reason.item);
     case 'unreadable': return box.unreadableItem(reason.item);
+    case 'grown': return box.grown(reason.item, reason.target, formatBytes(reason.newBytes), formatBytes(reason.usualBytes));
+    case 'slow': return box.slow(reason.item, reason.target, reason.times);
     case 'pair_warning': return box.pairWarning(reason.item, reason.target);
     case 'run_warning': return box.runWarning(dayWord(reason.at, now), formatTimeOfDay(reason.at));
     case 'container_paused': return box.containerPaused(reason.name);
     case 'vm_paused': return box.vmPaused(reason.name);
     case 'notify_failing':
       return reason.channel === 'email' ? box.notifyFailingEmail(reason.days)
-        : reason.channel === 'ha' ? box.notifyFailingHa(reason.days) : box.notifyFailingTelegram(reason.days);
+        : reason.channel === 'ha' ? box.notifyFailingHa(reason.days) : box.notifyFailingOver(OVER_NAMES[reason.channel], reason.days);
     case 'no_target': return box.noTargetItem(reason.item);
     case 'nothing_on': return box.nothingOn;
     case 'setup_no_target':
@@ -179,6 +193,7 @@ function reasonText(reason: StatusReason, now: Date): string {
     case 'setup_none_ticked':
       if (reason.areas.includes('vms')) return box.noTargetTickedVms;
       return reason.areas.includes('docker') ? box.noTargetTickedDocker : box.noTargetTicked;
+    case 'trial_failed': return box.trialFailed(reason.target);
     case 'check_failed': return box.checkFailed(reason.target);
     case 'target_taken_over': return box.targetTakenOver(reason.target, dayWord(reason.at, now), formatTimeOfDay(reason.at));
     case 'other_writer': return box.otherWriter(reason.target, dayWord(reason.at, now), formatTimeOfDay(reason.at));
@@ -200,6 +215,9 @@ function doneText(reason: StatusReason): string | null {
     case 'unreadable':
       // An unreadable file belongs to the entry, not to one target: the entry is told back in order.
       return `Bei ${reason.item} ist wieder alles in Ordnung.`;
+    case 'grown':
+    case 'slow':
+      return `Das Backup von ${reason.item} zu ${reason.target} war wieder wie gewohnt.`;
     case 'usb_missing': return `Die USB-Platte ‚${reason.target}‘ ist wieder da.`;
     case 'target_unreachable': return `${reason.target} ist wieder erreichbar.`;
     case 'target_refused': return `${reason.target} lässt die App wieder hinein.`;
@@ -222,7 +240,7 @@ function doneText(reason: StatusReason): string | null {
     case 'notify_failing':
       return reason.channel === 'email' ? 'Benachrichtigungen per E-Mail kommen wieder an.'
         : reason.channel === 'ha' ? 'Benachrichtigungen an Home Assistant kommen wieder an.'
-          : 'Benachrichtigungen über Telegram kommen wieder an.';
+          : `Benachrichtigungen über ${OVER_NAMES[reason.channel]} kommen wieder an.`;
     case 'run_warning':
     case 'no_target':
     case 'nothing_on':
@@ -231,6 +249,7 @@ function doneText(reason: StatusReason): string | null {
       return null;
     // Etappe 7, Design 4.9 „Erledigt-Sätze". target_taken_over ends by „Hier weiter sichern"; a removed target drops the
     // line without a word (Etappe 6, 7.4). other_writer the owner confirmed himself.
+    case 'trial_failed': return `Das Zurückspielen zur Probe aus ${reason.target} klappt wieder.`;
     case 'check_failed': return `Die Prüfung von ${reason.target} ist wieder in Ordnung.`;
     case 'target_taken_over': return `Diese App sichert wieder nach ${reason.target}.`;
     case 'other_writer': return null;
@@ -444,7 +463,7 @@ export const notifyTexts = {
     intro: (kind: NotifyChannelKind) =>
       `Diese Nachricht hast du unter „Einstellungen“ › „Benachrichtigungen“ mit „Test senden“ angefordert. Sie ist angekommen: ${
         kind === 'email' ? 'Die E-Mail-Benachrichtigungen funktionieren.'
-          : kind === 'ha' ? 'Die Benachrichtigungen an Home Assistant funktionieren.' : 'Die Benachrichtigungen über Telegram funktionieren.'}`,
+          : kind === 'ha' ? 'Die Benachrichtigungen an Home Assistant funktionieren.' : `Die Benachrichtigungen über ${OVER_NAMES[kind]} funktionieren.`}`,
     /** The ticked choices in the order of the card; nothing ticked: `none`. */
     choices: (list: readonly NotifyChoice[]): string => {
       const ticked = CHOICE_ORDER.filter((choice) => list.includes(choice)).map((choice) => CHOICE_WORDS[choice]);

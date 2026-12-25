@@ -126,6 +126,12 @@ const resticBin = process.env.RESTIC_BIN;
 // agents set it). NO_COLOR would be ignored there anyway; without it, no warning.
 delete process.env.NO_COLOR;
 
+// Unraid passes HOST_HOSTNAME (the server's name) to every container. The
+// servers of the tests inherit it and would call the server by that name in
+// mails and pages; the tests expect the demo's 'unraid'. Gone here, before the
+// servers start.
+delete process.env.HOST_HOSTNAME;
+
 const viewport = { width: 1280, height: 800 };
 const baseURL = (port: number) => `http://127.0.0.1:${port}`;
 

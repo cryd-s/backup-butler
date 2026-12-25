@@ -145,6 +145,10 @@ describe('reasonText: every reason of the server says its sentence', () => {
       '„Fotos“ ist viel kleiner als zuvor. Fehlt eine Platte? Alte Stände bleiben erhalten, bis du bestätigst, dass das so sein soll. Öffne dazu den Eintrag des Ordners.'],
     ['unreadable', reasonOf({ code: 'unreadable', item: 'Fotos' }),
       'Bei Fotos ließen sich beim letzten Backup nicht alle Dateien lesen. Im Protokoll steht, welche.'],
+    ['grown', reasonOf({ code: 'grown', item: 'Fotos', target: 'Hetzner', newBytes: 82_000_000_000, usualBytes: 300_000_000 }),
+      `Das letzte Backup von Fotos zu Hetzner hatte ${formatBytes(82_000_000_000)} neue Daten, davor waren es höchstens ${formatBytes(300_000_000)}. Hast du viel hinzugefügt oder geändert, ist das in Ordnung. Wenn nicht, sieh nach, ob deine Dateien dort noch so sind, wie sie sein sollen.`],
+    ['slow', reasonOf({ code: 'slow', item: 'Fotos', target: 'Hetzner', times: 4 }),
+      'Das letzte Backup von Fotos zu Hetzner dauerte etwa 4-mal so lange wie das längste davor. Bleibt das so, sieh nach, ob eine Platte oder die Verbindung langsam geworden ist.'],
     ['pair_warning', reasonOf({ code: 'pair_warning', item: 'Fotos', target: 'Hetzner' }),
       'Fotos wurde zu Hetzner gesichert, aber mit Warnungen. Im Protokoll steht, welche.'],
     ['run_warning', reasonOf({ code: 'run_warning', runId: 'r1', at: '2026-12-01T03:12:00' }),
@@ -178,6 +182,8 @@ describe('reasonText: every reason of the server says its sentence', () => {
     // Notfall und Pflege (Etappe 7, Design 4.9).
     ['check_failed', reasonOf({ code: 'check_failed', target: 'Storage Box', days: 2 }),
       'Die monatliche Prüfung hat in Storage Box beschädigte Teile gefunden. Unter „Einstellungen“ › „Ziele“ steht, was du jetzt tun kannst.'],
+    ['trial_failed', reasonOf({ code: 'trial_failed', target: 'Storage Box', days: 2 }),
+      'Beim Zurückspielen zur Probe kamen aus Storage Box nicht alle Dateien richtig zurück. Im Protokoll steht, welche Einträge es betrifft. Unter „Einstellungen“ › „Ziele“ kannst du es mit „Jetzt prüfen“ noch einmal versuchen.'],
     ['target_taken_over', reasonOf({ code: 'target_taken_over', target: 'Storage Box', at: '2026-12-01T03:12:00' }),
       'Storage Box hat heute um 03:12 ein anderer Server übernommen. Diese App sichert nicht mehr dorthin. Unter „Einstellungen“ › „Ziele“ kannst du das Ziel hier entfernen, oder „Hier weiter sichern“ wählen.'],
     ['target_taken_over', reasonOf({ code: 'target_taken_over', target: 'Storage Box', at: '2026-11-28T23:05:00' }),
@@ -207,6 +213,7 @@ describe('reasonText: every reason of the server says its sentence', () => {
       'almost_full', 'container_gone', 'vm_gone', 'source_missing', 'shrunk', 'unreadable', 'pair_warning', 'run_warning',
       'container_paused', 'vm_paused', 'notify_failing', 'no_target', 'nothing_on', 'setup_no_target', 'setup_none_ticked',
       'check_failed', 'target_taken_over', 'other_writer', 'prune_failing', 'app_settings_failing', 'check_overdue',
+      'grown', 'slow', 'trial_failed',
     ];
     for (const code of all) expect(codes.has(code), code).toBe(true);
   });

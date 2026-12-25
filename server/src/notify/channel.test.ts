@@ -67,6 +67,7 @@ describe('channel', () => {
       'ha_tls_failed', 'ha_cert_untrusted', 'ha_cert_name', 'ha_cert_expired', 'ha_cert_changed', 'ha_not_ha',
       'ha_token_refused', 'ha_forbidden', 'ha_service_missing', 'ha_no_services',
       'telegram_token_refused', 'telegram_chat_not_found', 'telegram_blocked',
+      'push_token_refused', 'push_not_found',
     ];
     expect([...PERMANENT_FAILURES].sort()).toEqual([...permanent].sort());
     for (const passing of ['mail_address_unknown', 'mail_unreachable', 'mail_timeout', 'mail_busy', 'mail_protocol',

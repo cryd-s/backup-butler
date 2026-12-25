@@ -247,6 +247,11 @@ export const errorCodeTexts: Record<ApiErrorCode, string> = {
     'That doesn’t look like a bot token: digits, a colon, then letters and digits. Copy it from @BotFather once more, completely.',
   notify_telegram_chat_invalid: 'That isn’t a chat ID. It is a number, for groups with a minus in front. The easiest way is “Find chat”.',
   notify_demo_no_telegram: 'In the demo the app sends nothing to Telegram.',
+  notify_push_address_invalid: 'That isn’t a fitting address. It starts with http:// or https://, without a user and password in it.',
+  notify_push_topic_invalid: 'The topic may only contain plain letters, digits, - and _, at most 64 characters.',
+  notify_push_token_invalid: 'Enter the access key. If you changed the address, you need it once more.',
+  notify_push_webhook_invalid: 'That isn’t a webhook address of Discord. It starts with https://discord.com/api/webhooks/.',
+  ping_address_invalid: 'That isn’t a fitting address. Copy it from the watching service completely, with https:// in front and without /fail at the end.',
   // Emergency and care (Etappe 7): Connect (Design 3.6, table "Errors"), Check (Design 8), the rest P11.
   connect_wrong_secret:
     'The backup can’t be opened with this password or key. Check whether you made a typo. For the emergency key only letters and digits count.',

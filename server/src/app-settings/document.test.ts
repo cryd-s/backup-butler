@@ -398,7 +398,7 @@ describe('the document of the settings', () => {
   it('a document of schema 13 on an app of schema 12 is connect_settings_newer', async () => {
     const document = build('all');
     // Etappe 11: schema 14 (protected_days), then 15 (Telegram); still newer than an app of schema 12.
-    expect(document.schemaVersion).toBe(15);
+    expect(document.schemaVersion).toBe(16);
     // The app of Etappe 8: the same code over a copy of MIGRATIONS without migration 13.
     vi.resetModules();
     vi.doMock('../store/migrations.ts', () => ({ MIGRATIONS: MIGRATIONS.slice(0, 12) }));

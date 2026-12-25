@@ -42,7 +42,7 @@ import {
   type TargetService,
 } from '../targets/service.ts';
 import {
-  AppSettingsDocumentError, EXPORT_TABLES, migrateDocumentTables, parseAppSettingsDocument,
+  AppSettingsDocumentError, EXPORT_TABLES, migrateDocumentTables, parseAppSettingsDocument, PUSH_SECRETS,
 } from './document.ts';
 import type { AppSettingsDocument } from './types.ts';
 
@@ -820,6 +820,10 @@ export function createConnectService(deps: ConnectDeps): ConnectService {
       if (document.secrets.notify.emailPassword !== undefined) deps.notifySecrets.set('email-password', document.secrets.notify.emailPassword);
       if (document.secrets.notify.haToken !== undefined) deps.notifySecrets.set('ha-token', document.secrets.notify.haToken);
       if (document.secrets.notify.telegramToken !== undefined) deps.notifySecrets.set('telegram-token', document.secrets.notify.telegramToken);
+      for (const name of Object.keys(PUSH_SECRETS) as (keyof typeof PUSH_SECRETS)[]) {
+        const secret = document.secrets.notify[name];
+        if (secret !== undefined) deps.notifySecrets.set(PUSH_SECRETS[name], secret);
+      }
     } catch (err) {
       log(`Verbinden: die Zugänge der Benachrichtigungen ließen sich nicht übernehmen: ${nameOf(err)}`);
     }

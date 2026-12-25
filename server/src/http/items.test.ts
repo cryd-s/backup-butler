@@ -5,7 +5,7 @@ import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { fileCall, hangingFileCalls } from '../fs/bounded.ts';
 import * as dirents from '../fs/dirents.ts';
-import { writeSkipMarker } from '../fs/paths.ts';
+import { setStickDir, writeSkipMarker } from '../fs/paths.ts';
 import { FILE_ACCESS_MS, HANGING_FILE_CALLS_MAX, LIMITS, testLimits, TimeLimitError } from '../limits.ts';
 import { ResticClient, ResticError, type RepoAccess } from '../restic/client.ts';
 import { testResticBinary } from '../restic/test-binary.ts';
@@ -2220,5 +2220,25 @@ describe('removing a container', () => {
     const res = await del(app, `/api/items/${row.id}`, cookie);
     expect(res.statusCode).toBe(400);
     expect(res.json()).toEqual({ error: { code: 'invalid_input', field: 'enabled' } });
+  });
+});
+
+describe('the stick of Unraid (Etappe 21)', () => {
+  afterEach(() => setStickDir(null));
+
+  it('GET /api/stick tells its state, and it is added under its own name', async () => {
+    const state = async () => (await get(app, '/api/stick', cookie)).json() as unknown;
+    expect((await get(app, '/api/stick')).statusCode).toBe(401);
+    expect(await state()).toEqual({ state: 'off' });
+    const stick = path.join(t.dataRoot, 'boot');
+    fs.mkdirSync(path.join(stick, 'config'), { recursive: true });
+    setStickDir(stick);
+    expect(await state()).toEqual({ state: 'missing' });
+    fs.writeFileSync(path.join(stick, 'bzimage'), 'x');
+    expect(await state()).toEqual({ state: 'ready', path: stick, name: 'Unraid-Stick' });
+    const res = await post(app, '/api/items/folders', { path: stick, excluded: [] }, cookie);
+    expect(res.statusCode).toBe(201);
+    expect(res.json()).toMatchObject({ name: 'Unraid-Stick', path: stick, sourceMissing: false, subfolders: { selected: 1, total: 1 } });
+    expect(await state()).toEqual({ state: 'added' });
   });
 });
