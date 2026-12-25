@@ -779,7 +779,7 @@ describe('Overview', () => {
         const details = within(await openItem('Dokumente'));
         await details.findByRole('checkbox', { name: 'Scans' });
         await userEvent.click(details.getByRole('button', { name: texts.open }));
-        expect(browse).toHaveBeenCalledWith('shares', '/mnt/user/Dokumente');
+        expect(browse).toHaveBeenCalledWith('data', '/mnt/user/Dokumente');
         await waitFor(() => expect(getFolderSizes).toHaveBeenCalledWith('i1', '/mnt/user/Dokumente'));
         const dlg = within(screen.getByRole('dialog', { name: texts.title }));
         expect(await dlg.findByText('2 Ordner werden ausgelassen.')).toBeInTheDocument();

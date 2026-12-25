@@ -132,7 +132,7 @@ describe('ContainerPathsList: Ordner auslassen', () => {
     renderList([readablePath(PLEX), readablePath(MEDIA)], [`${PLEX}/Logs`, `${MEDIA}/Serien`]);
     await userEvent.click(open(PLEX));
     const dialog = await screen.findByRole('dialog', { name: texts.title });
-    expect(browse).toHaveBeenCalledWith('shares', PLEX);
+    expect(browse).toHaveBeenCalledWith('data', PLEX);
     await waitFor(() => expect(getFolderSizes).toHaveBeenCalledWith('c-nextcloud', PLEX));
     await userEvent.click(await within(dialog).findByRole('checkbox', { name: 'Cache auswählen' }));
     expect(within(dialog).getByText('2 Ordner werden ausgelassen.')).toBeInTheDocument();

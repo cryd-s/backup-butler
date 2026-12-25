@@ -63,7 +63,8 @@ describe('ExcludeFoldersDialog', () => {
   it('lists the root folder with ticks, offers no new folder, and cannot take the root itself', async () => {
     renderDialog();
     await tick('Cache');
-    expect(browse).toHaveBeenCalledWith('shares', ROOT);
+    // 'data', not 'shares': a container's folder may lie on a pool (/mnt/<pool>/appdata/…), outside /mnt/user.
+    expect(browse).toHaveBeenCalledWith('data', ROOT);
     expect(screen.queryByRole('button', { name: 'Neuer Ordner' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: t.folderPicker.takeLeaveOut })).toBeDisabled();
   });

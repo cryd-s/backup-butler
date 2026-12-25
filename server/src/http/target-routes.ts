@@ -5,7 +5,7 @@ import type {
   TargetAccessResponse, TargetKindView, TargetView,
 } from '../api-types.ts';
 import { fileCall } from '../fs/bounded.ts';
-import { folderToList, isAppdataShare, PathError, readSubfolders } from '../fs/paths.ts';
+import { folderToList, isAppdataShare, isInside, PathError, readSubfolders, stickDirNow } from '../fs/paths.ts';
 import { CHECK_PERCENTS, LIMITS, limitSignal, SLOW_FOLDER_LIST_MS, TARGET_LIST_FRESH_MS, TimeLimitError } from '../limits.ts';
 import { dueOf } from '../overview/pairs.ts';
 import { RcloneError } from '../rclone/client.ts';
@@ -1155,7 +1155,10 @@ export function registerTargetRoutes(app: FastifyInstance, deps: AppDeps, log: (
     if (root !== 'shares' && root !== 'data') return invalidInput(reply);
     const given = query.path;
     if (given !== undefined && (typeof given !== 'string' || given.length > PATH_MAX)) return invalidInput(reply);
-    const rootDir = path.resolve(root === 'shares' ? deps.sharesRoot : deps.dataRoot);
+    // Etappe 21: the stick of Unraid lies outside both roots; asked for by its path it is a root of its own.
+    const stick = stickDirNow();
+    const onStick = stick !== null && given !== undefined && path.isAbsolute(given) && isInside(stick, given);
+    const rootDir = onStick ? stick : path.resolve(root === 'shares' ? deps.sharesRoot : deps.dataRoot);
     const dir = given ?? rootDir;
     let entries: BrowseResponse['entries'];
     const began = performance.now();

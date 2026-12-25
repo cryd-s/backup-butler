@@ -74,7 +74,8 @@ export function ExcludeFoldersDialog(props: {
   /** The same object from render to render, or the picker loads its folders anew. */
   const source = useMemo<FolderSource>(
     () => ({
-      browse: (path) => browse('shares', path ?? root),
+      // 'data', not 'shares': a container's folder may lie on a pool (/mnt/<pool>/appdata/…), outside /mnt/user.
+      browse: (path) => browse('data', path ?? root),
       makeFolder: () => Promise.reject(new Error('no new folder here')),
     }),
     [root],

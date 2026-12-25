@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import type { FastifyInstance } from 'fastify';
@@ -8,7 +9,7 @@ import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { ServerEvent, TargetView } from '../api-types.ts';
 import { fileCall, hangingFileCalls } from '../fs/bounded.ts';
 import * as dirents from '../fs/dirents.ts';
-import { SKIP_MARKER, writeSkipMarker } from '../fs/paths.ts';
+import { setStickDir, SKIP_MARKER, writeSkipMarker } from '../fs/paths.ts';
 import { HANGING_FILE_CALLS_MAX, LIMITS, testLimits } from '../limits.ts';
 import { RcloneClient, RcloneError } from '../rclone/client.ts';
 import { googleDriveConfig, TEST_CLIENT } from '../rclone/test-google.test-helper.ts';
@@ -707,6 +708,40 @@ describe('browsing', () => {
     expect(sub.parent).toBe(sharesRoot);
     expect((await get(app, `/api/browse?root=shares&path=${encodeURIComponent(dataRoot)}`, cookie)).statusCode).toBe(400);
     expect((await get(app, '/api/browse?root=anderes', cookie)).statusCode).toBe(400);
+  });
+
+  it('lists a folder on a pool under the data root, which the shares refuse (a container on /mnt/<pool>/appdata)', async () => {
+    await openShares();
+    const kometa = folder('highspeed', 'appdata', 'kometa');
+    fs.mkdirSync(path.join(kometa, 'config'));
+    expect((await browse(pathQuery('shares', kometa))).statusCode).toBe(400);
+    const res = await browse(pathQuery('data', kometa));
+    expect(res.statusCode).toBe(200);
+    expect(res.json().entries).toEqual([{ name: 'config', path: path.join(kometa, 'config') }]);
+  });
+
+  it('lists the stick of Unraid and folders in it under both roots, and nothing beside it (Etappe 21)', async () => {
+    await openShares();
+    const place = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'ub-stick-')));
+    const stick = path.join(place, 'boot');
+    fs.mkdirSync(path.join(stick, 'config', 'plugins'), { recursive: true });
+    fs.symlinkSync(place, path.join(stick, 'raus'));
+    try {
+      expect((await browse(pathQuery('data', stick))).statusCode).toBe(400);
+      setStickDir(stick);
+      for (const root of ['shares', 'data']) {
+        const top = (await browse(pathQuery(root, stick))).json();
+        expect(top).toMatchObject({ path: stick, parent: null, entries: [{ name: 'config', path: path.join(stick, 'config') }] });
+        const sub = (await browse(pathQuery(root, path.join(stick, 'config')))).json();
+        expect(sub).toMatchObject({ parent: stick, entries: [{ name: 'plugins' }] });
+        for (const bad of [place, path.join(stick, '..'), path.join(stick, 'raus')]) {
+          expect((await browse(pathQuery(root, bad))).statusCode).toBe(400);
+        }
+      }
+    } finally {
+      setStickDir(null);
+      fs.rmSync(place, { recursive: true, force: true });
+    }
   });
 
   it('marks the appdata folder itself among the shares, and only there (Etappe 17)', async () => {
